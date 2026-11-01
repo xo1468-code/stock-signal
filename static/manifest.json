@@ -1,0 +1,9 @@
+{
+  "name": "주식 신호 알리미",
+  "short_name": "신호알리미",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f1218",
+  "theme_color": "#4f46e5",
+  "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
+}
