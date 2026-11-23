@@ -163,7 +163,7 @@ footer{max-width:960px;margin:0 auto;padding:4px 16px 30px;color:var(--sub);font
 
 <footer>
   ⚠️ 기술적 지표 기반 참고용 신호이며 수익을 보장하지 않습니다. 최종 매매 판단과 책임은 본인에게 있어요.
-  데이터: Yahoo Finance · 미국장 시간에 1시간마다 자동 갱신.
+  데이터: Yahoo Finance · 미국장 시간에 15분마다 자동 갱신 (GitHub 사정으로 늦어질 수 있음).
   차트 캡처를 Claude 채팅에 올리면 패턴 분석도 받을 수 있어요.
 </footer>
 <div id="toast"></div>
@@ -209,6 +209,11 @@ function tick() {
   $("#mkt").innerHTML = `<span class="dot" style="background:${c}"></span>미국장 ${s}`;
 }
 setInterval(tick, 30000); tick();
+function marketOpen() {
+  const ny = new Date(new Date().toLocaleString("en-US", {timeZone: "America/New_York"}));
+  const m = ny.getHours() * 60 + ny.getMinutes(), wd = ny.getDay();
+  return wd > 0 && wd < 6 && m >= 570 && m < 960;
+}
 
 // ── 탭 ──
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
@@ -407,8 +412,12 @@ async function loadAll() {
     details = {};
     const u = new Date(META.updated);
     const ago = Math.round((Date.now() - u) / 60000);
-    $("#updated").textContent = `업데이트 ${u.toLocaleString("ko-KR", {timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"})}`
-      + (ago < 120 ? ` (${ago}분 전)` : "");
+    const when = u.toLocaleString("ko-KR", {timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"});
+    const agoTxt = ago < 120 ? `${ago}분 전` : ago < 2880 ? `${Math.round(ago / 60)}시간 전` : `${Math.round(ago / 1440)}일 전`;
+    // 장중인데 1시간 넘게 갱신이 없으면 GitHub 예약 실행이 밀린 것 → 수동 실행 안내
+    const stale = marketOpen() && ago > 60;
+    $("#updated").innerHTML = `업데이트 ${when} (${agoTxt})` + (stale
+      ? ` <a href="https://github.com/${REPO}/actions/workflows/update.yml" target="_blank" style="color:var(--warn);font-weight:600">⚠️ 갱신 지연 — 눌러서 지금 계산</a>` : "");
     renderSignals();
     renderHoldings();
   } catch (e) {
