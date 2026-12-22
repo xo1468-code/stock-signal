@@ -295,8 +295,24 @@ test("크게 빠질 확률: 지난 기록 비율과 최근 흔들림의 평균",
   const once = E.dropOdds(bars(400, i => i === 200 ? 80 : 99)); near(once - calm, 21 / 379 / 2, 1e-9);
 });
 
+test("크게 오를 확률: 20% 넘게 오른 비율과 최근 흔들림의 평균을 깎아서 쓴다", () => {
+  assert.equal(E.jumpOdds(flat(272)), null);
+  const bars = high => { const c = Array.from({ length: 400 }, (_, i) => i % 2 ? 100 : 102); return E.prepare({ d: flat(400).d, o: c.map(() => 100), h: c.map((_, i) => high(i)), l: c.map(() => 99), c }); };
+  // 한 달 표준편차 약 9.1%라 2 × P(Z < -2.0) ≈ 0.045
+  const calm = E.jumpOdds(bars(() => 103)); near(calm, 0.045 / 2 * 0.85, 0.003);
+  near(E.jumpOdds(bars(() => 119.9)), calm, 1e-9); near(E.jumpOdds(bars(() => 120)) - calm, 0.425, 1e-9);
+  near(E.jumpOdds(bars(i => i === 200 ? 130 : 103)) - calm, 21 / 379 / 2 * 0.85, 1e-9);
+});
+
+test("큰 수익형 추천: 살 수 있는 종목 중 크게 오를 확률 1등, 15%가 안 되면 없음", () => {
+  const x = (name, jump, ok = true) => ({ name, odds: 0.55, jump, ok });
+  assert.equal(E.pickBig([x("a", 0.2), x("b", 0.35), x("c", 0.5, false), x("d", null)]).name, "b");
+  assert.equal(E.pickBig([x("a", 0.15)]).name, "a");
+  assert.equal(E.pickBig([x("a", 0.149), x("d", null)]), null);
+});
+
 test("추천 후보 요약은 화면과 같은 엔진으로 계산하고 지수는 뺀다", () => {
   const { rank } = require("../rank.js"), up = flat(300, [[100, 102, 100, 101]]);
   const got = rank([{ ticker: "NVDA", name: "엔비디아", type: "stock", bars: raw(up) }, { ticker: "QQQ", name: "나스닥100", type: "index", bars: raw(up) }], null);
-  assert.deepEqual(got, [{ ticker: "NVDA", name: "엔비디아", type: "stock", date: up.d[up.n - 1], odds: E.upOdds(up, "stock"), drop: E.dropOdds(up), ok: true }]);
+  assert.deepEqual(got, [{ ticker: "NVDA", name: "엔비디아", type: "stock", date: up.d[up.n - 1], odds: E.upOdds(up, "stock"), drop: E.dropOdds(up), jump: E.jumpOdds(up), ok: true }]);
 });

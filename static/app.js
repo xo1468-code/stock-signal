@@ -790,11 +790,12 @@
       stock: "개별주는 57%로 예상했고, 실제로 오른 비율도 57%였어요." + (t.ticker === "TSLA" ? " 테슬라만 보면 57%로 예상했는데 52%였어요." : ""),
       fresh: "신규 상장주는 57%로 예상했는데, 실제로 오른 비율은 49%였어요. 그래서 지금은 50%로 낮춰 봐요.",
     }[kind];
-    const drop = t.type === "index" ? null : E.dropOdds(t.b);
+    const drop = t.type === "index" ? null : E.dropOdds(t.b), jump = drop == null ? null : E.jumpOdds(t.b);
     return `<h3>확률은 어떻게 나왔나</h3><p class="sub">지금 사서 이만큼 지났을 때 올라 있을 확률</p>
       <dl class="spans">${rows.map(([a, d]) => `<div><dt>${a} 뒤</dt><dd>${whole(E.upOdds(t.b, t.type, d))}${PERCENT}</dd></div>`).join("")}</dl>
       <p class="line">${why}</p>
-      ${drop == null ? "" : `<p class="line"><b>크게 빠질 확률은 ${whole(drop)}%예요.</b> 산 지 한 달 안에 한 번이라도 10% 넘게 빠질 확률이에요. 이 종목의 지난 10년과 최근 석 달의 흔들림을 반씩 섞었어요. 2005년부터 맞춰보니 평균 15%로 예상했을 때 실제로 15%, 38%로 예상했을 때 35%였어요.</p>`}
+      ${drop == null ? "" : `<p class="line"><b>크게 빠질 확률은 ${whole(drop)}%예요.</b> 산 지 한 달 안에 한 번이라도 10% 넘게 빠질 확률이에요. 이 종목의 지난 10년과 최근 석 달의 흔들림을 반씩 섞었어요. 2005년부터 맞춰보니 평균 15%로 예상했을 때 실제로 15%, 38%로 예상했을 때 35%였어요.</p>
+      <p class="line"><b>크게 오를 확률은 ${whole(jump)}%예요.</b> 산 지 한 달 안에 한 번이라도 20% 넘게 오를 확률이에요. 이 확률이 가장 높은 종목을 매달 골라보니, 평균 27%로 예상했고 실제로도 27%였어요.</p>`}
       <p class="line"><b>매일 거의 그대로인 게 정상이에요.</b> 이동평균선이나 공포지수로 상황을 나눠 한 달 뒤를 맞혀봤더니 오히려 조금 더 틀렸어요. 그래서 매일 출렁이는 확률은 보여주지 않아요.</p>
       <p class="line"><b>맞춰본 결과.</b> 2004년부터 매달, 그때까지의 기록만으로 계산해봤어요. ${check}</p>`;
   }
@@ -816,16 +817,26 @@
   const nowPrice = t => t.live ? t.live.price : t.b.c[t.b.n - 1];
   // 관심종목의 개별주와 후보 전부. 확률과 살 수 있는지(ok)만 있으면 되니 후보는 시세를 받지 않고도 비교한다
   function candidates() {
-    const mine = DATA.list.filter(t => t.b && t.type !== "index").map(t => ({ ticker: t.ticker, date: t.b.d[t.b.n - 1], odds: E.upOdds(t.b, t.type), drop: E.dropOdds(t.b), ok: E.recommendable(t.b, t.type) }));
+    const mine = DATA.list.filter(t => t.b && t.type !== "index").map(t => ({ ticker: t.ticker, date: t.b.d[t.b.n - 1], odds: E.upOdds(t.b, t.type), drop: E.dropOdds(t.b), jump: E.jumpOdds(t.b), ok: E.recommendable(t.b, t.type) }));
     const has = new Set(DATA.list.map(t => t.ticker));
     return [...mine, ...DATA.cands.filter(c => !has.has(c.ticker))].map(c => {
       const t = DATA.map.get(c.ticker);
       return { ...c, ok: c.ok && c.date >= DATA.date && !(t && (!t.b || toSell(t))) };   // 시세가 늦거나 팔 일이 먼저인 종목은 뺀다
     });
   }
+  // 추천 방식은 이 기기에 기억한다. 한 번에 한 종목만 보여준다
+  let big = false;
+  try { big = localStorage.getItem("pickBig") === "1"; } catch { /* 저장소가 막히면 안정형 */ }
+  $("#pickStyle").onchange = e => {
+    big = e.target.value === "big";
+    try { localStorage.setItem("pickBig", big ? "1" : "0"); } catch { /* 이번에만 적용 */ }
+    if (DATA.list.length) renderPick();
+  };
   function renderPick() {
-    const xs = candidates(), can = xs.filter(x => x.ok).length, x = E.pick(xs), none = (head, more) => { $("#pick").innerHTML = `<p><b>${head}</b> ${more}</p>`; };
+    $("#pickStyle").querySelector(`[value=${big ? "big" : "safe"}]`).checked = true;
+    const xs = candidates(), can = xs.filter(x => x.ok).length, x = (big ? E.pickBig : E.pick)(xs), none = (head, more) => { $("#pick").innerHTML = `<p><b>${head}</b> ${more}</p>`; };
     if (!demo && riskNow().over) return none("계좌 위험이 한도를 넘어서 오늘은 추천하지 않아요.", "새로 사기 전에 수량부터 줄이세요.");
+    if (!x && big && can) return none("오늘은 크게 오를 만한 종목이 없어요.", "지금 '매수'인 종목은 모두 얌전한 편이에요. 안정형을 보거나 쉬어도 돼요.");
     if (!x) return none("오늘은 추천할 종목이 없어요.", `개별주 ${xs.length}개 중 지금 사도 되는 종목이 없어요. 이런 날은 새로 사지 않아도 돼요.`);
     const t = DATA.map.get(x.ticker);
     if (!t) { none("추천 종목을 불러오고 있어요.", ""); need([x.ticker]).then(more => more && renderPick()); return; }
@@ -838,10 +849,12 @@
       : known ? (z.qty > 0 ? `산다면 <b>${shares(z.qty)}까지</b>. ${money(z.cost)}, 계좌의 ${share(z.weight, 0)}예요.` : "계좌 금액으로는 살 수 있는 수량이 안 나와요.")
       : `산다면 <b>계좌의 ${share(z.cap, 0)}까지</b>. ${z.mine ? "환율을 받지 못해 몇 주인지는 계산하지 못했어요." : `${setMoney}을 넣으면 몇 주인지 나와요.`}`;
     $("#pick").innerHTML = glue(`<div class="pick"><header><h3>${esc(t.name)} <small>${esc(t.ticker)}</small></h3>${badge(held ? KEEP : tight ? HOLD : rate(t)[0])}</header>
-      ${oddsBar(x.odds, "한 달 뒤 오를 확률", "내릴 확률", "main")}
-      ${x.drop == null ? "" : `<p>한 달 안에 10% 넘게 빠질 확률 <b>${whole(x.drop)}%</b></p>`}
+      ${big ? `<dl class="spans two"><div><dt>한 달 안에 20% 넘게 오를 확률</dt><dd class="up">${whole(x.jump)}%</dd></div><div><dt>한 달 안에 10% 넘게 빠질 확률</dt><dd class="down">${whole(x.drop)}%</dd></div></dl>
+      <p>${x.drop > x.jump ? "<b>크게 빠질 가능성이 더 높아요.</b> " : ""}둘 다 겪을 수도 있어요. 한 달 뒤 올라 있을 확률은 ${whole(x.odds)}%예요.</p>`
+      : `${oddsBar(x.odds, "한 달 뒤 오를 확률", "내릴 확률", "main")}
+      ${x.drop == null ? "" : `<p>한 달 안에 10% 넘게 빠질 확률 <b>${whole(x.drop)}%</b></p>`}`}
       <p>${amount}</p>
-      <p class="sub">개별주 ${xs.length}개 중 지금 '매수'인 ${can}개에서 오를 확률이 가장 높아요.</p>
+      <p class="sub">개별주 ${xs.length}개 중 지금 '매수'인 ${can}개에서 ${big ? "크게 오를" : "오를"} 확률이 가장 높아요.${big && !held && !tight ? " 많이 흔들리는 만큼 수량은 이미 줄였어요." : ""}</p>
       <div class="acts"><button type="button" class="primary" data-detail="${esc(t.ticker)}">${held || tight ? "근거 보기" : "몇 주 살지, 왜 이 종목인지 보기"}</button></div></div>`);
   }
 

@@ -246,16 +246,19 @@
   const FRESH_BACK = 0.17;
   const backOdds = b => b.n < FRESH_DAYS ? FRESH_BACK : replay(b, 10).regret;
 
-  // 다음날 시가에 산 뒤 한 달 안에 한 번이라도 10% 넘게 빠질 확률.
+  // 다음날 시가에 산 뒤 한 달 안에 한 번이라도 10% 넘게 빠질(dropOdds), 20% 넘게 오를(jumpOdds) 확률.
   // 자기 최근 10년에서 그랬던 비율과 최근 60거래일 흔들림으로 계산한 값의 평균. 둘 중 하나만 쓸 때보다 2005년부터의 예측이 덜 틀렸다
-  const DROP = 0.10;
-  function dropOdds(b) {
+  const DROP = 0.10, JUMP = 0.20;
+  const JUMP_CUT = 0.85;   // 그대로 쓰면 크게 오를 확률은 늘 부풀려진다. 이만큼 깎으면 매달 고른 종목이 예측 27%, 실제 27%
+  const dropOdds = b => touchOdds(b, i => Math.min(...b.l.slice(i + 1, i + 1 + MONTH)) <= b.o[i + 1] * (1 - DROP), Math.log(1 - DROP));
+  const jumpOdds = b => { const x = touchOdds(b, i => Math.max(...b.h.slice(i + 1, i + 1 + MONTH)) >= b.o[i + 1] * (1 + JUMP), -Math.log(1 + JUMP)); return x == null ? null : x * JUMP_CUT; };
+  function touchOdds(b, touched, gap) {
     if (b.n < 252 + MONTH) return null;
     let hit = 0, n = 0;
-    for (let i = Math.max(0, b.n - MONTH - 2520); i + MONTH < b.n; i++, n++) if (Math.min(...b.l.slice(i + 1, i + 1 + MONTH)) <= b.o[i + 1] * (1 - DROP)) hit++;
+    for (let i = Math.max(0, b.n - MONTH - 2520); i + MONTH < b.n; i++, n++) if (touched(i)) hit++;
     const r = Array.from({ length: 60 }, (_, k) => b.c[b.n - 1 - k] / b.c[b.n - 2 - k] - 1), mean = r.reduce((s, x) => s + x, 0) / 60;
     const sd = Math.sqrt(r.reduce((s, x) => s + (x - mean) ** 2, 0) / 59);
-    return (hit / n + (sd > 0 ? Math.min(1, 2 * below(Math.log(1 - DROP) / (sd * Math.sqrt(MONTH)))) : 0)) / 2;
+    return (hit / n + (sd > 0 ? Math.min(1, 2 * below(gap / (sd * Math.sqrt(MONTH)))) : 0)) / 2;
   }
   // 표준정규분포에서 z(음수) 아래의 비율 (Abramowitz-Stegun 26.2.17)
   function below(z) {
@@ -268,6 +271,9 @@
   // 추천은 딱 하나: 오를 확률이 가장 높은 종목. 반반을 못 넘으면 추천하지 않는다.
   // 확률이 비슷할 때 덜 빠질 종목을 고르는 방식도 2005년부터 넣어봤지만 크게 빠진 횟수가 줄지 않아서 쓰지 않는다
   const pick = xs => xs.filter(x => x.ok && Math.round(x.odds * 100) > 50).sort((a, b) => b.odds - a.odds)[0] || null;
+  // 큰 수익형도 딱 하나: 한 달 안에 20% 넘게 오를 확률이 가장 높은 종목. 기준보다 낮으면 크게 오를 만한 종목이 없는 날이다
+  const JUMP_MIN = 0.15;
+  const pickBig = xs => xs.filter(x => x.ok && x.jump >= JUMP_MIN).sort((a, b) => b.jump - a.jump)[0] || null;
 
   // ── 수량: "틀렸을 때 계좌의 risk만큼만 잃는" 주수 ──
   function sizeFor({ account, risk, price, stop, size = 1 }) {
@@ -434,6 +440,6 @@
 
   return {
     RULES, PROFILES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, recommendable, pick, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

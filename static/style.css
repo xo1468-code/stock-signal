@@ -165,6 +165,8 @@ h3 { font-size: 16px; line-height: 1.4 }
 .pick > p { margin-top: 10px } .pick .sub { display: block }
 .spans { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 0 } .spans div { border-top: 1px solid var(--line); padding-top: 8px }
 .pair + .sub { margin-top: 12px }
+.spans.two, .choice.two { grid-template-columns: 1fr 1fr } #pickStyle { margin: 8px 0 }
+.spans.two dd { font-size: 34px; line-height: 1.2 }
 .spans dt { font-size: 14px; color: var(--sub) } .spans dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums }
 
 /* 평가 */

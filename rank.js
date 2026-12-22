@@ -5,7 +5,7 @@ const fs = require("fs"), path = require("path"), E = require("./static/engine.j
 function rank(rows, market) {
   return rows.filter(x => x.type !== "index").map(x => {
     const b = E.prepare(x.bars, { ticker: x.ticker, market, events: x.events });
-    return { ticker: x.ticker, name: x.name, type: x.type, date: b.d[b.n - 1], odds: E.upOdds(b, x.type), drop: E.dropOdds(b), ok: E.recommendable(b, x.type) };
+    return { ticker: x.ticker, name: x.name, type: x.type, date: b.d[b.n - 1], odds: E.upOdds(b, x.type), drop: E.dropOdds(b), jump: E.jumpOdds(b), ok: E.recommendable(b, x.type) };
   });
 }
 
@@ -15,6 +15,6 @@ if (require.main === module) {
   const skip = ["index.json", "market.json", "candidates.json"], market = fs.existsSync(path.join(dir, "market.json")) ? read("market.json") : null;
   const out = rank(fs.readdirSync(dir).filter(f => f.endsWith(".json") && !skip.includes(f)).map(read), market);
   fs.writeFileSync(path.join(dir, "candidates.json"), JSON.stringify(out));
-  const best = E.pick(out);
-  console.log(`후보 ${out.length}개 중 살 수 있는 종목 ${out.filter(x => x.ok).length}개, 1위 ${best ? `${best.ticker} ${Math.round(best.odds * 100)}%` : "없음"}`);
+  const best = E.pick(out), big = E.pickBig(out), show = (x, k) => x ? `${x.ticker} ${Math.round(x[k] * 100)}%` : "없음";
+  console.log(`후보 ${out.length}개 중 살 수 있는 종목 ${out.filter(x => x.ok).length}개, 안정형 ${show(best, "odds")}, 큰 수익형 ${show(big, "jump")}`);
 }
