@@ -1,0 +1,188 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0f1217);
+  --ink: light-dark(#10131a, #eceef2);
+  --sub: light-dark(#5a616d, #9aa2af);
+  --line: light-dark(#e1e4e9, #2a303a);
+  --soft: light-dark(#f3f4f6, #191d25);
+  /* 등락은 국내 관례대로 상승 빨강, 하락 파랑 */
+  --up: light-dark(#c1121f, #ff7f7f);
+  --down: light-dark(#0b4f8a, #7db4f0);
+  /* 손절선: 매수가 아래면 원금 위험(주황), 위면 이익 확보(초록) */
+  --risk: light-dark(#d4540f, #e76624);
+  --safe: light-dark(#00856b, #00a888);
+  --warn: light-dark(#a83c06, #ff9a62);   /* 경고 글자: 작은 글씨로도 읽히게 한 단계 진한 주황 */
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent }
+html { -webkit-text-size-adjust: 100% }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow-x: clip;
+  font: 16px/1.55 "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+[hidden] { display: none !important }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+a { color: inherit; text-underline-offset: 3px }
+h1, h2, h3, p, ul, dl, dd, figure { margin: 0 }
+ul { padding-left: 1.1em }
+small, .sub { font-size: 14px; color: var(--sub); font-weight: 400 }
+.up { color: var(--up) } .down { color: var(--down) }
+.wrap {
+  max-width: 680px; margin: 0 auto;
+  padding-left: max(18px, env(safe-area-inset-left)); padding-right: max(18px, env(safe-area-inset-right));
+}
+main { padding-bottom: calc(48px + env(safe-area-inset-bottom)) }
+
+/* 버튼·입력 */
+button, .btn {
+  font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); background: var(--soft);
+  border: 0; border-radius: 10px; min-height: 44px; padding: 10px 16px; cursor: pointer;
+  text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+}
+button.primary { background: var(--ink); color: var(--bg) }
+button.link { background: none; padding: 10px 0; color: inherit; font-weight: 600 }
+button.link.inline { padding: 0; min-height: 0; font-size: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 3px }
+button.danger { background: none; color: var(--sub) }
+button.warn { color: var(--warn) }
+:focus-visible { outline: 2px solid var(--down); outline-offset: 2px }
+input, select, textarea {
+  font: inherit; font-size: 16px; font-weight: 400; color: var(--ink); background: var(--soft); border: 1px solid transparent;
+  border-radius: 10px; min-height: 48px; padding: 10px 12px; width: 100%;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--ink); outline: 0 }
+input[type=date] { -webkit-appearance: none; appearance: none }
+input::-webkit-date-and-time-value { text-align: left }
+
+/* 맨 위: 오늘 할 일. 할 일이 있으면 배경이 뒤집혀 한눈에 보인다 */
+.hero { padding: max(6px, env(safe-area-inset-top)) 0 14px; background: var(--bg); color: var(--ink); border-bottom: 1px solid var(--line) }
+.hero.act { color-scheme: dark; border-color: transparent }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .hero.act { color-scheme: light } }
+:root[data-theme=dark] .hero.act { color-scheme: light }
+.bar { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600 }
+h1 { font-size: clamp(30px, 8.4vw, 42px); line-height: 1.15; letter-spacing: -.02em; font-weight: 700; margin: 14px 0 8px; text-wrap: balance }
+.asof { font-size: 15px; color: var(--sub) }
+.asof a { color: inherit; font-weight: 600 }
+.todo { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line) }
+.todo b { font-size: 18px; display: block; margin-bottom: 2px }
+.todo + .todo { margin-top: 16px }
+.todo button { background: var(--ink); color: var(--bg) }
+.todo button.ghost { background: none; color: inherit; border: 1px solid var(--sub) }
+.glance { margin-top: 14px }
+.glance a { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 46px; border-top: 1px solid var(--line); text-decoration: none; font-variant-numeric: tabular-nums }
+.glance small { margin-left: 4px }
+
+.demo { margin-top: 18px; padding: 14px 16px; background: var(--soft); border-radius: 12px; font-size: 15px; display: flex; gap: 14px; align-items: center; justify-content: space-between }
+.demo button { background: var(--ink); color: var(--bg); flex: none }
+@media (max-width: 400px) { .demo { display: grid; justify-items: start } }
+
+.sec { display: flex; justify-content: space-between; align-items: center; margin-top: 34px; min-height: 44px }
+h2 { font-size: 21px; letter-spacing: -.01em; line-height: 1.3 }
+h3 { font-size: 16px; line-height: 1.4 }
+
+/* 포지션 */
+.pos { padding: 18px 0 30px; border-top: 1px solid var(--line); scroll-margin-top: 0 }
+.pos > header { display: flex; justify-content: space-between; gap: 12px }
+.pos h3 { font-size: 22px; letter-spacing: -.01em }
+.ret { text-align: right; flex: none; font-variant-numeric: tabular-nums }
+.ret b { font-size: 22px; line-height: 1.4 }
+.ret small { display: block }
+
+.stages { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 0; margin: 14px 0 4px; font-size: 14px; color: var(--sub) }
+.stages li { border-top: 5px solid var(--line); padding-top: 6px }
+.stages li.done { border-color: color-mix(in srgb, var(--safe) 45%, var(--bg)) }
+.stages li.on { border-color: var(--safe); color: var(--ink); font-weight: 700 }
+.stages li.on.first { border-color: var(--risk) }
+
+.next { margin: 12px 0 0; display: grid; gap: 0 }
+.next > div { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line) }
+.next dt { font-weight: 700; font-variant-numeric: tabular-nums }
+.next dt small { display: block; line-height: 1.35 }
+.next dd { font-size: 15px }
+.next dd small { display: block; margin-top: 1px }
+.line { margin-top: 12px; font-size: 15px }
+.acts { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap }
+
+/* 그래프 */
+.plot { position: relative; margin-top: 8px; touch-action: pan-y; outline-offset: 4px }
+.plot svg { display: block; width: 100%; overflow: visible }
+.plot text { font-size: 13px; fill: var(--sub); font-variant-numeric: tabular-nums }
+.plot .v { fill: var(--ink); font-weight: 600 }
+.l-price { stroke: var(--ink) } .l-before { stroke: color-mix(in srgb, var(--ink) 32%, var(--bg)) }
+.l-risk { stroke: var(--risk) } .l-safe { stroke: var(--safe) } .l-ma { stroke: var(--risk) } .l-mute { stroke: color-mix(in srgb, var(--ink) 38%, var(--bg)) }
+.f-price { fill: var(--ink) } .f-risk { fill: var(--risk) } .f-safe { fill: var(--safe) } .f-mute { fill: color-mix(in srgb, var(--ink) 38%, var(--bg)) }
+.plot path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+.plot path.w-risk { fill: var(--risk); opacity: .1; stroke: none } .plot path.w-safe { fill: var(--safe); opacity: .1; stroke: none }
+.plot .ref { stroke: var(--sub); stroke-width: 1.5; stroke-dasharray: 6 4 }
+.plot .hair { stroke: var(--line); stroke-width: 1 }
+.plot .cross { stroke: var(--sub); stroke-width: 1 }
+.plot circle { stroke: var(--bg); stroke-width: 2 }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 7px 10px; font-size: 13px; line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums }
+.tip b { font-weight: 700 }
+
+/* 계좌 위험 */
+.meter { height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--safe) 16%, var(--bg)); position: relative; margin: 32px 0 10px }
+.meter i { display: block; height: 100%; border-radius: 6px; background: var(--safe) }
+.meter.over { background: color-mix(in srgb, var(--risk) 16%, var(--bg)) } .meter.over i { background: var(--risk) }
+.meter u { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--ink) }
+.meter u span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 13px; color: var(--sub); white-space: nowrap; margin-bottom: 1px }
+.big { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25 }
+.rows { margin-top: 12px }
+.rows > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px }
+.rows > div > :last-child { text-align: right; font-variant-numeric: tabular-nums; flex: none; max-width: 62% }
+
+#risk > .warn { margin-top: 10px }
+#homeTip { padding-bottom: 14px }
+
+/* 관심종목 */
+.tick { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; width: 100%; text-align: left; background: none; border-radius: 0; border-top: 1px solid var(--line); padding: 14px 0; font-weight: 400; align-items: baseline }
+#watch .tick:first-child { margin-top: 10px }
+.tick b { font-size: 18px } .tick .r { text-align: right; font-variant-numeric: tabular-nums; font-size: 16px }
+.tick small.r { font-size: 14px } .tick .state { font-size: 15px } .tick .state b { font-size: 15px }
+
+.notes { margin-top: 40px; display: grid; gap: 18px }
+summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center }
+summary::before { content: "+"; width: 1.2em; font-size: 20px } details[open] > summary::before { content: "−" }
+details h3 { margin-top: 14px } details p, details li { font-size: 15px; margin-top: 4px }
+.tools { display: flex; flex-wrap: wrap; gap: 8px }
+
+/* 아래에서 올라오는 창 */
+dialog { border: 0; padding: 0; color: var(--ink); background: var(--bg); width: 100%; max-width: 680px; max-height: 92dvh; margin: auto auto 0; border-radius: 18px 18px 0 0; overflow-y: auto; overscroll-behavior: contain }
+dialog::backdrop { background: rgb(0 0 0 / .5) }
+body:has(dialog[open]) { overflow: hidden }
+@media (min-width: 720px) { dialog { margin: auto; border-radius: 18px; max-width: 560px } }
+.sheet { padding: 0 max(18px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)) }
+.sheet > header { position: sticky; top: 0; background: var(--bg); display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; z-index: 2 }
+.sheet > header h2 { font-size: 20px }
+.sheet h3 { margin: 32px 0 10px; font-size: 19px }
+.sheet h3 + .line { margin-top: 0 }
+#calc > p:first-child { margin-top: 14px }
+#calc .box ~ .sub { margin-top: 8px }
+form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; align-items: start }
+form > .full, form > details, form > p { grid-column: 1 / -1 }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px }
+label { font-size: 14px; font-weight: 600; display: grid; gap: 5px }
+label small { font-size: 13px }
+.choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border: 0; padding: 0; margin: 0 }
+.choice legend { font-size: 14px; font-weight: 600; padding: 0 0 5px }
+.choice label { background: var(--soft); border-radius: 10px; padding: 12px 6px; text-align: center; justify-items: center; cursor: pointer; font-size: 15px; gap: 0 }
+.choice input { position: absolute; opacity: 0; width: 1px; min-height: 0; height: 1px }
+.choice label:has(:checked) { background: var(--ink); color: var(--bg) } .choice label:has(:checked) small { color: inherit }
+.choice label:has(:focus-visible) { outline: 2px solid var(--down); outline-offset: 2px }
+.warn { color: var(--warn); font-size: 15px; font-weight: 600 }
+.box { background: var(--soft); border-radius: 14px; padding: 16px; margin-top: 12px }
+.box .rows > div { border-color: color-mix(in srgb, var(--ink) 12%, transparent) }
+
+/* 예전 규칙과 비교 */
+.legend { display: flex; gap: 16px; font-size: 14px; margin: 10px 0 2px; flex-wrap: wrap }
+.legend i { display: inline-block; width: 16px; height: 10px; border-radius: 3px; margin-right: 6px } .legend i.ln { height: 3px; vertical-align: 4px }
+.b-old { background: color-mix(in srgb, var(--ink) 38%, var(--bg)) } .b-new { background: var(--safe) }
+.pair { margin-top: 14px } .pair p { font-size: 15px; margin-bottom: 5px }
+.pair div { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; height: 22px }
+.pair div i { height: 14px; border-radius: 0 4px 4px 0; flex: none }
+
+#toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-size: 15px; width: max-content; max-width: calc(100vw - 36px); opacity: 0; pointer-events: none; transition: opacity .2s }
+#toast.on { opacity: 1 }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }

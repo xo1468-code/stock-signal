@@ -1,51 +1,113 @@
-"""정적 사이트 빌드: watchlist.txt 종목의 신호·차트·백테스트를 계산해 site/data/*.json 으로 저장.
-GitHub Actions가 정해진 시간마다 실행하고, 결과를 GitHub Pages로 배포한다.
-로컬 실행: python build.py  →  site 폴더 생성"""
+"""정적 사이트 빌드: 관심종목의 일봉을 받아 site/data/*.json 으로 저장한다.
+
+여기서는 데이터만 만든다. 매매 규칙과 계산은 전부 static/engine.js 에 있다.
+GitHub Actions가 예약 시간마다 실행하고 결과를 GitHub Pages로 배포한다.
+로컬 실행: python build.py  →  site 폴더 생성
+"""
+import hashlib
 import json
+import os
 import shutil
-import warnings
-from concurrent.futures import ThreadPoolExecutor
+import sys
+import time
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-
-warnings.filterwarnings("ignore")
-import signals  # noqa: E402
+from zoneinfo import ZoneInfo
 
 BASE = Path(__file__).parent
 SITE = BASE / "site"
 OUT = SITE / "data"
+NEW_YORK = ZoneInfo("America/New_York")
+CLOSE_CONFIRMED = (16, 10)  # 뉴욕 16:00 마감 + 데이터 반영 여유 10분
+YEARS = "10y"
 
 
-def read_watchlist():
-    lines = (BASE / "watchlist.txt").read_text(encoding="utf-8").splitlines()
-    tickers = [ln.split("#")[0].strip().upper() for ln in lines]
-    return list(dict.fromkeys(t for t in tickers if t))
-
-
-def build_one(t):
-    """종목 하나: 요약 + 차트 + 백테스트(1/3/5년) + 보유종목 계산용 값."""
-    try:
-        s = signals.summary(t)
-        df = signals.get_history(t)
-        x = df.iloc[-1]
-        detail = {
-            "summary": s,
-            "chart": signals.chart_data(t),
-            "backtest": {str(y): signals.backtest(t, y) for y in (1, 3, 5)},
-            # 폰에서 보유종목 손절/목표가를 계산할 때 쓰는 값
-            "risk": {
-                "atr": round(float(x["ATR"]), 4),
-                "sma200": round(float(x["SMA200"]), 2) if x["SMA200"] == x["SMA200"] else None,
-                "highs": [{"time": i.strftime("%Y-%m-%d"), "high": round(float(h), 2)}
-                          for i, h in df["High"].iloc[-400:].items()],
-            },
+def read_watchlist(text):
+    """'QQQ 지수 # 나스닥100' → {"ticker": "QQQ", "name": "나스닥100", "type": "index"}"""
+    rows = {}
+    for line in text.splitlines():
+        body, _, name = line.partition("#")
+        words = body.split()
+        if not words:
+            continue
+        ticker = words[0].upper()
+        rows[ticker] = {
+            "ticker": ticker,
+            "name": name.strip() or ticker,
+            "type": "index" if "지수" in words[1:] else "stock",
         }
-        (OUT / f"{t}.json").write_text(json.dumps(detail, ensure_ascii=False), encoding="utf-8")
-        print(f"  ✓ {t:6s} {s['score']:>4}점  {s['label']}")
-        return s
-    except Exception as e:
-        print(f"  ✗ {t}: {e}")
-        return {"ticker": t, "error": str(e)}
+    return list(rows.values())
+
+
+def split_live(rows, now):
+    """확정 일봉과 '아직 안 끝난 오늘 봉'을 나눈다.
+
+    장중에 만든 봉은 마감 때까지 계속 바뀐다. 이걸 판단에 섞으면 장중에 떴던 매도 신호가
+    마감 후 사라지는 일이 생기므로, 참고 가격(live)으로만 따로 넘긴다.
+    rows: [(날짜, 시가, 고가, 저가, 종가)] 오래된 순
+    """
+    ny = now.astimezone(NEW_YORK)
+    unfinished = rows and rows[-1][0] >= ny.strftime("%Y-%m-%d") and (ny.hour, ny.minute) < CLOSE_CONFIRMED
+    if not unfinished:
+        return rows, None
+    return rows[:-1], {"price": rows[-1][4], "at": now.isoformat(timespec="minutes")}
+
+
+def fetch(ticker, period=YEARS, tries=4):
+    import yfinance as yf  # 테스트에서 네트워크 라이브러리 없이 불러올 수 있게 여기서 import
+
+    for n in range(tries):
+        try:
+            # 증권사 앱에 보이는 가격과 맞추려고 배당 조정은 하지 않는다 (액면분할은 반영됨)
+            df = yf.Ticker(ticker).history(period=period, interval="1d", auto_adjust=False)
+            df = df[["Open", "High", "Low", "Close"]].dropna()
+            if len(df):
+                return [(i.strftime("%Y-%m-%d"), *(round(float(v), 2 if v >= 10 else 4) for v in r))
+                        for i, r in zip(df.index, df.itertuples(index=False))]
+        except Exception as e:  # noqa: BLE001 - 야후 오류는 종류가 제각각이라 모두 재시도
+            print(f"  {ticker} {n + 1}번째 시도 실패: {e}")
+        time.sleep(5 * (n + 1))
+    raise RuntimeError("시세를 받지 못했어요")
+
+
+def previous(name):
+    """지금 배포돼 있는 data/{name}.json. 시세를 못 받았을 때 대신 쓴다."""
+    owner, _, repo = os.environ.get("GITHUB_REPOSITORY", "").partition("/")
+    if not repo:
+        return {}
+    try:
+        with urllib.request.urlopen(f"https://{owner}.github.io/{repo}/data/{name}.json", timeout=20) as r:
+            return json.load(r)
+    except (OSError, ValueError):
+        return {}
+
+
+def build_one(item, now):
+    ticker = item["ticker"]
+    try:
+        bars, live = split_live(fetch(ticker), now)
+        d, o, h, l, c = (list(x) for x in zip(*bars))
+        data = {**item, "live": live, "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}
+        print(f"  ✓ {ticker:6s} {len(d)}일치, 확정 종가 {d[-1]} ${c[-1]:.2f}" + (f", 장중 ${live['price']:.2f}" if live else ""))
+    except Exception as e:  # noqa: BLE001
+        data = previous(ticker)  # 날짜가 같이 있어 화면에 '지난 데이터'로 표시된다
+        if "bars" not in data:
+            print(f"  ✗ {ticker}: {e}")
+            return {**item, "error": str(e)}
+        print(f"  △ {ticker}: {e} → 기존 데이터 유지 ({data['bars']['d'][-1]})")
+    (OUT / f"{ticker}.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return {**item, "date": data["bars"]["d"][-1]}
+
+
+def stamp_assets(site):
+    """코드를 고쳐 배포했을 때 폰에 남아 있던 예전 파일과 섞이지 않게, 내용이 바뀌면 주소도 바뀌게 한다."""
+    page = site / "index.html"
+    html = page.read_text(encoding="utf-8")
+    for name in ("style.css", "engine.js", "app.js"):
+        version = hashlib.sha256((site / name).read_bytes()).hexdigest()[:8]
+        html = html.replace(f'"{name}"', f'"{name}?v={version}"')
+    page.write_text(html, encoding="utf-8")
 
 
 def main():
@@ -53,24 +115,23 @@ def main():
         shutil.rmtree(SITE)
     shutil.copytree(BASE / "static", SITE)
     OUT.mkdir(parents=True, exist_ok=True)
+    stamp_assets(SITE)
 
-    tickers = read_watchlist()
-    print(f"{len(tickers)}개 종목 계산 중…")
-    with ThreadPoolExecutor(max_workers=6) as ex:
-        rows = list(ex.map(build_one, tickers))
+    now = datetime.now(timezone.utc)
+    items = read_watchlist((BASE / "watchlist.txt").read_text(encoding="utf-8"))
+    print(f"{len(items)}개 종목 받는 중…")
+    rows = [build_one(i, now) for i in items]
+    if not any("date" in r for r in rows):
+        sys.exit("한 종목도 받지 못해 배포하지 않습니다. 기존 화면이 그대로 유지돼요.")
 
-    meta = {
-        "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "leveraged": signals.LEVERAGED,
-        "risk": {
-            "stock_stop": signals.STOCK_STOP_PCT, "stock_target": signals.STOCK_TARGET_PCT,
-            "stock_trail": signals.STOCK_TRAIL_PCT, "lev_stop_atr": signals.LEV_STOP_ATR,
-            "lev_target_atr": signals.LEV_TARGET_ATR, "lev_trail_atr": signals.LEV_TRAIL_ATR,
-            "sell_strong": signals.SELL_STRONG,
-        },
-        "signals": rows,
-    }
-    (OUT / "signals.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    try:
+        usdkrw = round(fetch("KRW=X", "5d", tries=2)[-1][4], 1)
+    except Exception as e:  # noqa: BLE001 - 환율은 하루쯤 지난 값이어도 된다. 그것도 없으면 달러로 보여준다
+        usdkrw = previous("index").get("usdkrw")
+        print(f"  환율: {e} → 지난 값 {usdkrw}")
+
+    index = {"updated": now.isoformat(timespec="seconds"), "usdkrw": usdkrw, "tickers": rows}
+    (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
     print("완료 →", SITE)
 
 

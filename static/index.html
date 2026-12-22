@@ -2,430 +2,87 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>주식 신호 알리미</title>
-<meta name="theme-color" content="#4f46e5">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1217">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="신호알리미">
+<meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-<style>
-:root{
-  --bg:#f5f6f8; --panel:#fff; --line:#e3e6eb; --text:#1b1f27; --sub:#6b7280;
-  --up:#d93a3a; --down:#2563eb; --buy:#0f9d58; --sell:#d93a3a; --hold:#8a8f98; --accent:#4f46e5;
-  --buy-bg:#e6f6ee; --sell-bg:#fde8e8; --hold-bg:#f0f1f3; --warn-bg:#fff6dd; --warn:#a16207;
-}
-@media (prefers-color-scheme: dark){
-  :root{
-    --bg:#0f1218; --panel:#171b23; --line:#262c37; --text:#e6e8ec; --sub:#8b93a1;
-    --up:#f05252; --down:#5b8cff; --buy:#34c77b; --sell:#f05252; --hold:#8b93a1; --accent:#818cf8;
-    --buy-bg:#12301f; --sell-bg:#3a1717; --hold-bg:#222833; --warn-bg:#3a2f10; --warn:#facc15;
-  }
-}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
-header{padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.hrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
-h1{font-size:17px;margin:0}
-.meta{display:flex;gap:12px;color:var(--sub);font-size:12px;flex-wrap:wrap;margin-top:4px}
-.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:middle}
-button,.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:7px 12px;cursor:pointer;text-decoration:none;display:inline-block}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-input{font:inherit;font-size:16px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
-main{max-width:960px;margin:0 auto;padding:12px 16px}
-.tabs{display:flex;margin:0 -16px 10px;padding:0 16px;border-bottom:1px solid var(--line)}
-.tabs button{flex:1;border:none;background:none;padding:10px 0;border-bottom:2px solid transparent;border-radius:0;color:var(--sub)}
-.tabs button.on{color:var(--text);border-color:var(--accent);font-weight:600}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
-#alerts:empty{display:none}
-.alert{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;margin-bottom:6px;font-size:14px}
-.up{color:var(--up)} .down{color:var(--down)}
-.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
-.b-buy{background:var(--buy-bg);color:var(--buy)} .b-sell{background:var(--sell-bg);color:var(--sell)} .b-hold{background:var(--hold-bg);color:var(--hold)}
-.lev{font-size:10px;color:var(--warn);background:var(--warn-bg);border-radius:4px;padding:1px 4px;margin-left:4px;vertical-align:middle}
-.sub{color:var(--sub);font-size:12px}
-
-/* 종목 리스트 (폰·PC 공통 카드형) */
-.list{display:flex;flex-direction:column}
-.item{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}
-.item:last-child{border-bottom:none}
-.item:active{background:var(--hold-bg)}
-.item .tk{font-weight:700;font-size:16px}
-.item .r{text-align:right;font-variant-numeric:tabular-nums}
-.item .price{font-weight:600}
-.bar{display:inline-block;width:70px;height:6px;background:var(--hold-bg);border-radius:3px;position:relative;vertical-align:middle;margin-left:6px}
-.bar i{position:absolute;top:0;height:6px;border-radius:3px}
-.bar::after{content:"";position:absolute;left:50%;top:-2px;width:1px;height:10px;background:var(--sub)}
-
-.hgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;margin-top:8px;font-size:13px}
-.hgrid small{display:block;color:var(--sub);font-size:11px}
-.form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.form .full{grid-column:1/-1}
-.sum{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px}
-
-/* 상세 화면: 전체 화면 시트 */
-#detail{position:fixed;inset:0;background:var(--bg);z-index:20;overflow-y:auto;display:none;padding-bottom:env(safe-area-inset-bottom)}
-#detail .top{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:2}
-#detail .body{max-width:960px;margin:0 auto;padding:12px 16px}
-.reasons{list-style:none;margin:0;padding:0}
-.reasons li{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
-.reasons li:last-child{border-bottom:none}
-.reasons li b{display:inline-block;width:18px}
-.seg{display:flex;gap:6px;margin:6px 0}
-.seg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
-.stat{background:var(--bg);border-radius:8px;padding:8px}
-.stat small{color:var(--sub);display:block;font-size:11px}
-.stat span{font-size:16px;font-weight:700}
-table{width:100%;border-collapse:collapse;font-size:13px}
-td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
-th{color:var(--sub);font-weight:500}
-td:first-child,th:first-child{text-align:left}
-h3{font-size:15px;margin:4px 0 8px}
-footer{max-width:960px;margin:0 auto;padding:4px 16px 30px;color:var(--sub);font-size:12px}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:var(--text);color:var(--bg);padding:10px 14px;border-radius:8px;display:none;z-index:30;font-size:14px}
-.loading{color:var(--sub);padding:20px;text-align:center}
-.links{display:flex;gap:8px;flex-wrap:wrap}
-</style>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <div class="hrow">
-    <h1>📈 주식 신호 알리미</h1>
-    <button onclick="loadAll()">새로고침</button>
+
+<header class="hero" id="hero">
+  <div class="wrap">
+    <div class="bar"><span>주식 신호 알리미</span><button type="button" class="link" data-open="settings">계좌 설정</button></div>
+    <h1 id="headline">불러오는 중…</h1>
+    <p id="asof" class="asof"></p>
+    <div id="todo"></div>
+    <nav id="glance" class="glance" aria-label="내 포지션 한눈에"></nav>
   </div>
-  <div class="meta"><span id="mkt"></span><span id="updated"></span></div>
 </header>
 
-<main>
-  <div class="tabs">
-    <button class="on" data-tab="sig">관심종목 신호</button>
-    <button data-tab="hold">내 보유종목</button>
-  </div>
-  <div id="alerts"></div>
+<main class="wrap">
+  <p id="demo" class="demo" hidden><span>지금 보이는 건 <b>예시 포지션</b>이에요. 내 종목을 추가하면 사라져요.</span>
+    <button type="button" data-open="add">내 포지션 추가</button></p>
 
-  <section id="tab-sig">
-    <div class="card" style="padding:4px 12px">
-      <div id="sigList" class="list"><div class="loading">불러오는 중…</div></div>
-    </div>
-    <div class="card">
-      <div class="sub" style="margin-bottom:8px">점수 −100(강한 매도) ~ +100(강한 매수) · 일봉 기준 · 종목을 누르면 차트·근거·백테스트</div>
-      <div class="links">
-        <a class="btn" id="editWatch" target="_blank">✏️ 관심종목 편집</a>
-        <a class="btn" id="runNow" target="_blank">🔄 지금 다시 계산</a>
-      </div>
-    </div>
+  <section aria-labelledby="h-pos">
+    <div class="sec"><h2 id="h-pos">내 포지션</h2><button type="button" class="link" data-open="add">+ 추가</button></div>
+    <p id="homeTip" class="sub" hidden>아이폰은 공유 버튼에서 <b>홈 화면에 추가</b>한 앱으로 쓰세요. 사파리에서는 일주일 넘게 안 열면 입력한 내역이 지워질 수 있어요. 앱과 사파리는 저장 공간이 따로예요.</p>
+    <div id="positions"></div>
   </section>
 
-  <section id="tab-hold" style="display:none">
-    <div class="card" id="holdSumCard" style="display:none"><div id="holdSum" class="sum"></div></div>
-    <div id="holdList"></div>
-    <div class="card">
-      <h3>보유종목 추가</h3>
-      <form class="form" onsubmit="addHolding(event)">
-        <input name="ticker" placeholder="티커 (관심종목 중)" required autocapitalize="characters" class="full">
-        <input name="entry" placeholder="매수가 $" type="number" step="any" inputmode="decimal" required>
-        <input name="qty" placeholder="수량" type="number" step="any" inputmode="decimal" required>
-        <input name="date" type="date" class="full" title="매수일">
-        <input name="stop" placeholder="손절가 (선택)" type="number" step="any" inputmode="decimal">
-        <input name="target" placeholder="목표가 (선택)" type="number" step="any" inputmode="decimal">
-        <button class="primary full">추가</button>
-      </form>
-      <p class="sub" style="margin:8px 0 0">비워두면 '보통' 기준 — 개별주 손절 −8% / 목표 +15% / 고점 대비 −10% 트레일링, 레버리지 ETF는 변동성(ATR) 기준.
-      보유종목은 <b>이 폰 브라우저에만</b> 저장되고 인터넷에 올라가지 않아요.</p>
-      <div class="links" style="margin-top:8px">
-        <button onclick="backup()">백업 복사</button><button onclick="restore()">백업 복원</button>
-      </div>
+  <section id="riskSec" aria-labelledby="h-risk">
+    <div class="sec"><h2 id="h-risk">계좌 전체 위험</h2></div>
+    <div id="risk"></div>
+  </section>
+
+  <section aria-labelledby="h-watch">
+    <div class="sec"><h2 id="h-watch">사기 전에 확인</h2></div>
+    <p class="sub">종목을 누르면 몇 주까지 사도 되는지, 이 규칙이 과거에 어땠는지 볼 수 있어요.</p>
+    <div id="watch"></div>
+  </section>
+
+  <section id="closedSec" aria-labelledby="h-closed" hidden>
+    <div class="sec"><h2 id="h-closed">지난 거래</h2></div>
+    <div id="closed"></div>
+  </section>
+
+  <section class="notes">
+    <details>
+      <summary>이 화면은 어떤 규칙으로 움직이나요?</summary>
+      <h3>개별주는 3단계로</h3>
+      <ul>
+        <li><b>방어.</b> 손절선은 매수가에서 하루 평균 흔들림(ATR)의 3배 아래. 장중이 아니라 <b>종가</b>가 그 아래로 마감할 때만 팔아요.</li>
+        <li><b>본전 확보.</b> 손절폭만큼 오르면 1/3을 익절하고 손절선을 본전으로 올려요. 여기부터는 져도 본전 근처예요.</li>
+        <li><b>수익 추적.</b> 손절선이 최고 종가를 따라 올라가고, 내려오지는 않아요.</li>
+      </ul>
+      <h3>지수 ETF는 한 달에 한 번</h3>
+      <p>월말 종가가 200일선 아래면 절반만, 위면 전부 보유해요. 매일 사고파는 규칙을 QQQ에 넣어봤더니 그냥 들고 있는 것보다 나빴어요.</p>
+      <h3>수량이 핵심</h3>
+      <p>많이 흔들리는 종목은 손절선이 먼 대신 적게 사요. 그래서 어느 종목이든 한 번 틀렸을 때 잃는 돈이 계좌의 같은 비율(기본 1%)이에요.</p>
+      <h3>사는 타이밍은 예측하지 않아요</h3>
+      <p>예전 점수를 17개 종목, 2007~2021년에 돌려보니 '강한 매수'가 뜬 날 산 결과가 아무 날이나 산 결과보다 나을 게 없었어요. 그래서 매수·매도 점수는 없앴습니다.</p>
+      <h3>못 막는 것</h3>
+      <p>실적 발표처럼 밤사이 가격이 뛰어 내리면 손절선보다 낮은 값에 팔릴 수 있어요. 과거 최악의 거래에서 테슬라는 정한 손실의 2.4배, 애플은 3.4배까지 잃었어요.</p>
+    </details>
+    <div class="tools">
+      <a class="btn" href="https://github.com/xo1468-code/stock-signal/edit/main/watchlist.txt" target="_blank" rel="noopener">관심종목 편집</a>
+      <a class="btn" href="https://github.com/xo1468-code/stock-signal/actions/workflows/update.yml" target="_blank" rel="noopener">지금 다시 계산</a>
+      <button type="button" data-open="move">다른 기기로 옮기기</button>
     </div>
+    <p class="sub">보유 내역과 계좌 금액은 이 기기 브라우저에만 저장되고 인터넷에 올라가지 않아요. 시세는 Yahoo Finance 일봉이고, 과거 결과가 앞으로를 보장하지 않아요. 최종 판단과 책임은 본인에게 있어요.</p>
   </section>
 </main>
 
-<div id="detail">
-  <div class="top"><div id="dTitle" style="font-weight:700"></div><button onclick="closeDetail()">닫기</button></div>
-  <div class="body">
-    <div class="card">
-      <div id="chart" style="height:300px"></div>
-      <div class="sub" style="margin:6px 0 2px">RSI(14) · 30 아래 과매도 / 70 위 과매수</div>
-      <div id="rsiChart" style="height:90px"></div>
-      <div class="sub" style="margin:6px 0 2px">신호 점수 추이</div>
-      <div id="scoreChart" style="height:90px"></div>
-    </div>
-    <div class="card"><h3>판단 근거</h3><ul id="dReasons" class="reasons"></ul></div>
-    <div class="card">
-      <h3>백테스트 — 이 신호대로 매매했다면?</h3>
-      <div class="seg" id="btSeg"><button data-y="1">1년</button><button data-y="3">3년</button><button data-y="5">5년</button></div>
-      <div class="sub">점수 15 이상 돌파 → 다음날 시가 매수 · −15 이하 또는 손절가 이탈 → 매도 · 수수료 0.1%</div>
-      <div id="btOut"></div>
-    </div>
-  </div>
-</div>
+<dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
 
-<footer>
-  ⚠️ 기술적 지표 기반 참고용 신호이며 수익을 보장하지 않습니다. 최종 매매 판단과 책임은 본인에게 있어요.
-  데이터: Yahoo Finance · 미국장 시간에 15분마다 자동 갱신 (GitHub 사정으로 늦어질 수 있음).
-  차트 캡처를 Claude 채팅에 올리면 패턴 분석도 받을 수 있어요.
-</footer>
-<div id="toast"></div>
-
-<script>
-// GitHub 저장소 (관심종목 편집·수동 실행 링크용)
-const REPO = "xo1468-code/stock-signal";
-const $ = s => document.querySelector(s);
-const fmt = (n, d = 2) => n == null || isNaN(n) ? "–" : Number(n).toLocaleString("en-US", {minimumFractionDigits: d, maximumFractionDigits: d});
-const cls = n => n > 0 ? "up" : n < 0 ? "down" : "";
-const sign = n => n > 0 ? "+" : "";
-const badgeCls = l => /익절|매수|보유$/.test(l) ? "b-buy" : /매도|손절|축소/.test(l) ? "b-sell" : "b-hold";
-const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true } catch { return false } }
-};
-let META = null, details = {}, charts = [], current = null;
-
-$("#editWatch").href = `https://github.com/${REPO}/edit/main/watchlist.txt`;
-$("#runNow").href = `https://github.com/${REPO}/actions/workflows/update.yml`;
-
-function toast(m) { const t = $("#toast"); t.textContent = m; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 2500) }
-async function getJSON(url) {
-  const r = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now());
-  if (!r.ok) throw new Error(r.status === 404 ? "데이터 없음" : r.statusText);
-  return r.json();
-}
-async function detailOf(t) {
-  if (!details[t]) details[t] = await getJSON(`data/${t}.json`);
-  return details[t];
-}
-
-// ── 미국장 상태 ──
-function tick() {
-  const ny = new Date(new Date().toLocaleString("en-US", {timeZone: "America/New_York"}));
-  const m = ny.getHours() * 60 + ny.getMinutes(), wd = ny.getDay();
-  let s, c;
-  if (wd === 0 || wd === 6) [s, c] = ["주말 휴장", "var(--hold)"];
-  else if (m >= 570 && m < 960) [s, c] = ["정규장 진행 중", "var(--buy)"];
-  else if (m >= 240 && m < 570) [s, c] = ["프리마켓", "var(--warn)"];
-  else if (m >= 960 && m < 1200) [s, c] = ["애프터마켓", "var(--warn)"];
-  else [s, c] = ["장 마감", "var(--hold)"];
-  $("#mkt").innerHTML = `<span class="dot" style="background:${c}"></span>미국장 ${s}`;
-}
-setInterval(tick, 30000); tick();
-function marketOpen() {
-  const ny = new Date(new Date().toLocaleString("en-US", {timeZone: "America/New_York"}));
-  const m = ny.getHours() * 60 + ny.getMinutes(), wd = ny.getDay();
-  return wd > 0 && wd < 6 && m >= 570 && m < 960;
-}
-
-// ── 탭 ──
-document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
-  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
-  $("#tab-sig").style.display = b.dataset.tab === "sig" ? "" : "none";
-  $("#tab-hold").style.display = b.dataset.tab === "hold" ? "" : "none";
-  store.set("tab", b.dataset.tab);
-});
-document.querySelector(`.tabs button[data-tab="${store.get("tab", "sig")}"]`)?.click();
-
-// ── 관심종목 신호 ──
-function scoreBar(s) {
-  const w = Math.abs(s) / 2, left = s >= 0 ? 50 : 50 - w;
-  return `<span class="bar"><i style="left:${left}%;width:${w}%;background:${s >= 0 ? "var(--buy)" : "var(--sell)"}"></i></span>`;
-}
-function renderSignals() {
-  const rows = META.signals.slice().sort((a, b) => (b.score ?? -999) - (a.score ?? -999));
-  $("#sigList").innerHTML = rows.map(r => {
-    if (r.error) return `<div class="item"><div><span class="tk">${r.ticker}</span><div class="sub">${r.error}</div></div></div>`;
-    const d = r.score - r.prev_score;
-    return `<div class="item" onclick="openDetail('${r.ticker}')">
-      <div><span class="tk">${r.ticker}</span>${r.leveraged ? '<span class="lev">레버리지</span>' : ""}</div>
-      <div class="r"><span class="price">$${fmt(r.price)}</span> <span class="${cls(r.change_pct)}">${sign(r.change_pct)}${fmt(r.change_pct)}%</span></div>
-      <div><span class="badge ${badgeCls(r.label)}">${r.label}</span> <span class="sub">RSI ${fmt(r.rsi, 0)}</span></div>
-      <div class="r"><b>${r.score}</b><span class="sub">${d ? (d > 0 ? " ▲" : " ▼") + Math.abs(d) : ""}</span>${scoreBar(r.score)}</div>
-    </div>`;
-  }).join("") || '<div class="loading">관심종목이 없어요</div>';
-}
-
-// ── 보유종목 (이 브라우저에만 저장, 계산 로직은 signals.py evaluate_holding 과 동일) ──
-const holdings = () => store.get("holdings", []);
-function evaluate(h, d) {
-  const R = META.risk, s = d.summary, k = d.risk;
-  const lev = s.leveraged, price = s.price, atr = k.atr, entry = +h.entry, qty = +h.qty;
-  const since = k.highs.filter(x => !h.date || x.time >= h.date).map(x => x.high);
-  const high = Math.max(entry, since.length ? Math.max(...since) : price);
-  let stop = lev ? entry - R.lev_stop_atr * atr : entry * (1 - R.stock_stop);
-  let target = lev ? entry + R.lev_target_atr * atr : entry * (1 + R.stock_target);
-  const trail = lev ? high - R.lev_trail_atr * atr : high * (1 - R.stock_trail);
-  if (h.stop) stop = +h.stop;
-  if (h.target) target = +h.target;
-  const trailOn = trail > entry;
-  let action = "보유"; const alerts = [];
-  if (price <= stop) { action = "매도 (손절)"; alerts.push(`손절가 $${fmt(stop)} 도달 — 원칙대로 정리 권장`) }
-  else if (trailOn && price <= trail) { action = "매도 (수익 보호)"; alerts.push(`고점 $${fmt(high)} 대비 밀림 — 트레일링 손절가 $${fmt(trail)} 이탈`) }
-  else if (price >= target) { action = "일부 익절"; alerts.push(`목표가 $${fmt(target)} 도달 — 절반 익절 후 나머지는 트레일링으로 관리`) }
-  else if (s.score <= R.sell_strong) { action = "매도 검토"; alerts.push(`신호 점수 ${s.score} (강한 매도) — 추세 훼손`) }
-  else if (lev && k.sma200 && price < k.sma200) { action = "비중 축소 검토"; alerts.push("레버리지 ETF가 200일선 아래 — 장기 보유 시 손실 누적 위험") }
-  else if (price <= stop * 1.03) alerts.push(`손절가 $${fmt(stop)}까지 3% 이내 — 주의`);
-  return {price, stop, target, trail: trailOn ? trail : null, high, action, alerts,
-    pnlPct: (price / entry - 1) * 100, pnl: (price - entry) * qty, value: price * qty, cost: entry * qty, s};
-}
-async function renderHoldings() {
-  const hs = holdings();
-  const alerts = []; let cost = 0, value = 0;
-  const cards = await Promise.all(hs.map(async (h, i) => {
-    let d;
-    try { d = await detailOf(h.ticker) } catch {
-      return `<div class="card"><b>${h.ticker}</b> <span class="sub">— 관심종목에 없어 계산할 수 없어요. '관심종목 편집'에서 추가하세요.</span>
-        <div style="margin-top:6px"><button onclick="delHolding(${i})">삭제</button></div></div>`;
-    }
-    const e = evaluate(h, d);
-    cost += e.cost; value += e.value;
-    e.alerts.forEach(a => alerts.push(`<b>${h.ticker}</b> · ${e.action} — ${a}`));
-    return `<div class="card">
-      <div class="hrow"><div><b style="font-size:16px">${h.ticker}</b> <span class="badge ${badgeCls(e.action)}">${e.action}</span></div>
-        <div class="${cls(e.pnlPct)}" style="font-weight:700">${sign(e.pnlPct)}${fmt(e.pnlPct)}%</div></div>
-      <div class="hgrid">
-        <div><small>매수가 × 수량</small>$${fmt(+h.entry)} × ${fmt(+h.qty, 0)}</div>
-        <div><small>현재가</small>$${fmt(e.price)}</div>
-        <div><small>평가손익</small><span class="${cls(e.pnl)}">${sign(e.pnl)}$${fmt(e.pnl)}</span></div>
-        <div><small>손절가</small>$${fmt(e.stop)}</div>
-        <div><small>목표가</small>$${fmt(e.target)}</div>
-        <div><small>트레일링</small>${e.trail ? "$" + fmt(e.trail) : '<span class="sub">수익 후 활성</span>'}</div>
-      </div>
-      <div class="hrow" style="margin-top:8px"><span class="sub">신호 ${e.s.score}점 · ${e.s.label}</span>
-        <span><button onclick="openDetail('${h.ticker}')">차트</button> <button onclick="delHolding(${i})">삭제</button></span></div>
-    </div>`;
-  }));
-  $("#holdList").innerHTML = cards.join("") || '<div class="card loading">보유종목이 없어요. 아래에서 추가하세요.</div>';
-  $("#holdSumCard").style.display = hs.length ? "" : "none";
-  const pnl = value - cost;
-  $("#holdSum").innerHTML = `<span>매수 <b>$${fmt(cost)}</b></span><span>평가 <b>$${fmt(value)}</b></span>
-    <span class="${cls(pnl)}"><b>${sign(pnl)}$${fmt(pnl)} (${cost ? fmt(pnl / cost * 100) : 0}%)</b></span>`;
-  $("#alerts").innerHTML = alerts.map(a => `<div class="alert">⚠️ ${a}</div>`).join("");
-}
-async function addHolding(e) {
-  e.preventDefault();
-  const h = Object.fromEntries(new FormData(e.target));
-  h.ticker = h.ticker.trim().toUpperCase();
-  try { await detailOf(h.ticker) } catch { return toast(`${h.ticker}는 관심종목에 없어요. 먼저 관심종목에 추가하세요.`) }
-  const hs = holdings(); hs.push(h);
-  if (!store.set("holdings", hs)) return toast("저장 실패 — 브라우저 저장소가 막혀 있어요");
-  e.target.reset(); toast("추가됨"); renderHoldings();
-}
-function delHolding(i) {
-  if (!confirm("이 보유종목을 삭제할까요?")) return;
-  const hs = holdings(); hs.splice(i, 1); store.set("holdings", hs); renderHoldings();
-}
-async function backup() {
-  const txt = JSON.stringify(holdings());
-  try { await navigator.clipboard.writeText(txt); toast("복사됨 — 메모장 등에 붙여넣어 보관하세요") }
-  catch { prompt("아래 내용을 복사해 보관하세요", txt) }
-}
-function restore() {
-  const txt = prompt("백업해 둔 내용을 붙여넣으세요");
-  if (!txt) return;
-  try { const v = JSON.parse(txt); if (!Array.isArray(v)) throw 0; store.set("holdings", v); renderHoldings(); toast("복원됨") }
-  catch { toast("형식이 올바르지 않아요") }
-}
-
-// ── 상세 ──
-function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim() }
-function mkChart(el) {
-  const c = LightweightCharts.createChart(el, {
-    layout: {background: {color: "transparent"}, textColor: css("--sub")},
-    grid: {vertLines: {color: css("--line")}, horzLines: {color: css("--line")}},
-    rightPriceScale: {borderColor: css("--line")}, timeScale: {borderColor: css("--line")},
-    autoSize: true, handleScroll: {vertTouchDrag: false},
-  });
-  charts.push(c); return c;
-}
-function clearCharts(keep = 0) { charts.splice(keep).forEach(c => c.remove()) }
-async function openDetail(t) {
-  current = t;
-  $("#detail").style.display = "block"; $("#detail").scrollTop = 0;
-  document.body.style.overflow = "hidden";
-  $("#dTitle").textContent = t + " 불러오는 중…";
-  clearCharts();
-  history.pushState({detail: t}, "");
-  try {
-    const d = await detailOf(t), s = d.summary, ch = d.chart;
-    $("#dTitle").innerHTML = `${t} <span class="badge ${badgeCls(s.label)}">${s.label} ${s.score}</span> <span class="sub">$${fmt(s.price)}</span>`;
-    $("#dReasons").innerHTML = s.reasons.map(([g, txt]) =>
-      `<li><b class="${g === "+" ? "up" : g === "-" ? "down" : "sub"}">${g === "+" ? "▲" : g === "-" ? "▼" : "•"}</b>${txt}</li>`).join("");
-    const c = mkChart($("#chart"));
-    c.addCandlestickSeries({upColor: css("--up"), downColor: css("--down"), borderVisible: false, wickUpColor: css("--up"), wickDownColor: css("--down")}).setData(ch.candles);
-    c.addLineSeries({color: "#f59e0b", lineWidth: 1, priceLineVisible: false, lastValueVisible: false}).setData(ch.sma20);
-    c.addLineSeries({color: "#10b981", lineWidth: 1, priceLineVisible: false, lastValueVisible: false}).setData(ch.sma50);
-    c.addLineSeries({color: "#8b5cf6", lineWidth: 2, priceLineVisible: false, lastValueVisible: false}).setData(ch.sma200);
-    const n = ch.candles.length;
-    const r = mkChart($("#rsiChart"));
-    const rs = r.addLineSeries({color: css("--accent"), lineWidth: 1});
-    rs.setData(ch.rsi);
-    rs.createPriceLine({price: 70, color: css("--sell"), lineStyle: 2, lineWidth: 1});
-    rs.createPriceLine({price: 30, color: css("--buy"), lineStyle: 2, lineWidth: 1});
-    const sc = mkChart($("#scoreChart"));
-    sc.addHistogramSeries({}).setData(ch.score.map(p => ({...p, color: p.value >= 15 ? css("--buy") : p.value <= -15 ? css("--sell") : css("--hold")})));
-    const range = {from: n - (innerWidth < 600 ? 90 : 180), to: n};
-    [c, r, sc].forEach(x => x.timeScale().setVisibleLogicalRange(range));
-    c.timeScale().subscribeVisibleLogicalRangeChange(rg => rg && [r, sc].forEach(o => o.timeScale().setVisibleLogicalRange(rg)));
-    showBT(store.get("btYears", "3"));
-  } catch (e) { $("#dTitle").textContent = t + " — " + e.message }
-}
-function closeDetail(fromPop) {
-  $("#detail").style.display = "none"; document.body.style.overflow = "";
-  clearCharts(); current = null;
-  if (!fromPop && history.state?.detail) history.back();
-}
-// 폰의 '뒤로가기'로 상세 닫기
-addEventListener("popstate", () => { if (current) closeDetail(true) });
-
-document.querySelectorAll("#btSeg button").forEach(b => b.onclick = () => showBT(b.dataset.y));
-function showBT(y) {
-  store.set("btYears", y);
-  document.querySelectorAll("#btSeg button").forEach(b => b.classList.toggle("on", b.dataset.y === y));
-  const b = details[current]?.backtest?.[y];
-  clearCharts(3);
-  if (!b || b.error) return $("#btOut").innerHTML = '<p class="sub">백테스트할 데이터가 부족해요 (상장 기간이 짧음)</p>';
-  const st = (label, o) => `<div class="stat"><small>${label}</small><span class="${cls(o.total)}">${sign(o.total)}${o.total}%</span>
-    <div class="sub">연 ${o.cagr}%<br>최대낙폭 ${o.mdd}%</div></div>`;
-  const better = b.strategy.total > b.buyhold.total, safer = b.strategy.mdd > b.buyhold.mdd;
-  $("#btOut").innerHTML = `
-    <div class="stats">${st("신호 전략", b.strategy)}${st("그냥 보유", b.buyhold)}
-      <div class="stat"><small>매매 ${b.trades}회</small><span>승률 ${b.win_rate ?? "–"}%</span><div class="sub">평균 ${b.avg_ret ?? "–"}%/회<br>${b.in_position ? "현재 보유 상태" : "현재 미보유"}</div></div></div>
-    <p class="sub">${b.start} ~ ${b.end} · 수익은 ${better ? "<b>신호 전략</b>" : "그냥 보유"} 쪽이 높고, 위험(최대낙폭)은 ${safer ? "<b>신호 전략</b>" : "그냥 보유"} 쪽이 작아요.
-    ${!better && safer ? "강한 상승장에선 보유가 유리하지만, 신호 전략은 큰 하락을 줄이는 역할을 해요." : ""}</p>
-    <div id="eqChart" style="height:200px"></div>
-    <details style="margin-top:8px"><summary class="sub">최근 매매 내역</summary>
-      <table><thead><tr><th>매수</th><th>매도</th><th>수익률</th></tr></thead><tbody>
-      ${b.trade_list.slice().reverse().map(t => `<tr><td>${t.buy_date}<br><span class="sub">$${fmt(t.buy)}</span></td>
-        <td>${t.sell_date ?? "보유 중"}<br><span class="sub">${t.sell ? "$" + fmt(t.sell) : ""}${t.stop ? " 손절" : ""}</span></td>
-        <td class="${cls(t.ret)}">${t.ret != null ? t.ret + "%" : "–"}</td></tr>`).join("")}
-      </tbody></table></details>`;
-  const e = mkChart($("#eqChart"));
-  e.addLineSeries({color: css("--accent"), lineWidth: 2, title: "신호"}).setData(b.equity);
-  e.addLineSeries({color: css("--hold"), lineWidth: 1, title: "보유"}).setData(b.buyhold_curve);
-  e.timeScale().fitContent();
-}
-
-// ── 로드 ──
-async function loadAll() {
-  $("#updated").textContent = "불러오는 중…";
-  try {
-    META = await getJSON("data/signals.json");
-    details = {};
-    const u = new Date(META.updated);
-    const ago = Math.round((Date.now() - u) / 60000);
-    const when = u.toLocaleString("ko-KR", {timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"});
-    const agoTxt = ago < 120 ? `${ago}분 전` : ago < 2880 ? `${Math.round(ago / 60)}시간 전` : `${Math.round(ago / 1440)}일 전`;
-    // 장중인데 1시간 넘게 갱신이 없으면 GitHub 예약 실행이 밀린 것 → 수동 실행 안내
-    const stale = marketOpen() && ago > 60;
-    $("#updated").innerHTML = `업데이트 ${when} (${agoTxt})` + (stale
-      ? ` <a href="https://github.com/${REPO}/actions/workflows/update.yml" target="_blank" style="color:var(--warn);font-weight:600">⚠️ 갱신 지연 — 눌러서 지금 계산</a>` : "");
-    renderSignals();
-    renderHoldings();
-  } catch (e) {
-    $("#updated").textContent = "데이터를 불러오지 못했어요";
-    $("#sigList").innerHTML = `<div class="loading">아직 계산된 데이터가 없어요 (${e.message})</div>`;
-  }
-}
-loadAll();
-</script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

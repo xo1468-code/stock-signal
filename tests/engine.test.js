@@ -1,0 +1,160 @@
+// 실행: node --test tests/engine.test.js
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const E = require("../static/engine.js");
+
+// 하루 흔들림(ATR)이 정확히 1인 평평한 100달러짜리 종목. 뒤에 원하는 봉을 붙여 쓴다.
+// 100에 샀을 때의 손절선, 비상 주문, 1차 목표 — RULES의 숫자를 고쳐도 검사가 그대로 통하게 여기서 계산한다
+const R = E.RULES;
+const STOP = 100 - R.stopATR, EMERGENCY = STOP - R.emergencyATR, TARGET = 100 + R.targetR * R.stopATR, DIP = (STOP + EMERGENCY) / 2;
+const net = sell => (sell * (1 - R.fee) - 100 * (1 + R.fee)) / 100;
+function flat(days, extra = []) {
+  const b = { d: [], o: [], h: [], l: [], c: [] };
+  let d = "2025-01-01";
+  const add = ([o, h, l, c]) => { d = E.shiftSession(d, 1); b.d.push(d); b.o.push(o); b.h.push(h); b.l.push(l); b.c.push(c); };
+  for (let i = 0; i < days; i++) add([100, 100.5, 99.5, 100]);
+  extra.forEach(add);
+  return E.prepare(b);
+}
+const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} ≈ ${b}`);
+
+// 재현 가능한 가짜 시세
+function randomBars(seed, n = 900) {
+  let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const b = { d: [], o: [], h: [], l: [], c: [] }; let p = 100, d = "2020-01-01";
+  for (let i = 0; i < n; i++) {
+    const o = p * (1 + (rnd() - 0.5) * 0.03), c = o * (1 + (rnd() - 0.488) * 0.07);
+    d = E.shiftSession(d, 1); b.d.push(d); b.o.push(o); b.c.push(c);
+    b.h.push(Math.max(o, c) * (1 + rnd() * 0.02)); b.l.push(Math.min(o, c) * (1 - rnd() * 0.02)); p = c;
+  }
+  return E.prepare(b);
+}
+
+test("장중에 손절선을 깨도 종가가 회복하면 팔라고 하지 않는다", () => {
+  const b = flat(30, [[100, 100.2, DIP, STOP + 0.1]]);
+  const m = E.manage(b, { entry: 100, date: b.d[30] });
+  near(m.stop, STOP);
+  assert.equal(m.signal, null);
+});
+
+test("종가가 손절선 아래면 매도 신호가 뜨고 그날에 멈춘다", () => {
+  const b = flat(30, [[100, 100.2, DIP, STOP - 0.1], [STOP, 101, STOP, 101]]);
+  const m = E.manage(b, { entry: 100, date: b.d[30] });
+  assert.equal(m.signal.type, "exit");
+  assert.equal(m.signal.date, b.d[30]);
+  assert.equal(m.stage, 1);
+});
+
+test("1차 목표에 닿으면 손절선이 본전으로 올라가 손실로 끝나지 않는다", () => {
+  const b = flat(30, [[100, TARGET + 0.2, 99.8, 100.8], [100.8, 101, 99.7, 99.9], [100.5, 100.6, 99.5, 100]]);
+  const m = E.manage(b, { entry: 100, date: b.d[30] });
+  assert.equal(m.targetHit, true);
+  assert.equal(m.targetDate, b.d[30]);
+  near(m.stop, 100 * (1 + 2 * R.fee));     // 본전 + 왕복 수수료
+  assert.equal(m.signal.date, b.d[31]);    // 99.9로 마감 → 본전선 이탈
+  const t = E.tradeFrom(b, 29);            // 같은 거래를 검증 쪽에서: 일부는 목표가, 나머지는 다음날 시가 100.5에 매도
+  near(t.ret, net(R.targetPart * TARGET + (1 - R.targetPart) * 100.5));
+  assert.ok(t.ret > 0);
+});
+
+test("추적 손절선은 올라가기만 한다", () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const b = randomBars(seed);
+    for (let i = 60; i < 800; i += 97) {
+      const { path } = E.manage(b, { entry: b.o[i], date: b.d[i] });
+      for (let k = 1; k < path.length; k++) assert.ok(path[k].stop >= path[k - 1].stop - 1e-9);
+    }
+  }
+});
+
+test("장중 폭락은 비상 주문 가격에, 갭 하락이면 더 나쁜 시가에 팔린다", () => {
+  near(E.tradeFrom(flat(30, [[100, 100, 100, 100], [99, 99, EMERGENCY - 1, 98]]), 29).ret, net(EMERGENCY));
+  const gap = EMERGENCY - 5;
+  near(E.tradeFrom(flat(30, [[100, 100, 100, 100], [gap, gap + 1, gap - 1, gap]]), 29).ret, net(gap));
+});
+
+test("화면 안내의 매도일과 과거 검증의 매도일은 항상 같다", () => {
+  let checked = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const b = randomBars(seed);
+    for (let i = 20; i < b.n - 1; i += 13) {
+      const t = E.tradeFrom(b, i), m = E.manage(b, { entry: b.o[i + 1], date: b.d[i + 1] });
+      const sell = !m.signal ? null : m.signal.type === "emergency" ? m.signal.date : b.d[b.d.indexOf(m.signal.date) + 1] ?? null;
+      assert.equal(t ? t.sell : null, sell);
+      checked++;
+    }
+  }
+  assert.ok(checked > 2000);
+});
+
+test("수량: 손절선까지 가도 정한 비율만 잃는다", () => {
+  const s = E.sizeFor({ account: 100000, risk: 0.01, price: 400, stop: 352 });
+  assert.equal(s.qty, 20);
+  assert.ok(s.lossPct <= 0.01);
+  assert.equal(E.sizeFor({ account: 100000, risk: 0.01, price: 400, stop: 352, size: 0.5 }).qty, 10);
+  assert.ok(E.sizeFor({ account: 100000, risk: 0.02, price: 100, stop: 99.9 }).weight <= 1);  // 계좌보다 많이 사지 않는다
+  assert.equal(E.sizeFor({ account: 5000, risk: 0.01, price: 400, stop: 352 }).qty, 1);
+  assert.equal(E.sizeFor({ account: 2000, risk: 0.01, price: 400, stop: 352 }).qty, 0.41);      // 1주가 안 되면 소수점
+  assert.equal(E.sizeFor({ account: 0, risk: 0.01, price: 400, stop: 352 }), null);
+});
+
+test("지수형은 월말에만 판단하고 월중에는 바뀌지 않는다", () => {
+  const b = flat(250);   // 마지막 날이 2025-12-17, 월중이다
+  const state = drop => {   // 마지막 날 하루만 크게 떨어뜨려 본다
+    const x = { d: b.d.slice(), o: b.o.slice(), h: b.h.slice(), l: b.l.slice(), c: b.c.slice() };
+    for (let i = 201; i < 250; i++) x.c[i] = 101;
+    x.c[drop] = 80;
+    return E.indexState(E.prepare(x));
+  };
+  const last = 249, end = b.d.findLastIndex((d, i) => i < last && d.slice(0, 7) !== b.d[i + 1].slice(0, 7));
+  assert.equal(state(last).full, true);      // 월중 급락 → 그대로
+  assert.equal(state(end).full, false);      // 월말 급락 → 절반
+  assert.equal(state(end).decidedOn, b.d[end]);
+  assert.equal(state(end).since, b.d[end]);
+});
+
+test("개장일 계산은 주말과 휴장일을 건너뛴다", () => {
+  assert.equal(E.shiftSession("2026-12-24", 1), "2026-12-28");   // 크리스마스(금) + 주말
+  assert.equal(E.shiftSession("2026-12-28", -1), "2026-12-24");
+  assert.equal(E.isSession("2026-11-26"), false);
+});
+
+test("다음 월말 확인일은 그 달의 마지막 개장일", () => {
+  const until = day => {
+    const b = { d: [], o: [], h: [], l: [], c: [] };
+    for (let d = "2025-11-03"; d <= day; d = E.shiftSession(d, 1)) { b.d.push(d); b.o.push(1); b.h.push(1); b.l.push(1); b.c.push(1); }
+    return E.indexState(E.prepare(b)).nextCheck;
+  };
+  assert.equal(until("2026-12-21"), "2026-12-31");
+  assert.equal(until("2026-12-31"), "2027-01-29");   // 월말 당일이 지나면 다음 달
+});
+
+test("상장 직후·매수일 없음·오늘 매수도 숫자가 깨지지 않는다", () => {
+  const b = flat(20, [[100, 104, 100, 103.8], [103, 104, 102, 103]]);
+  for (const h of [{ entry: 100, date: b.d[0] }, { entry: 100, date: "" }, { entry: 100, date: "2030-01-01" }]) {
+    const m = E.manage(b, h);
+    for (const k of ["stop", "emergency", "target", "top", "r"]) assert.ok(Number.isFinite(m[k]), k);
+    assert.ok(m.stop < 104);
+  }
+  assert.equal(E.manage(b, { entry: 100, date: "2030-01-01" }).signal, null);
+  assert.equal(E.entryState(b).short, true);
+  assert.equal(E.entryState(b).size, R.weakSize);
+});
+
+test("직접 정한 손절가: 매수가 아래면 첫 손절선, 위로 올려뒀으면 하한으로 쓴다", () => {
+  const b = flat(30, [[100, 101, 100, 101]]);
+  near(E.manage(b, { entry: 100, date: b.d[30], stop: "98" }).stop, 98);
+  const own = stop => E.manage(b, { entry: 80, date: b.d[29], stop: String(stop) }), auto = own("").stop;
+  near(auto, 101 - R.trailATR);                          // 규칙상 추적선 = 최고 종가 101 − ATR×3
+  near(own(auto - 3).stop, auto);                        // 규칙보다 느슨하면 규칙을 따른다
+  near(own(auto + 1).stop, auto + 1);                    // 더 바짝 올려뒀으면 그걸 존중한다
+  assert.equal(own(auto + 1).signal, null);
+  assert.equal(own(102).signal.type, "exit");
+});
+
+test("계좌 검증: 1% 위험이면 한 번에 잃는 돈도 그 근처에 머문다", () => {
+  const b = randomBars(7, 1500), a = E.account(b, 5, 0.01);
+  assert.ok(a.trades.length > 10);
+  assert.equal(a.eq.length, a.d.length);
+  assert.ok(Math.min(...a.trades.map(t => t.pnl)) > -0.025);
+});
