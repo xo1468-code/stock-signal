@@ -24,7 +24,20 @@
     weakSize: 0.5,        // 200일선 아래이거나 상장 200일 미만이면 수량 절반
     fee: 0.001,           // 편도 수수료
     indexStress: 0.3,     // 지수형 비중 계산용 하락장 가정 (−30%)
-    indexRiskMultiple: 10 // 하락장 한 번에 감수할 계좌 손실 = 1회 위험 × 10
+    indexRiskMultiple: 10, // 하락장 한 번에 감수할 계좌 손실 = 1회 위험 × 10
+    earningsCut: 0.5,     // 실적 발표를 앞두고 수익 쿠션이 모자라면 남은 수량의 절반을 판다
+    quietDays: 5          // 실적 발표 전 5거래일 동안은 새로 사지 않는다
+  };
+  // 종목마다 다른 부분. 여기에 없는 종목은 BASIC을 그대로 쓴다
+  //   gate     종가가 50일선 위일 때만 새로 사는가
+  //   market   나스닥100이 200일선 아래면 새로 사는 수량을 절반으로 줄이는가
+  //   cushion  실적 발표를 온전히 들고 갈 수 있는 최소 수익 (그 종목의 실적 다음 날 평균 변동폭). 0이면 실적 규칙 없음
+  //   fear     (지수형) 월말 VIX가 이 값을 넘으면 200일선 아래라도 줄이지 않는다. 0이면 쓰지 않음
+  const BASIC = { gate: true, market: false, cushion: 0, fear: 0 };
+  const PROFILES = {
+    TSLA: { market: true, cushion: 0.08 },
+    SPCX: { gate: false, cushion: 0.11 },
+    QQQ: { fear: 30 },
   };
   const BREAKEVEN = 1 + 2 * RULES.fee; // 왕복 수수료까지 건지는 가격
 
@@ -60,13 +73,31 @@
     return out;
   }
 
-  function prepare(bars) {
-    return Object.assign({}, bars, {
+  // extra = {ticker, market: {d, qqq, vix}, events: {past: [실적 발표일], next}} — 없으면 가격만으로 판단한다
+  function prepare(bars, { ticker, market, events } = {}) {
+    const b = Object.assign({}, bars, {
       n: bars.c.length,
+      profile: { ...BASIC, ...(Object.hasOwn(PROFILES, ticker || "") ? PROFILES[ticker] : null) },
       atr: atr(bars),
       maEntry: sma(bars.c, RULES.entryMA),
       maTrend: sma(bars.c, RULES.trendMA),
     });
+    const m = market || { d: [], qqq: [], vix: [] }, ma = sma(m.qqq, RULES.trendMA);
+    b.vix = align(b.d, m.d, m.vix);
+    b.marketUp = align(b.d, m.d, m.qqq.map((c, i) => ma[i] == null ? null : c > ma[i]));
+    b.earnings = events && events.next || null;
+    // toEarnings[i] = i일에서 다음 실적 발표일까지 남은 거래일. 0이면 그날 장 마감 뒤에 발표한다
+    b.toEarnings = new Array(b.n).fill(Infinity);
+    const days = new Set(events ? events.past : []);
+    let left = Infinity;
+    if (b.earnings && b.n) { left = 0; for (let d = b.d[b.n - 1]; d < b.earnings && left < 60; d = shiftSession(d, 1)) left++; }
+    for (let i = b.n - 1; i >= 0; i--, left++) { if (days.has(b.d[i])) left = 0; b.toEarnings[i] = left; }
+    return b;
+  }
+  // 날짜가 다른 두 자료를 맞춘다. 그날 값이 없으면 바로 앞 값
+  function align(days, d, v) {
+    let k = -1;
+    return days.map(x => { while (k + 1 < d.length && d[k + 1] <= x) k++; return k < 0 ? null : v[k] ?? null; });
   }
 
   // ── 단계형 (개별주) ───────────────────────────────────
@@ -102,6 +133,9 @@
     return ev;
   }
 
+  // 실적 발표를 앞둔 날(i = 직전 확정 종가) 절반을 줄여야 하나. 발표 뒤의 갭은 손절선으로 못 막는다
+  const thinCushion = (b, i, entry) => b.profile.cushion > 0 && b.c[i] / entry - 1 < b.profile.cushion;
+
   // 보유 중인 포지션을 매수일부터 마지막 확정 종가까지 굴려 지금 상태를 구한다.
   function manage(b, h) {
     const entry = +h.entry;
@@ -133,7 +167,9 @@
     };
   }
 
-  // ── 지수형 (ETF): 월말 종가가 200일선 아래면 절반, 위면 전량 ──
+  // ── 지수형 (ETF): 월말 종가가 200일선 아래면 절반, 위면 전량. 공포가 극심한 월말에는 줄이지 않는다 ──
+  const scared = (b, i) => b.profile.fear > 0 && b.vix[i] > b.profile.fear;
+  const indexFull = (b, i) => b.c[i] > b.maTrend[i] || scared(b, i);
   const isMonthEnd = (b, i) =>
     (i + 1 < b.n ? b.d[i + 1] : shiftSession(b.d[i], 1)).slice(0, 7) !== b.d[i].slice(0, 7);
 
@@ -149,7 +185,7 @@
   function indexState(b) {
     const last = b.n - 1, ends = [];
     for (let i = 0; i <= last; i++) if (b.maTrend[i] != null && isMonthEnd(b, i)) ends.push(i);
-    const full = i => b.c[i] > b.maTrend[i];
+    const full = i => indexFull(b, i);
     let k = ends.length - 1;
     const now = k < 0 ? true : full(ends[k]);
     while (k > 0 && full(ends[k - 1]) === now) k--;
@@ -159,6 +195,7 @@
     return {
       full: now,
       decidedOn: ends.length ? b.d[ends[ends.length - 1]] : null,
+      fear: k >= 0 && now && b.c[ends[ends.length - 1]] <= b.maTrend[ends[ends.length - 1]],   // 200일선 아래인데 공포 때문에 전부 보유
       since: k < 0 ? null : b.d[ends[k]],   // 지금 상태가 시작된 월말
       nextCheck: next,
       line: b.maTrend[last],
@@ -167,13 +204,15 @@
   }
 
   // ── 지금 사도 되는 구간인지, 정상 수량인지 ──
-  function entryState(b) {
-    const i = b.n - 1, short = b.maTrend[i] == null;
-    const weak = short || b.c[i] < b.maTrend[i];
+  const entryState = b => entryAt(b, b.n - 1);
+  function entryAt(b, i) {
+    const p = b.profile, ma = b.maEntry[i], trend = b.maTrend[i];
+    const short = trend == null, below = !short && b.c[i] < trend, market = p.market && b.marketUp[i] === false;
+    const under = p.gate && !(ma != null && b.c[i] > ma), quiet = p.cushion > 0 && b.toEarnings[i] > 0 && b.toEarnings[i] <= RULES.quietDays;   // 0이면 다음 개장 전에 이미 발표된다
     return {
-      ok: b.maEntry[i] != null && b.c[i] > b.maEntry[i],
-      size: weak ? RULES.weakSize : 1,
-      short, weak, ma: b.maEntry[i], trend: b.maTrend[i],
+      ok: b.atr[i] != null && !under && !quiet,
+      size: short || below || market ? RULES.weakSize : 1,
+      under, quiet, short, below, market, ma, trend,
       atrPct: b.atr[i] / b.c[i],
     };
   }
@@ -200,9 +239,10 @@
     let left = 1, got = 0, hi = entry;
     const done = (px, j) => finish(b, entry, got + left * px, hi, i, j, p.r / entry);
     for (let j = i + 1; j < b.n; j++) {
+      if (j > i + 1 && b.toEarnings[j] === 0 && thinCushion(b, j - 1, entry)) { const q = left * RULES.earningsCut; got += q * b.o[j]; left -= q; }
       const ev = step(p, b.o[j], b.h[j], b.l[j], b.c[j], b.atr[j]);
       if (ev.emergency != null) return done(ev.emergency, j);
-      if (ev.target != null) { got += RULES.targetPart * ev.target; left -= RULES.targetPart; }
+      if (ev.target != null) { const q = left * RULES.targetPart; got += q * ev.target; left -= q; }
       hi = Math.max(hi, b.h[j]);
       if (ev.exit) return j + 1 < b.n ? done(b.o[j + 1], j + 1) : null;
     }
@@ -274,6 +314,8 @@
         p = open(e, order.atr);
         cur = { buy: b.d[i], entry: e, equity: cash };
         sh = cash * w * (1 - RULES.fee) / e; cash -= cash * w;
+      } else if (p && b.toEarnings[i] === 0 && thinCushion(b, i - 1, p.entry)) {
+        const q = sh * RULES.earningsCut; cash += q * b.o[i] * (1 - RULES.fee); sh -= q;
       }
       order = null;
       if (p) {
@@ -283,9 +325,9 @@
           if (ev.target != null) { const q = sh * RULES.targetPart; cash += q * ev.target * (1 - RULES.fee); sh -= q; }
           if (ev.exit) order = "sell";
         }
-      } else if (b.maEntry[i] != null && b.c[i] > b.maEntry[i]) {
-        const weak = b.maTrend[i] == null || b.c[i] < b.maTrend[i];
-        order = { atr: b.atr[i], risk: risk * (weak ? RULES.weakSize : 1) };
+      } else {
+        const e = entryAt(b, i);
+        if (e.ok) order = { atr: b.atr[i], risk: risk * e.size };
       }
       eq.push(cash + sh * b.c[i]);
     }
@@ -295,7 +337,7 @@
   // 지수형을 규칙대로 굴린 결과 (전액 투입 기준)
   function indexAccount(b, years) {
     const i0 = Math.max(startIndex(b, years), RULES.trendMA - 1);
-    let cash = 1, sh = 0, order = b.c[i0] > b.maTrend[i0] ? 1 : 0.5;
+    let cash = 1, sh = 0, order = indexFull(b, i0) ? 1 : 0.5;
     const eq = [];
     let switches = -1;   // 첫 매수는 비중 변경 횟수에서 뺀다
     for (let i = i0 + 1; i < b.n; i++) {
@@ -307,7 +349,7 @@
       }
       eq.push(cash + sh * b.c[i]);
       if (isMonthEnd(b, i) && i + 1 < b.n) {
-        const want = b.c[i] > b.maTrend[i] ? 1 : 0.5, now = sh * b.c[i] / eq[eq.length - 1];
+        const want = indexFull(b, i) ? 1 : 0.5, now = sh * b.c[i] / eq[eq.length - 1];
         if ((want === 1) !== (now > 0.9)) order = want;
       }
     }
@@ -320,6 +362,18 @@
     return Object.assign(summary(eq), { d: b.d.slice(i0), eq });
   }
 
+  // 두 종목이 최근 n거래일 동안 얼마나 같이 움직였나 (상관계수, 1이면 완전히 같이)
+  function together(a, b, n = 90) {
+    const at = new Map(b.d.map((d, i) => [d, i])), x = [], y = [];
+    for (let i = Math.max(1, a.n - n); i < a.n; i++) {
+      const j = at.get(a.d[i]);
+      if (j > 0) { x.push(a.c[i] / a.c[i - 1] - 1); y.push(b.c[j] / b.c[j - 1] - 1); }
+    }
+    const mean = v => v.reduce((s, z) => s + z, 0) / v.length, mx = mean(x), my = mean(y);
+    const dot = (u, mu, v, mv) => u.reduce((s, z, k) => s + (z - mu) * (v[k] - mv), 0);
+    return x.length < 30 ? null : dot(x, mx, y, my) / Math.sqrt(dot(x, mx, x, mx) * dot(y, my, y, my));
+  }
+
   function summary(eq) {
     let peak = -Infinity, mdd = 0;
     for (const x of eq) { peak = Math.max(peak, x); mdd = Math.min(mdd, x / peak - 1); }
@@ -327,7 +381,7 @@
   }
 
   return {
-    RULES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, indexState, entryState,
+    RULES, PROFILES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
     sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

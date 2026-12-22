@@ -42,5 +42,23 @@ class Watchlist(unittest.TestCase):
                          [("TSLA", "stock", "중복"), ("QQQ", "index", "나스닥100"), ("AMD", "stock", "AMD")])
 
 
+class Events(unittest.TestCase):
+    SAVED = {"earnings": ["2026-07-22", "2026-10-21", "2027-01-27"], "other": [{"date": "2026-01-01", "text": "지남"}, {"date": "2027-06-14", "text": "락업"}]}
+
+    def test_못_받으면_적어둔_날짜를_쓴다(self):
+        got = build.merge_events(self.SAVED, [], "2026-12-22")
+        self.assertEqual((got["past"], got["next"]), (["2026-07-22", "2026-10-21"], "2027-01-27"))
+        self.assertEqual([e["text"] for e in got["other"]], ["락업"])
+
+    def test_예상일이_바뀌면_새_날짜만_남는다(self):
+        got = build.merge_events(self.SAVED, ["2026-10-21", "2027-02-03"], "2026-12-22")
+        self.assertEqual((got["past"], got["next"]), (["2026-07-22", "2026-10-21"], "2027-02-03"))
+
+    def test_발표_당일까지는_다음_일정(self):
+        self.assertEqual(build.merge_events(self.SAVED, [], "2027-01-27")["next"], "2027-01-27")
+        got = build.merge_events(self.SAVED, [], "2027-01-28")
+        self.assertEqual((got["past"][-1], got["next"]), ("2027-01-27", None))
+
+
 if __name__ == "__main__":
     unittest.main()

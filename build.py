@@ -11,7 +11,7 @@ import shutil
 import sys
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -83,12 +83,54 @@ def previous(name):
         return {}
 
 
+def merge_events(saved, dates, today):
+    """events.json에 적어둔 실적 발표일과 방금 받은 발표일을 합친다. 열흘 안쪽 차이는 같은 발표로 보고 새로 받은 날짜를 쓴다."""
+    near = lambda a, b: abs((date.fromisoformat(a) - date.fromisoformat(b)).days) <= 10  # noqa: E731
+    days = sorted({*dates, *(d for d in saved.get("earnings", []) if not any(near(d, x) for x in dates))})
+    return {
+        "past": [d for d in days if d < today],
+        "next": next((d for d in days if d >= today), None),
+        "other": [e for e in saved.get("other", []) if e["date"] >= today],
+    }
+
+
+def fetch_earnings(ticker):
+    import yfinance as yf
+
+    return [i.strftime("%Y-%m-%d") for i in yf.Ticker(ticker).get_earnings_dates(limit=12).index]
+
+
+def events_of(ticker, now):
+    saved = json.loads((BASE / "events.json").read_text(encoding="utf-8")).get(ticker)
+    if not saved:
+        return None
+    try:
+        dates = fetch_earnings(ticker)
+    except Exception as e:  # noqa: BLE001 - 못 받으면 events.json에 적어둔 날짜를 쓴다
+        print(f"  {ticker} 실적 일정: {e} → events.json 사용")
+        dates = []
+    return merge_events(saved, dates, now.astimezone(NEW_YORK).strftime("%Y-%m-%d"))
+
+
+def build_market(now):
+    """종목 규칙에 쓰는 시장 상태: 나스닥100(QQQ)과 공포지수(VIX)의 확정 종가"""
+    try:
+        qqq, vix = split_live(fetch("QQQ"), now)[0], {r[0]: r[4] for r in split_live(fetch("^VIX"), now)[0]}
+        data = {"d": [r[0] for r in qqq], "qqq": [r[4] for r in qqq], "vix": [vix.get(r[0]) for r in qqq]}
+        print(f"  ✓ 시장   VIX {data['vix'][-1]}")
+    except Exception as e:  # noqa: BLE001
+        data = previous("market")
+        print(f"  △ 시장: {e} → " + ("기존 데이터 유지" if data else "시장 상태 없이 진행"))
+    if data:
+        (OUT / "market.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+
+
 def build_one(item, now):
     ticker = item["ticker"]
     try:
         bars, live = split_live(fetch(ticker), now)
         d, o, h, l, c = (list(x) for x in zip(*bars))
-        data = {**item, "live": live, "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}
+        data = {**item, "live": live, "events": events_of(ticker, now), "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}
         print(f"  ✓ {ticker:6s} {len(d)}일치, 확정 종가 {d[-1]} ${c[-1]:.2f}" + (f", 장중 ${live['price']:.2f}" if live else ""))
     except Exception as e:  # noqa: BLE001
         data = previous(ticker)  # 날짜가 같이 있어 화면에 '지난 데이터'로 표시된다
@@ -121,6 +163,7 @@ def main():
     items = read_watchlist((BASE / "watchlist.txt").read_text(encoding="utf-8"))
     print(f"{len(items)}개 종목 받는 중…")
     rows = [build_one(i, now) for i in items]
+    build_market(now)
     if not any("date" in r for r in rows):
         sys.exit("한 종목도 받지 못해 배포하지 않습니다. 기존 화면이 그대로 유지돼요.")
 

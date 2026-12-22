@@ -158,3 +158,61 @@ test("계좌 검증: 1% 위험이면 한 번에 잃는 돈도 그 근처에 머�
   assert.equal(a.eq.length, a.d.length);
   assert.ok(Math.min(...a.trades.map(t => t.pnl)) > -0.025);
 });
+
+// ── 종목마다 다른 규칙 ──
+const raw = b => ({ d: b.d, o: b.o, h: b.h, l: b.l, c: b.c });
+const market = (b, qqq, vix) => ({ d: b.d, qqq: b.d.map((_, i) => qqq(i)), vix: b.d.map((_, i) => vix(i)) });
+
+test("실적 발표 전: 수익 쿠션이 모자라면 절반을 팔고, 충분하면 들고 간다", () => {
+  const need = E.PROFILES.TSLA.cushion * 100;
+  const run = gain => {   // 발표일(32) 시가에 줄이고, 다음 날 폭락해 비상 주문에 걸린다
+    const p = 100 + gain, b = flat(30, [[100, 100.2, 99.8, 100], [p, p, p, p], [p, p, p, p], [50, 50, 50, 50]]);
+    const x = E.prepare(raw(b), { ticker: "TSLA", events: { past: [b.d[32]], next: null } });
+    return [E.tradeFrom(x, 29).ret, E.tradeFrom(b, 29).ret, p];
+  };
+  const [thin, thinPlain, p] = run(1);
+  near(thinPlain, net(50)); near(thin, net(0.5 * p + 0.5 * 50));
+  const [thick, thickPlain] = run(need + 1);
+  near(thick, thickPlain);
+});
+
+test("실적 발표 전 5거래일은 새로 사지 않고, 규칙이 없는 종목은 그대로다", () => {
+  const b = flat(260, [[100, 102, 100, 101]]), at = (n, ticker) => {
+    let d = b.d[b.n - 1]; for (let i = 0; i < n; i++) d = E.shiftSession(d, 1);
+    return E.prepare(raw(b), { ticker, events: { past: [], next: d } });
+  };
+  assert.equal(at(7, "TSLA").toEarnings[b.n - 1], 7);
+  assert.equal(at(7, "TSLA").toEarnings[b.n - 3], 9);
+  assert.equal(E.entryState(at(R.quietDays + 1, "TSLA")).ok, true);
+  assert.equal(E.entryState(at(R.quietDays, "TSLA")).ok, false);
+  assert.equal(E.entryState(at(1, "TSLA")).ok, false);
+  assert.equal(E.entryState(at(0, "TSLA")).ok, true);      // 오늘 마감 뒤 발표 → 내일 개장 때는 이미 나온 뒤
+  assert.equal(E.entryState(at(1, "NVDA")).ok, true);
+});
+
+test("테슬라는 나스닥100이 200일선 아래면 절반만, 스페이스X는 50일선 아래서도 살 수 있다", () => {
+  const b = flat(260, [[100, 102, 100, 101]]), size = (ticker, q) => E.entryState(E.prepare(raw(b), { ticker, market: market(b, i => i === b.n - 1 ? q : 100, () => 15) })).size;
+  assert.deepEqual([size("TSLA", 90), size("TSLA", 110), size("NVDA", 90)], [R.weakSize, 1, 1]);
+  const low = flat(100, [[100, 100, 98, 98]]), ok = ticker => E.entryState(E.prepare(raw(low), { ticker })).ok;
+  assert.deepEqual([ok("TSLA"), ok("SPCX")], [false, true]);
+});
+
+test("QQQ는 월말 공포지수가 기준을 넘으면 200일선 아래라도 전부 보유한다", () => {
+  const b = flat(250), c = b.c.map((_, i) => i > 200 ? 80 : 100), x = { ...raw(b), c };
+  const state = (ticker, v) => E.indexState(E.prepare(x, { ticker, market: market(b, () => 100, () => v) }));
+  assert.deepEqual([state("QQQ", 20).full, state("QQQ", 31).full, state("SPY", 31).full], [false, true, false]);
+  assert.equal(state("QQQ", 31).fear, true);
+  assert.equal(E.indexState(E.prepare(x, { ticker: "QQQ" })).full, false);   // 시장 자료가 없으면 가격만으로
+  const hold = E.indexAccount(E.prepare(x, { ticker: "QQQ", market: market(b, () => 100, () => 31) }), 5);
+  assert.equal(hold.switches, 0);
+});
+
+test("날짜가 비는 시장 자료는 바로 앞 값으로 채우고, 미래 값을 쓰지 않는다", () => {
+  const b = flat(30), m = { d: [b.d[5], b.d[20]], qqq: [1, 2], vix: [10, 40] }, v = E.prepare(raw(b), { ticker: "QQQ", market: m }).vix;
+  assert.deepEqual([v[4], v[5], v[19], v[20], v[29]], [null, 10, 10, 40, 40]);
+});
+
+test("같이 움직이는 정도", () => {
+  const a = randomBars(3, 200), b = randomBars(11, 200);
+  near(E.together(a, a), 1); assert.ok(Math.abs(E.together(a, b)) < 0.4);
+});
