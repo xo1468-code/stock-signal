@@ -276,7 +276,7 @@
   const STAGES = ["방어", "본전 확보", "수익 추적"];
   // 맨 위에서 포지션을 한 줄씩. 누르면 아래 카드로 내려간다
   function glance(v) {
-    const text = v.s ? (v.s.full ? "전부 보유 구간" : "절반 보유 구간") : !v.m ? (v.t && v.t.b ? "매수일이 필요해요" : "계산하지 못했어요") : v.m.signal ? "" : `손절까지 ${pct(v.m.stop / v.px - 1)}`;
+    const text = v.s ? heldText(v)[1] : !v.m ? (v.t && v.t.b ? "매수일이 필요해요" : "계산하지 못했어요") : v.m.signal ? "" : `손절까지 ${pct(v.m.stop / v.px - 1)}`;
     return `<a href="#pos${v.i}"><span>${badge(rateHeld(v))}<b>${esc(v.name)}</b> <small>${text}</small></span>${v.cost ? `<b class="${tone(v.pl)}">${pct(v.pl / v.cost)}</b>` : ""}</a>`;
   }
 
@@ -313,14 +313,21 @@
   const soon = t => t.b.profile.cushion > 0 && t.b.toEarnings[t.b.n - 1] > 0 && t.b.toEarnings[t.b.n - 1] <= 15;   // 실적 발표가 3주 안쪽
   const fearText = t => t.b.profile.fear ? `VIX(지금 ${commas(t.b.vix[t.b.n - 1] || 0, 1)})가 ${t.b.profile.fear}을 넘으면 200일선 아래라도 전부 보유` : "";
 
+  // 지수형 포지션에서 지금 할 행동: [카드 문장, 한 줄 요약]
+  function heldText({ s, h, left, todo }) {
+    if (todo) return todo.act === "sell" ? [`지금 ${shares(todo.qty)}를 팔 차례예요`, `${shares(todo.qty)} 팔기`] : [`줄였던 ${shares(todo.qty)}를 다시 살 차례예요`, `${shares(todo.qty)} 다시 사기`];
+    if (!s.full && h.sold.some(x => x.date > s.since)) return [`이미 줄였어요. 남은 ${shares(left)}는 팔지 말고 그대로 두세요`, "이미 줄임, 그대로 두기"];
+    return ["팔지 말고 그대로 두세요", "그대로 두기"];
+  }
+
   function indexCard(v) {
     const { h, t, s, left } = v, sold = h.qty - left, c = day(s.nextCheck);
     const rows = [
-      row(`${c} <small>종가</small>`, `200일선(지금 ${usd(s.line)}) 위면 ${s.full ? "그대로 전부 보유" : sold ? "줄였던 몫 다시 사기" : "전부 보유"}`, `아래면 ${s.full ? "절반으로 줄이기" : "절반 유지"}${fearText(t) ? `. 단, ${fearText(t)}` : ""}`),
+      row(`${c} <small>종가</small>`, `200일선(지금 ${usd(s.line)}) 위면 ${s.full ? "그대로 두기" : sold ? "줄였던 몫 다시 사기" : "그대로 두고, 더 사도 되는 시기"}`, `아래면 ${s.full ? "절반 팔기" : "더 팔지 않고 그대로 두기"}${fearText(t) ? `. 단, ${fearText(t)}` : ""}`),
       row("그 전까지", "아무것도 안 해도 돼요", "매일 확인하면 매매만 서너 배 늘고, 길게는 결과도 더 나빴어요"),
     ].join("");
     return `<article class="pos" id="pos${v.i}">${cardHead(v)}
-      <p class="line"><b>${s.full ? "전부 보유 구간" : "절반만 보유 구간"}</b> <span class="sub">${s.decidedOn ? `${day(s.decidedOn)} 월말 ${s.fear ? "공포지수" : "종가"} 기준` : "판정 전"}</span></p>
+      <p class="line"><b>${heldText(v)[0]}</b><br><span class="sub">${s.full ? "" : "200일선 아래라 평소의 절반만 들고 가는 시기. "}${s.decidedOn ? `${day(s.decidedOn)} 월말 ${s.fear ? "공포지수" : "종가"} 기준` : "판정 전"}</span></p>
       <div data-chart></div>
       <p class="line"><span class="sub">${sold ? `${shares(sold)} 매도, ` : ""}${shares(left)} 보유 · 200일선보다 ${share(Math.abs(s.gap))} ${s.gap < 0 ? "아래" : "위"}${old(t)}</span></p>
       <dl class="next">${rows}</dl>
@@ -737,7 +744,7 @@
     if (t.type === "index") {
       const s = E.indexState(b), w = E.indexWeight(c.risk, s.full), exact = account * w / p, q = exact >= 1 ? Math.floor(exact) : Math.floor(exact * 100) / 100;
       return `<div class="box"><p class="big">${shares(q)}까지 <small>${money(q * p)}, 계좌의 ${share(q * p / account, 0)}</small></p>
-        <div class="rows">${r("지금 구간", s.full ? "전부 보유" : "절반만", s.decidedOn ? `${day(s.decidedOn)} 판정` : "")}${r("다음 점검", day(s.nextCheck) + " 종가")}${t.b.profile.fear ? r("공포지수 VIX", commas(b.vix[i] || 0, 1), `${t.b.profile.fear} 넘으면 전부 보유`) : ""}${r("하락장(−30%)이 오면", money(-q * p * E.RULES.indexStress), `계좌의 ${share(q * p * E.RULES.indexStress / account)}`)}</div>
+        <div class="rows">${r("이 수량은", s.full ? "평소 수량" : "이미 절반으로 줄인 수량", s.decidedOn ? `${day(s.decidedOn)} 판정` : "")}${r("다음 점검", day(s.nextCheck) + " 종가")}${t.b.profile.fear ? r("공포지수 VIX", commas(b.vix[i] || 0, 1), `${t.b.profile.fear} 넘으면 전부 보유`) : ""}${r("하락장(−30%)이 오면", money(-q * p * E.RULES.indexStress), `계좌의 ${share(q * p * E.RULES.indexStress / account)}`)}</div>
         ${heat(q * p * E.RULES.indexStress)}${add(q)}</div>${base}`;
     }
     const e = E.entryState(b), pos = E.open(p, b.atr[i]), z = E.sizeFor({ account, risk: c.risk, price: p, stop: pos.stop, size: e.size });
@@ -746,8 +753,8 @@
       : e.short ? `상장 ${b.n}거래일째라 200일선이 없어요. 데이터가 쌓일 때까지 <b>절반 수량</b>만 사요.`
       : e.below ? `200일선(${usd(e.trend)}) 아래라 <b>절반 수량</b>만 사요.`
       : e.market ? "이 종목은 50일선과 200일선 위지만 나스닥100이 200일선 아래라 <b>절반 수량</b>만 사요." : "50일선과 200일선 위라 <b>정상 수량</b>으로 살 수 있어요.";
-    return `<p>${why}</p><div class="box"><p class="big">${shares(z.qty)}${e.ok ? "" : " <small>(살 수 있을 때 기준)</small>"} <small>${money(z.cost)}, 계좌의 ${share(z.weight)}</small></p>
-      <div class="rows">${r("첫 손절선", usd(pos.stop), pct(pos.stop / p - 1))}${r("비상 주문", usd(E.emergencyOf(pos)), pct(E.emergencyOf(pos) / p - 1))}${r("1차 목표", usd(pos.target), pct(pos.target / p - 1))}${r("틀렸을 때 손실", money(-z.loss), `계좌의 ${share(z.lossPct)}`)}</div>
+    return `<p>${why}</p><div class="box"><p class="big">${shares(z.qty)}까지${e.ok ? "" : " <small>(살 수 있을 때 기준)</small>"} <small>${money(z.cost)}, 계좌의 ${share(z.weight)}</small></p>
+      <div class="rows">${e.size < 1 ? r("이 수량은", "이미 절반으로 줄인 수량") : ""}${r("첫 손절선", usd(pos.stop), pct(pos.stop / p - 1))}${r("비상 주문", usd(E.emergencyOf(pos)), pct(E.emergencyOf(pos) / p - 1))}${r("1차 목표", usd(pos.target), pct(pos.target / p - 1))}${r("틀렸을 때 손실", money(-z.loss), `계좌의 ${share(z.lossPct)}`)}</div>
       ${heat(z.qty * (p - E.emergencyOf(pos)))}${add(z.qty)}</div>
       <p class="sub">하루 평균 ${share(e.atrPct)}씩 흔들리는 종목이라 손절선을 그 ${E.RULES.stopATR}배 거리에 둬요.</p>${base}`;
   }
