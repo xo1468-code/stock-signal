@@ -217,6 +217,40 @@
     };
   }
 
+  // ── 확률: 예측이 아니라 "지난 기록에서 그랬던 비율" ──
+  // 산 뒤 n거래일이 지났을 때 올라 있던 비율. 지수 4개와 개별주 34개의 1999년 이후 기록, 대형 신규 상장주 24개의 첫 500거래일
+  const UP = {
+    index: { 5: 0.56, 21: 0.61, 63: 0.66, 252: 0.74 },
+    stock: { 5: 0.53, 21: 0.56, 63: 0.59, 252: 0.67 },
+    fresh: { 5: 0.51, 21: 0.50, 63: 0.50, 252: 0.58 },
+  };
+  const FRESH_DAYS = 500, MONTH = 21;
+  const MIX = 200;       // 종목 자신의 기록에 위 기준값을 몇 번치 섞나. 겹치는 날을 빼면 10년이라도 한 달짜리 기록은 120번뿐이라 그것만 믿으면 들쭉날쭉하다
+  const kindOf = (b, type) => type === "index" ? "index" : b.n < FRESH_DAYS ? "fresh" : "stock";
+  // 지금 사서 days거래일 뒤에 올라 있을 확률.
+  // 이동평균선이나 공포지수로 상황을 나누면 2004년부터의 예측이 오히려 조금 더 틀렸기 때문에, 일부러 상황을 보지 않는다
+  function upOdds(b, type, days = MONTH) {
+    let up = 0, n = 0;
+    for (let i = 0; i + days < b.n; i++, n++) if (b.c[i + days] > b.o[i + 1]) up++;
+    return (up / days + MIX * UP[kindOf(b, type)][days]) / (n / days + MIX);
+  }
+
+  // 1차 목표까지 up, 손절선까지 down(ATR 배수) 남았을 때 이익으로 끝날 확률.
+  // 가까운 쪽에 먼저 닿기 쉽다. 목표는 장중에 스치기만 해도 되고 손절은 종가로 보니, 손절선이 ATR 1.2배 더 먼 셈이다
+  const SLACK = 1.2;
+  const winOdds = (up, down) => (Math.max(0, down) + SLACK) / (Math.max(0, up) + Math.max(0, down) + SLACK);
+  const LOCKED = 0.97;   // 1차 목표에 닿은 뒤(손절선이 본전 위) 이익으로 끝난 비율. 나머지는 밤사이 급락
+  const positionOdds = (m, px, atrNow) => m.signal ? null : m.stage > 1 ? LOCKED : Math.min(LOCKED, winOdds((m.target - px) / atrNow, (px - m.stop) / atrNow));
+
+  // 첫 손절선에서 판 뒤 한 달(20거래일) 안에 매수가를 회복한 비율. 기록이 짧은 종목은 대형 신규 상장주 24개의 값
+  const FRESH_BACK = 0.17;
+  const backOdds = b => b.n < FRESH_DAYS ? FRESH_BACK : replay(b, 10).regret;
+
+  // 추천 후보: 개별주는 조심할 이유가 하나도 없을 때(정상 수량)만. 시장만 약할 때 산 테슬라는 2019년 앞뒤 모두 평균 손실이었다
+  const recommendable = (b, type) => { if (type === "index") return true; const e = entryState(b); return e.ok && e.size === 1; };
+  // 추천은 딱 하나: 지금 살 수 있는(ok) 것 가운데 오를 확률이 가장 높은 종목. 반반을 못 넘으면 추천하지 않는다
+  const pick = xs => xs.filter(x => x.ok && Math.round(x.odds * 100) > 50).sort((a, b) => b.odds - a.odds)[0] || null;
+
   // ── 수량: "틀렸을 때 계좌의 risk만큼만 잃는" 주수 ──
   function sizeFor({ account, risk, price, stop, size = 1 }) {
     const perShare = price - stop;
@@ -382,6 +416,6 @@
 
   return {
     RULES, PROFILES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, recommendable, pick, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

@@ -216,3 +216,71 @@ test("같이 움직이는 정도", () => {
   const a = randomBars(3, 200), b = randomBars(11, 200);
   near(E.together(a, a), 1); assert.ok(Math.abs(E.together(a, b)) < 0.4);
 });
+
+// ── 확률과 추천 ──
+test("오를 확률: 지수가 개별주보다, 개별주가 신규 상장주보다 높고, 기록이 짧으면 기준값에 가깝다", () => {
+  const b = randomBars(7, 900), young = randomBars(7, 130), at = (x, type, d) => E.upOdds(x, type, d);
+  assert.ok(at(b, "index") > at(b, "stock"));
+  assert.deepEqual([E.kindOf(b, "index"), E.kindOf(b, "stock"), E.kindOf(young, "stock"), E.kindOf(young, "index")], ["index", "stock", "fresh", "index"]);
+  near(at(young, "stock"), 0.5, 0.02);
+  for (const type of ["index", "stock"]) assert.ok(at(b, type, 252) > at(b, type, 21) - 0.05, "오래 들수록 기준값이 높다");
+});
+
+test("오를 확률: 한동안 오르기만 했거나 내리기만 한 종목도 100%나 0%가 되지 않는다", () => {
+  const line = k => { const b = flat(0), c = Array.from({ length: 2500 }, (_, i) => 100 * k ** i); let d = "2016-01-01"; return E.prepare({ d: c.map(() => d = E.shiftSession(d, 1)), o: c, h: c, l: c, c }); };
+  const up = E.upOdds(line(1.001), "stock"), down = E.upOdds(line(0.999), "stock");
+  assert.ok(up > 0.6 && up < 0.8, `${up}`); assert.ok(down > 0.25 && down < 0.45, `${down}`);
+});
+
+test("오를 확률: 그날 종가가 아니라 다음날 시가에 산 것으로 친다", () => {
+  // 종가는 매일 조금씩 오르지만 늘 5달러 높게 시작해서, 시가에 사면 한 달 뒤에도 손해인 종목
+  const c = Array.from({ length: 800 }, (_, i) => 100 + i * 0.01), x = flat(800), b = E.prepare({ d: x.d, c, o: c.map(v => v + 5), h: c.map(v => v + 6), l: c.map(v => v - 1) });
+  near(E.upOdds(b, "stock"), 200 * 0.56 / ((800 - 21) / 21 + 200), 1e-9);
+});
+
+test("오를 확률: 아직 결과가 안 나온 최근 날은 세지 않는다", () => {
+  // 1000일 동안 평평하다가 마지막 10일에 뛴 종목: 한 달 뒤 결과가 나온 날 가운데 오른 날은 그 10일을 '한 달 뒤'로 둔 10일뿐
+  const b = flat(1000, Array.from({ length: 10 }, () => [120, 121, 119, 120])), n = (1010 - 21) / 21;
+  near(E.upOdds(b, "stock"), (10 / 21 + 200 * 0.56) / (n + 200), 1e-9);
+});
+
+test("이익으로 끝날 확률은 목표에 가까울수록 높고 손절선에 가까울수록 낮다", () => {
+  const p = down => E.winOdds(6 - down, down), xs = [0, 0.5, 1, 2, 3, 4, 5, 5.5, 6].map(p);
+  xs.forEach((x, i) => { assert.ok(x > 0 && x <= 1); if (i) assert.ok(x > xs[i - 1]); });
+  near(p(3), 0.583, 0.001);                       // 갓 샀을 때: 테슬라 58%, 대형주 62%, 신규 상장주 55%가 이익으로 끝났다
+  assert.equal(E.winOdds(3, -1), E.winOdds(3, 0));  // 손절선 아래로 내려가도 음수가 되지 않는다
+});
+
+test("포지션 확률: 손절 신호가 나오면 없고, 1차 목표에 닿은 뒤에는 97%에서 멈춘다", () => {
+  const odds = extra => { const b = flat(30, extra), m = E.manage(b, { entry: 100, date: b.d[30] }); return E.positionOdds(m, b.c[b.n - 1], b.atr[b.n - 1]); };
+  assert.equal(odds([[100, 100.2, DIP, STOP - 0.1]]), null);
+  assert.equal(odds([[100, TARGET + 0.2, 100, TARGET]]), 0.97);
+  assert.equal(odds([[100, TARGET + 0.2, 100, 100.8]]), 0.97);   // 목표에 닿았다가 내려와도 손절선이 본전 위라 그대로
+  const mid = odds([[100, 100.5, 99.5, 100]]), high = odds([[100, TARGET - 0.1, 100, TARGET - 0.2]]), low = odds([[100, 100, STOP + 0.1, STOP + 0.2]]);
+  assert.ok(low < mid && mid < high && high <= 0.97, `${low} ${mid} ${high}`);
+});
+
+test("손절한 뒤 본전으로 돌아올 확률: 기록이 짧으면 신규 상장주 값, 길면 그 종목의 기록", () => {
+  const b = randomBars(5, 900);
+  assert.equal(E.backOdds(randomBars(5, 300)), E.FRESH_BACK);
+  assert.equal(E.backOdds(b), E.replay(b, 10).regret);
+  assert.ok(E.backOdds(b) > 0 && E.backOdds(b) < 1);
+});
+
+test("추천은 하나뿐이고, 살 수 없거나 반반인 종목은 고르지 않는다", () => {
+  const x = (name, odds, ok = true) => ({ name, odds, ok });
+  assert.equal(E.pick([x("a", 0.55), x("b", 0.63), x("c", 0.6)]).name, "b");
+  assert.equal(E.pick([x("a", 0.55), x("b", 0.63, false)]).name, "a");
+  assert.equal(E.pick([x("a", 0.504), x("b", 0.63, false)]), null);   // 화면에 50%로 보이는 종목
+  assert.equal(E.pick([]), null);
+});
+
+test("개별주는 조심할 이유가 없을 때만 추천 후보가 되고, 지수는 언제나 후보다", () => {
+  const up = flat(260, [[100, 102, 100, 101]]), can = (b, ticker, q = 110) => E.recommendable(E.prepare(raw(b), { ticker, market: market(b, i => i === b.n - 1 ? q : 100, () => 15) }), "stock");
+  assert.deepEqual([can(up, "TSLA"), can(up, "TSLA", 90), can(up, "NVDA", 90)], [true, false, true]);
+  assert.equal(can(flat(100, [[100, 102, 100, 101]]), "SPCX"), false);          // 상장 200일 미만
+  assert.equal(can(flat(260, [[100, 100, 98, 98]]), "NVDA"), false);            // 이동평균선 아래
+  const dip = flat(200, [...Array.from({ length: 60 }, () => [110, 110.5, 109.5, 110]), [110, 110, 104, 105]]);
+  assert.deepEqual([E.entryState(dip).size, E.entryState(dip).ok, can(dip, "NVDA")], [1, false, false]);   // 200일선 위라도 50일선 아래면 보류
+  assert.equal(E.recommendable(flat(260, [[100, 100, 98, 98]]), "index"), true);
+});
