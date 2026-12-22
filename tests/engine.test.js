@@ -275,12 +275,28 @@ test("추천은 하나뿐이고, 살 수 없거나 반반인 종목은 고르지
   assert.equal(E.pick([]), null);
 });
 
-test("개별주는 조심할 이유가 없을 때만 추천 후보가 되고, 지수는 언제나 후보다", () => {
+test("개별주는 조심할 이유가 없을 때만 추천 후보가 되고, 지수는 후보가 아니다", () => {
   const up = flat(260, [[100, 102, 100, 101]]), can = (b, ticker, q = 110) => E.recommendable(E.prepare(raw(b), { ticker, market: market(b, i => i === b.n - 1 ? q : 100, () => 15) }), "stock");
   assert.deepEqual([can(up, "TSLA"), can(up, "TSLA", 90), can(up, "NVDA", 90)], [true, false, true]);
   assert.equal(can(flat(100, [[100, 102, 100, 101]]), "SPCX"), false);          // 상장 200일 미만
   assert.equal(can(flat(260, [[100, 100, 98, 98]]), "NVDA"), false);            // 이동평균선 아래
   const dip = flat(200, [...Array.from({ length: 60 }, () => [110, 110.5, 109.5, 110]), [110, 110, 104, 105]]);
   assert.deepEqual([E.entryState(dip).size, E.entryState(dip).ok, can(dip, "NVDA")], [1, false, false]);   // 200일선 위라도 50일선 아래면 보류
-  assert.equal(E.recommendable(flat(260, [[100, 100, 98, 98]]), "index"), true);
+  assert.equal(E.recommendable(up, "index"), false);
+});
+
+test("크게 빠질 확률: 지난 기록 비율과 최근 흔들림의 평균", () => {
+  assert.equal(E.dropOdds(flat(272)), null);                                    // 1년치 기록이 안 되면 말하지 않는다
+  const bars = (n, low) => { const c = Array.from({ length: n }, (_, i) => i % 2 ? 100 : 102); return E.prepare({ d: flat(n).d, o: c.map(() => 100), h: c.map(() => 103), l: c.map((_, i) => low(i)), c }); };
+  // 하루 ±2% 가까이 흔들리는 종목: 한 달 표준편차 약 9.1%라 정규분포로 2 × P(Z < -1.15) ≈ 0.25
+  const calm = E.dropOdds(bars(400, () => 99)), rough = E.dropOdds(bars(400, () => 90)), near10 = E.dropOdds(bars(400, () => 90.1));
+  near(calm, 0.125, 0.01); near(rough - calm, 0.5, 1e-9); near(near10, calm, 1e-9);
+  // 산 날부터 21거래일까지만 센다
+  const once = E.dropOdds(bars(400, i => i === 200 ? 80 : 99)); near(once - calm, 21 / 379 / 2, 1e-9);
+});
+
+test("추천 후보 요약은 화면과 같은 엔진으로 계산하고 지수는 뺀다", () => {
+  const { rank } = require("../rank.js"), up = flat(300, [[100, 102, 100, 101]]);
+  const got = rank([{ ticker: "NVDA", name: "엔비디아", type: "stock", bars: raw(up) }, { ticker: "QQQ", name: "나스닥100", type: "index", bars: raw(up) }], null);
+  assert.deepEqual(got, [{ ticker: "NVDA", name: "엔비디아", type: "stock", date: up.d[up.n - 1], odds: E.upOdds(up, "stock"), drop: E.dropOdds(up), ok: true }]);
 });

@@ -8,9 +8,11 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -36,6 +38,7 @@ def read_watchlist(text):
             "ticker": ticker,
             "name": name.strip() or ticker,
             "type": "index" if "지수" in words[1:] else "stock",
+            **({"candidate": True} if "후보" in words[1:] else {}),   # 화면 목록에는 없고 추천 후보로만 쓴다
         }
     return list(rows.values())
 
@@ -125,10 +128,10 @@ def build_market(now):
         (OUT / "market.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
 
 
-def build_one(item, now):
+def build_one(item, now, tries=4):
     ticker = item["ticker"]
     try:
-        bars, live = split_live(fetch(ticker), now)
+        bars, live = split_live(fetch(ticker, tries=tries), now)
         d, o, h, l, c = (list(x) for x in zip(*bars))
         data = {**item, "live": live, "events": events_of(ticker, now), "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}
         print(f"  ✓ {ticker:6s} {len(d)}일치, 확정 종가 {d[-1]} ${c[-1]:.2f}" + (f", 장중 ${live['price']:.2f}" if live else ""))
@@ -140,6 +143,16 @@ def build_one(item, now):
         print(f"  △ {ticker}: {e} → 기존 데이터 유지 ({data['bars']['d'][-1]})")
     (OUT / f"{ticker}.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return {**item, "date": data["bars"]["d"][-1]}
+
+
+def build_candidates(items, now):
+    """추천 후보의 시세를 받고, 화면과 같은 규칙(engine.js)으로 확률을 계산해 candidates.json을 만든다."""
+    with ThreadPoolExecutor(4) as pool:   # 한 번에 너무 많이 부르면 야후가 막는다
+        list(pool.map(lambda i: build_one({k: v for k, v in i.items() if k != "candidate"}, now, tries=2), items))
+    try:
+        subprocess.run(["node", str(BASE / "rank.js"), str(SITE)], check=True)
+    except (OSError, subprocess.CalledProcessError) as e:   # Node가 없는 PC에서는 관심종목 안에서만 추천한다
+        print(f"  △ 추천 후보: {e} → 관심종목 안에서만 추천")
 
 
 def stamp_assets(site):
@@ -161,11 +174,13 @@ def main():
 
     now = datetime.now(timezone.utc)
     items = read_watchlist((BASE / "watchlist.txt").read_text(encoding="utf-8"))
-    print(f"{len(items)}개 종목 받는 중…")
-    rows = [build_one(i, now) for i in items]
+    watch = [i for i in items if "candidate" not in i]
+    print(f"관심종목 {len(watch)}개, 추천 후보 {len(items) - len(watch)}개 받는 중…")
+    rows = [build_one(i, now) for i in watch]
     build_market(now)
     if not any("date" in r for r in rows):
         sys.exit("한 종목도 받지 못해 배포하지 않습니다. 기존 화면이 그대로 유지돼요.")
+    build_candidates([i for i in items if "candidate" in i], now)
 
     try:
         usdkrw = round(fetch("KRW=X", "5d", tries=2)[-1][4], 1)

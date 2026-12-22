@@ -41,6 +41,10 @@ class Watchlist(unittest.TestCase):
         self.assertEqual([(r["ticker"], r["type"], r["name"]) for r in got],
                          [("TSLA", "stock", "중복"), ("QQQ", "index", "나스닥100"), ("AMD", "stock", "AMD")])
 
+    def test_후보는_따로_표시한다(self):
+        got = build.read_watchlist("TSLA # 테슬라\nAMZN 후보 # 아마존\n")
+        self.assertEqual([("candidate" in r, r["type"], r["name"]) for r in got], [(False, "stock", "테슬라"), (True, "stock", "아마존")])
+
 
 class Events(unittest.TestCase):
     SAVED = {"earnings": ["2026-07-22", "2026-10-21", "2027-01-27"], "other": [{"date": "2026-01-01", "text": "지남"}, {"date": "2027-06-14", "text": "락업"}]}

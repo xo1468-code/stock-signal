@@ -1,0 +1,20 @@
+// build.py가 받아둔 시세로 개별주 후보의 오를 확률을 계산해 site/data/candidates.json 으로 저장한다.
+// 후보가 수십 개라 폰이 전부 내려받으면 느려서, 계산은 여기서 끝내고 폰은 추천된 한 종목만 받는다. 규칙은 화면과 같은 static/engine.js
+const fs = require("fs"), path = require("path"), E = require("./static/engine.js");
+
+function rank(rows, market) {
+  return rows.filter(x => x.type !== "index").map(x => {
+    const b = E.prepare(x.bars, { ticker: x.ticker, market, events: x.events });
+    return { ticker: x.ticker, name: x.name, type: x.type, date: b.d[b.n - 1], odds: E.upOdds(b, x.type), drop: E.dropOdds(b), ok: E.recommendable(b, x.type) };
+  });
+}
+
+module.exports = { rank };
+if (require.main === module) {
+  const dir = path.join(process.argv[2] || path.join(__dirname, "site"), "data"), read = f => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+  const skip = ["index.json", "market.json", "candidates.json"], market = fs.existsSync(path.join(dir, "market.json")) ? read("market.json") : null;
+  const out = rank(fs.readdirSync(dir).filter(f => f.endsWith(".json") && !skip.includes(f)).map(read), market);
+  fs.writeFileSync(path.join(dir, "candidates.json"), JSON.stringify(out));
+  const best = E.pick(out);
+  console.log(`후보 ${out.length}개 중 살 수 있는 종목 ${out.filter(x => x.ok).length}개, 1위 ${best ? `${best.ticker} ${Math.round(best.odds * 100)}%` : "없음"}`);
+}

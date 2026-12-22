@@ -246,9 +246,27 @@
   const FRESH_BACK = 0.17;
   const backOdds = b => b.n < FRESH_DAYS ? FRESH_BACK : replay(b, 10).regret;
 
-  // 추천 후보: 개별주는 조심할 이유가 하나도 없을 때(정상 수량)만. 시장만 약할 때 산 테슬라는 2019년 앞뒤 모두 평균 손실이었다
-  const recommendable = (b, type) => { if (type === "index") return true; const e = entryState(b); return e.ok && e.size === 1; };
-  // 추천은 딱 하나: 지금 살 수 있는(ok) 것 가운데 오를 확률이 가장 높은 종목. 반반을 못 넘으면 추천하지 않는다
+  // 다음날 시가에 산 뒤 한 달 안에 한 번이라도 10% 넘게 빠질 확률.
+  // 자기 최근 10년에서 그랬던 비율과 최근 60거래일 흔들림으로 계산한 값의 평균. 둘 중 하나만 쓸 때보다 2005년부터의 예측이 덜 틀렸다
+  const DROP = 0.10;
+  function dropOdds(b) {
+    if (b.n < 252 + MONTH) return null;
+    let hit = 0, n = 0;
+    for (let i = Math.max(0, b.n - MONTH - 2520); i + MONTH < b.n; i++, n++) if (Math.min(...b.l.slice(i + 1, i + 1 + MONTH)) <= b.o[i + 1] * (1 - DROP)) hit++;
+    const r = Array.from({ length: 60 }, (_, k) => b.c[b.n - 1 - k] / b.c[b.n - 2 - k] - 1), mean = r.reduce((s, x) => s + x, 0) / 60;
+    const sd = Math.sqrt(r.reduce((s, x) => s + (x - mean) ** 2, 0) / 59);
+    return (hit / n + (sd > 0 ? Math.min(1, 2 * below(Math.log(1 - DROP) / (sd * Math.sqrt(MONTH)))) : 0)) / 2;
+  }
+  // 표준정규분포에서 z(음수) 아래의 비율 (Abramowitz-Stegun 26.2.17)
+  function below(z) {
+    const t = 1 / (1 - 0.2316419 * z);
+    return Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  }
+
+  // 추천 후보: 조심할 이유가 하나도 없는(정상 수량) 개별주만. 시장만 약할 때 산 테슬라는 2019년 앞뒤 모두 평균 손실이었다
+  const recommendable = (b, type) => { if (type === "index") return false; const e = entryState(b); return e.ok && e.size === 1; };
+  // 추천은 딱 하나: 오를 확률이 가장 높은 종목. 반반을 못 넘으면 추천하지 않는다.
+  // 확률이 비슷할 때 덜 빠질 종목을 고르는 방식도 2005년부터 넣어봤지만 크게 빠진 횟수가 줄지 않아서 쓰지 않는다
   const pick = xs => xs.filter(x => x.ok && Math.round(x.odds * 100) > 50).sort((a, b) => b.odds - a.odds)[0] || null;
 
   // ── 수량: "틀렸을 때 계좌의 risk만큼만 잃는" 주수 ──
@@ -416,6 +434,6 @@
 
   return {
     RULES, PROFILES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, recommendable, pick, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, recommendable, pick, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

@@ -70,6 +70,7 @@
     }
     catch { toast("저장하지 못했어요. 브라우저 저장소가 막혀 있어요"); }
     render();
+    need(S.holdings.map(h => h.ticker)).then(more => more && render());
   }
   let demo = false;
   const cfg = () => demo && !S.settings.account ? SAMPLE : { currency: "KRW", risk: 0.01, ...S.settings };
@@ -102,18 +103,27 @@
   }
 
   // ── 데이터 ────────────────────────────────────────────
-  let DATA = { list: [], map: new Map(), usdkrw: null }, loadedAt = 0;
+  // list = 화면에 늘 보이는 관심종목, cands = 추천 후보의 확률만 담은 요약, map = 시세까지 받은 종목
+  let DATA = { list: [], cands: [], map: new Map(), usdkrw: null }, loadedAt = 0;
+  const get = async f => { const r = await fetch(`data/${encodeURIComponent(f)}.json`, { cache: "no-cache" }); if (!r.ok) throw new Error(r.status); return r.json(); };
+  async function read(t, market) {
+    try { const d = await get(t.ticker); return { ...t, live: d.live, events: d.events, b: E.prepare(d.bars, { ticker: t.ticker, market, events: d.events }) }; }
+    catch { return { ...t, error: "데이터를 불러오지 못했어요" }; }
+  }
   async function load() {
-    const get = async f => { const r = await fetch(`data/${encodeURIComponent(f)}.json`, { cache: "no-cache" }); if (!r.ok) throw new Error(r.status); return r.json(); };
     const index = await get("index");
     const market = await get("market").catch(() => null);   // 없으면 가격만으로 판단한다
-    const list = await Promise.all(index.tickers.map(async t => {
-      if (t.error) return t;
-      try { const d = await get(t.ticker); return { ...t, live: d.live, events: d.events, b: E.prepare(d.bars, { ticker: t.ticker, market, events: d.events }) }; }
-      catch { return { ...t, error: "데이터를 불러오지 못했어요" }; }
-    }));
-    DATA = { ...index, list, map: new Map(list.map(t => [t.ticker, t])), date: list.map(t => t.b ? t.b.d[t.b.n - 1] : "").sort().pop() };
+    const cands = await get("candidates").catch(() => []);   // 없으면 관심종목 안에서만 추천한다
+    const list = await Promise.all(index.tickers.map(t => t.error ? t : read(t, market)));
+    DATA = { ...index, market, list, cands, map: new Map(list.map(t => [t.ticker, t])), date: list.map(t => t.b ? t.b.d[t.b.n - 1] : "").sort().pop() };
     loadedAt = Date.now();
+    await need(S.holdings.map(h => h.ticker));
+  }
+  // 관심종목이 아닌 후보의 시세는 필요할 때(추천됐거나 갖고 있을 때)만 받는다. 새로 받은 게 있으면 true
+  async function need(tickers) {
+    const D = DATA, xs = D.cands.filter(c => tickers.includes(c.ticker) && !D.map.has(c.ticker));
+    for (const t of await Promise.all(xs.map(({ ticker, name, type }) => read({ ticker, name, type }, D.market)))) D.map.set(t.ticker, t);
+    return xs.length > 0 && D === DATA;
   }
 
   // ── 포지션 하나의 상태와 할 일 ─────────────────────────
@@ -626,10 +636,10 @@
 
   function editForm(i = -1, init = {}) {
     const h = i < 0 ? { date: lastSession(), ...init } : S.holdings[i];
-    const options = [...new Set([...(h.ticker ? [h.ticker] : []), ...DATA.list.map(t => t.ticker)])];
+    const known = new Map([...DATA.list, ...DATA.cands].map(t => [t.ticker, t.name])), options = [...new Set([...(h.ticker ? [h.ticker] : []), ...known.keys()])];
     let asked = "";
     const f = openForm(i < 0 ? "포지션 추가" : "포지션 수정", `
-      <label class="full" for="f-ticker">종목<select id="f-ticker" name="ticker">${options.map(o => `<option value="${esc(o)}"${o === h.ticker ? " selected" : ""}>${esc(DATA.map.has(o) ? `${DATA.map.get(o).name} (${o})` : o)}</option>`).join("")}</select></label>
+      <label class="full" for="f-ticker">종목<select id="f-ticker" name="ticker">${options.map(o => `<option value="${esc(o)}"${o === h.ticker ? " selected" : ""}>${esc(known.has(o) ? `${known.get(o)} (${o})` : o)}</option>`).join("")}</select></label>
       ${field("entry", "매수가 ($)", h.entry || "")}${field("qty", "수량 (주)", h.qty || "", "소수점 가능")}
       ${dateField("매수일", h.date || "")}
       <details${h.stop || h.target ? " open" : ""}><summary>손절가·목표가 직접 정하기</summary><p class="sub">비워두면 종목의 흔들림에 맞춰 자동으로 정해요. 개별주에만 적용돼요.</p>
@@ -651,6 +661,7 @@
       if (i < 0) S.holdings.push(n); else S.holdings[i] = n;
       save("저장했어요");
     });
+    f.elements.ticker.onchange = e => need([e.target.value]);   // 저장할 때 그날 가격 범위와 맞는지 보려고 미리 받는다
     if (i >= 0) confirmButton(f, "이 기록 삭제", "한 번 더 누르면 삭제돼요", () => { S.holdings.splice(i, 1); save("삭제했어요"); });
   }
 
@@ -779,9 +790,11 @@
       stock: "개별주는 57%로 예상했고, 실제로 오른 비율도 57%였어요." + (t.ticker === "TSLA" ? " 테슬라만 보면 57%로 예상했는데 52%였어요." : ""),
       fresh: "신규 상장주는 57%로 예상했는데, 실제로 오른 비율은 49%였어요. 그래서 지금은 50%로 낮춰 봐요.",
     }[kind];
+    const drop = t.type === "index" ? null : E.dropOdds(t.b);
     return `<h3>확률은 어떻게 나왔나</h3><p class="sub">지금 사서 이만큼 지났을 때 올라 있을 확률</p>
       <dl class="spans">${rows.map(([a, d]) => `<div><dt>${a} 뒤</dt><dd>${whole(E.upOdds(t.b, t.type, d))}${PERCENT}</dd></div>`).join("")}</dl>
       <p class="line">${why}</p>
+      ${drop == null ? "" : `<p class="line"><b>크게 빠질 확률은 ${whole(drop)}%예요.</b> 산 지 한 달 안에 한 번이라도 10% 넘게 빠질 확률이에요. 이 종목의 지난 10년과 최근 석 달의 흔들림을 반씩 섞었어요. 2005년부터 맞춰보니 평균 15%로 예상했을 때 실제로 15%, 38%로 예상했을 때 35%였어요.</p>`}
       <p class="line"><b>매일 거의 그대로인 게 정상이에요.</b> 이동평균선이나 공포지수로 상황을 나눠 한 달 뒤를 맞혀봤더니 오히려 조금 더 틀렸어요. 그래서 매일 출렁이는 확률은 보여주지 않아요.</p>
       <p class="line"><b>맞춰본 결과.</b> 2004년부터 매달, 그때까지의 기록만으로 계산해봤어요. ${check}</p>`;
   }
@@ -801,40 +814,35 @@
 
   // ── 추천 한 종목 ───────────────────────────────────────
   const nowPrice = t => t.live ? t.live.price : t.b.c[t.b.n - 1];
-  // 종목마다 확률과, 지금 추천할 수 있는지(ok), 이미 충분히 갖고 있는지(enough), 아니면 그 이유(skip)
+  // 관심종목의 개별주와 후보 전부. 확률과 살 수 있는지(ok)만 있으면 되니 후보는 시세를 받지 않고도 비교한다
   function candidates() {
-    const risk = riskNow();
-    return DATA.list.filter(t => t.b).map(t => {
-      const [word] = rate(t), index = t.type === "index", p = nowPrice(t), z = plan(t, p), odds = E.upOdds(t.b, t.type);
-      const held = demo ? 0 : sum(views.filter(v => v.h.ticker === t.ticker), v => v.left), known = z.mine && z.account > 0;
-      const room = index ? z.qty - held : z.qty;
-      // 개별주는 한 종목을 한 번만 산다. 지수는 한도까지 나눠 사도 되지만, 한두 주 차이로 더 사라고 하지는 않는다
-      const enough = held > 0 && (!index || (known && room < Math.max(0.01, z.qty * 0.1)));
-      const skip = toSell(t) ? "팔 일이 먼저" : word === HOLD ? "보류" : old(t) ? "시세가 늦음" : whole(odds) <= 50 ? "반반이라 제외"
-        : !E.recommendable(t.b, t.type) ? "조심할 때라 제외" : "";
-      const block = skip || enough ? "" : z.account && !(z.qty > 0) ? "계좌 금액으로는 못 삼" : known && !demo && (risk.total + z.danger * room / z.qty) / z.account > risk.limit ? "사면 계좌 위험이 한도를 넘음" : "";
-      return { t, p, z, word, held, known, room, odds, enough: enough && !skip, skip: skip || block || (enough ? "이미 충분히 보유" : ""), ok: !skip && !block && !enough };
+    const mine = DATA.list.filter(t => t.b && t.type !== "index").map(t => ({ ticker: t.ticker, date: t.b.d[t.b.n - 1], odds: E.upOdds(t.b, t.type), drop: E.dropOdds(t.b), ok: E.recommendable(t.b, t.type) }));
+    const has = new Set(DATA.list.map(t => t.ticker));
+    return [...mine, ...DATA.cands.filter(c => !has.has(c.ticker))].map(c => {
+      const t = DATA.map.get(c.ticker);
+      return { ...c, ok: c.ok && c.date >= DATA.date && !(t && (!t.b || toSell(t))) };   // 시세가 늦거나 팔 일이 먼저인 종목은 뺀다
     });
   }
   function renderPick() {
-    const xs = candidates(), best = E.pick(xs), stay = best ? null : E.pick(xs.map(x => ({ ...x, ok: x.enough }))), x = best || stay;
-    const name = y => `${esc(y.t.name)}\u00a0${whole(y.odds)}${PERCENT}`;   // 이름과 숫자가 다른 줄로 갈라지지 않게
-    if (!x) {
-      const [head, more] = !demo && riskNow().over ? ["계좌 위험이 한도를 넘어서 오늘은 추천하지 않아요.", "새로 사기 전에 수량부터 줄이세요."]
-        : xs.some(y => toSell(y.t)) ? ["오늘은 추천할 종목이 없어요.", "맨 위에 나온 팔 일부터 하세요."] : ["오늘은 추천할 종목이 없어요.", "이런 날은 새로 사지 않아도 돼요."];
-      $("#pick").innerHTML = `<p><b>${head}</b> ${more}</p>${xs.length ? `<div class="rows">${xs.map(y => `<div><span>${name(y)}</span><span>${y.skip}</span></div>`).join("")}</div>` : ""}`;
-      return;
-    }
-    const { t, z, p, held, known, room } = x, others = xs.filter(y => y.t !== t), higher = others.filter(y => y.odds > x.odds && y.skip);
+    const xs = candidates(), can = xs.filter(x => x.ok).length, x = E.pick(xs), none = (head, more) => { $("#pick").innerHTML = `<p><b>${head}</b> ${more}</p>`; };
+    if (!demo && riskNow().over) return none("계좌 위험이 한도를 넘어서 오늘은 추천하지 않아요.", "새로 사기 전에 수량부터 줄이세요.");
+    if (!x) return none("오늘은 추천할 종목이 없어요.", `개별주 ${xs.length}개 중 지금 사도 되는 종목이 없어요. 이런 날은 새로 사지 않아도 돼요.`);
+    const t = DATA.map.get(x.ticker);
+    if (!t) { none("추천 종목을 불러오고 있어요.", ""); need([x.ticker]).then(more => more && renderPick()); return; }
+    const p = nowPrice(t), z = plan(t, p), held = demo ? 0 : sum(views.filter(v => v.h.ticker === t.ticker), v => v.left), risk = riskNow();
+    const known = z.mine && z.account > 0, tight = known && !demo && !held && (risk.total + z.danger) / z.account > risk.limit;
     const setMoney = `<button type="button" class="link inline" data-open="settings">계좌 금액</button>`;
-    const amount = stay ? `이미 ${shares(held)}를 갖고 있어서 충분해요. <b>더 사지 말고 그대로 두세요.</b>`
-      : known ? `${held ? "더 산다면" : "산다면"} <b>${shares(room)}까지</b>. ${money(room * p)}, 계좌의 ${share(room * p / z.account, 0)}예요.`
-      : `${held ? `이미 ${shares(held)}를 갖고 있어요. 합쳐서` : "산다면"} <b>계좌의 ${share(z.cap, 0)}까지</b>. ${z.mine ? "환율을 받지 못해 몇 주인지는 계산하지 못했어요." : `${setMoney}을 넣으면 몇 주인지 나와요.`}`;
-    $("#pick").innerHTML = `<div class="pick"><header><h3>${esc(t.name)} <small>${esc(t.ticker)}</small></h3>${badge(stay ? KEEP : x.word)}</header>
+    // 한 종목은 한 번만 산다. 이미 갖고 있으면 다음 순위를 권하지 않고 그대로 두라고 한다
+    const amount = held ? `이미 ${shares(held)}를 갖고 있어요. <b>더 사지 말고 그대로 두세요.</b>`
+      : tight ? "<b>오늘은 사지 마세요.</b> 지금 가진 종목에 이것까지 사면 계좌 전체 위험이 한도를 넘어요."
+      : known ? (z.qty > 0 ? `산다면 <b>${shares(z.qty)}까지</b>. ${money(z.cost)}, 계좌의 ${share(z.weight, 0)}예요.` : "계좌 금액으로는 살 수 있는 수량이 안 나와요.")
+      : `산다면 <b>계좌의 ${share(z.cap, 0)}까지</b>. ${z.mine ? "환율을 받지 못해 몇 주인지는 계산하지 못했어요." : `${setMoney}을 넣으면 몇 주인지 나와요.`}`;
+    $("#pick").innerHTML = glue(`<div class="pick"><header><h3>${esc(t.name)} <small>${esc(t.ticker)}</small></h3>${badge(held ? KEEP : tight ? HOLD : rate(t)[0])}</header>
       ${oddsBar(x.odds, "한 달 뒤 오를 확률", "내릴 확률", "main")}
-      <p>${amount}${best && x.word === HALF ? ` <span class="sub">${DIP}. 이미 평소의 절반으로 줄인 수량이에요.</span>` : ""}</p>
-      ${others.length ? `<p class="sub">${higher.length ? `다음으로 높은 종목이에요. ` : "관심종목 중 가장 높아요. "}${others.map(y => name(y) + (y.skip && (stay || higher.includes(y)) ? `(${y.skip})` : "")).join(", ")}</p>` : ""}
-      <div class="acts"><button type="button" class="primary" data-detail="${esc(t.ticker)}">${stay ? "근거 보기" : "몇 주 살지, 왜 이 종목인지 보기"}</button></div></div>`;
+      ${x.drop == null ? "" : `<p>한 달 안에 10% 넘게 빠질 확률 <b>${whole(x.drop)}%</b></p>`}
+      <p>${amount}</p>
+      <p class="sub">개별주 ${xs.length}개 중 지금 '매수'인 ${can}개에서 오를 확률이 가장 높아요.</p>
+      <div class="acts"><button type="button" class="primary" data-detail="${esc(t.ticker)}">${held || tight ? "근거 보기" : "몇 주 살지, 왜 이 종목인지 보기"}</button></div></div>`);
   }
 
   function calc(t, p) {
@@ -975,7 +983,7 @@
   }
   // 폰에서 앱을 다시 열었을 때 어제 화면이 그대로 있지 않게
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - loadedAt > 6e5 && !sheet.open) start(); });
-  addEventListener("storage", () => { readStore(); render(); });
+  addEventListener("storage", () => { readStore(); render(); need(S.holdings.map(h => h.ticker)).then(more => more && render()); });
 
   readStore();
   start().then(importFromLink);
