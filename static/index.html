@@ -27,24 +27,34 @@
 </header>
 
 <main class="wrap">
-  <p id="demo" class="demo" hidden><span>지금 보이는 건 <b>예시 포지션</b>이에요. 내 종목을 추가하면 사라져요.</span>
-    <button type="button" data-open="add">내 포지션 추가</button></p>
+  <section aria-labelledby="h-watch">
+    <div class="sec"><h2 id="h-watch">지금 사도 될까?</h2></div>
+    <p class="sub">새로 사거나 더 살 때의 평가예요. 종목을 누르면 몇 주까지 살지와 근거가 나와요.</p>
+    <div id="watch"></div>
+    <details>
+      <summary>평가는 이런 뜻이에요</summary>
+      <dl class="next">
+        <div><dt><span class="badge b-buy">매수</span></dt><dd>계산된 수량까지 사도 되는 자리</dd></div>
+        <div><dt><span class="badge b-half">절반만 매수</span></dt><dd>살 수는 있지만 불리한 점이 하나 있어 절반까지만</dd></div>
+        <div><dt><span class="badge b-wait">보류</span></dt><dd>지금은 새로 사지 않기. 갖고 있는 걸 팔라는 뜻은 아니에요</dd></div>
+        <div><dt><span class="badge b-hold">보유</span></dt><dd>갖고 있는 건 그대로 두기</dd></div>
+        <div><dt><span class="badge b-sell">매도</span></dt><dd>안내한 수량만큼 다음 개장 때 팔기</dd></div>
+      </dl>
+      <p>'매수'는 오른다는 예측이 아니라, 틀려도 정한 만큼만 잃으면서 살 수 있는 자리라는 뜻이에요.</p>
+    </details>
+  </section>
 
   <section aria-labelledby="h-pos">
     <div class="sec"><h2 id="h-pos">내 포지션</h2><button type="button" class="link" data-open="add">+ 추가</button></div>
     <p id="homeTip" class="sub" hidden>아이폰은 공유 버튼에서 <b>홈 화면에 추가</b>한 앱으로 쓰세요. 사파리에서는 일주일 넘게 안 열면 입력한 내역이 지워질 수 있어요. 앱과 사파리는 저장 공간이 따로예요.</p>
+  <p id="demo" class="demo" hidden><span>지금 보이는 건 <b>예시 포지션</b>이에요. 내 종목을 추가하면 사라져요.</span>
+    <button type="button" data-open="add">내 포지션 추가</button></p>
     <div id="positions"></div>
   </section>
 
   <section id="riskSec" aria-labelledby="h-risk">
     <div class="sec"><h2 id="h-risk">계좌 전체 위험</h2></div>
     <div id="risk"></div>
-  </section>
-
-  <section aria-labelledby="h-watch">
-    <div class="sec"><h2 id="h-watch">사기 전에 확인</h2></div>
-    <p class="sub">종목을 누르면 몇 주까지 사도 되는지, 이 규칙이 과거에 어땠는지 볼 수 있어요.</p>
-    <div id="watch"></div>
   </section>
 
   <section id="closedSec" aria-labelledby="h-closed" hidden>
@@ -61,7 +71,7 @@
         <li><b>스페이스X</b>는 수량. 믿을 만한 매수 신호를 못 찾아서 늘 절반만 사고, 실적 전에 줄여요.</li>
         <li><b>나스닥100</b>은 공포. 손절하지 않고, 공포가 심한 하락에서는 오히려 줄이지 않아요.</li>
       </ul>
-      <p>근거는 '사기 전에 확인'에서 종목을 누르면 나와요.</p>
+      <p>근거는 '지금 사도 될까?'에서 종목을 누르면 나와요.</p>
       <h3>개별주는 3단계로</h3>
       <ul>
         <li><b>방어.</b> 손절선은 매수가에서 하루 평균 흔들림(ATR)의 3배 아래. 장중이 아니라 <b>종가</b>가 그 아래로 마감할 때만 팔아요.</li>
