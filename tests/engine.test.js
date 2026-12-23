@@ -311,6 +311,15 @@ test("큰 수익형 추천: 살 수 있는 종목 중 크게 오를 확률 1등,
   assert.equal(E.pickBig([x("a", 0.149), x("d", null)]), null);
 });
 
+test("위기 단계: 마지막 고점에서 20, 30, 40% 아래로 마감했을 때마다 한 단계", () => {
+  const at = (...c) => E.crisisState({ d: c.map((_, i) => `2026-01-${String(i + 1).padStart(2, "0")}`), spy: c });
+  assert.deepEqual([at(100, 81), at(100, 80), at(100, 71), at(100, 70), at(100, 60), at(100, 30)].map(s => s.stage), [0, 1, 1, 2, 3, 3]);
+  const s = at(100, 200, null, 100, 150, null);     // 고점은 200, 빈 날은 건너뛴다. 60까지 갔다가 회복하면 단계도 내려온다
+  assert.deepEqual([s.peak, s.peakDate, s.price, s.date, s.stage], [200, "2026-01-02", 150, "2026-01-05", 1]); near(s.down, 0.25, 1e-9);
+  assert.deepEqual(s.levels.map(x => [Math.round(x.price), x.hit]), [[160, true], [140, false], [120, false]]);
+  assert.deepEqual([E.crisisState(null), E.crisisState({ d: ["2026-01-01"] }), E.crisisState({ d: ["2026-01-01"], spy: [null] })], [null, null, null]);
+});
+
 test("추천 후보 요약은 화면과 같은 엔진으로 계산하고 지수는 뺀다", () => {
   const { rank } = require("../rank.js"), up = flat(300, [[100, 102, 100, 101]]);
   const got = rank([{ ticker: "NVDA", name: "엔비디아", type: "stock", bars: raw(up) }, { ticker: "QQQ", name: "나스닥100", type: "index", bars: raw(up) }], null);

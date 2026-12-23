@@ -116,10 +116,15 @@ def events_of(ticker, now):
 
 
 def build_market(now):
-    """종목 규칙에 쓰는 시장 상태: 나스닥100(QQQ)과 공포지수(VIX)의 확정 종가"""
+    """종목 규칙에 쓰는 시장 상태: 나스닥100(QQQ), 공포지수(VIX), 위기 판단용 S&P500(SPY)의 확정 종가"""
     try:
         qqq, vix = split_live(fetch("QQQ"), now)[0], {r[0]: r[4] for r in split_live(fetch("^VIX"), now)[0]}
         data = {"d": [r[0] for r in qqq], "qqq": [r[4] for r in qqq], "vix": [vix.get(r[0]) for r in qqq]}
+        try:   # 이게 없어도 나머지 규칙은 돌아가야 한다
+            spy = {r[0]: r[4] for r in split_live(fetch("SPY", tries=2), now)[0]}
+            data["spy"] = [spy.get(d) for d in data["d"]]
+        except Exception as e:  # noqa: BLE001
+            print(f"  △ S&P500: {e} → 위기 알림 없이 진행")
         print(f"  ✓ 시장   VIX {data['vix'][-1]}")
     except Exception as e:  # noqa: BLE001
         data = previous("market")

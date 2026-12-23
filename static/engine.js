@@ -275,6 +275,18 @@
   const JUMP_MIN = 0.15;
   const pickBig = xs => xs.filter(x => x.ok && x.jump >= JUMP_MIN).sort((a, b) => b.jump - a.jump)[0] || null;
 
+  // ── 위기: S&P500이 고점에서 얼마나 빠졌나 ──
+  // 위기용 현금을 셋으로 나눠 −20, −30, −40%에서 한 번씩 산다. 1993년 이후 네 번의 위기에서 한 번에 산 것보다 도중에 덜 빠졌다.
+  // 나스닥100은 닷컴 때 5년 뒤에도 반토막이라 쓰지 않는다
+  const CRISIS = [0.2, 0.3, 0.4];
+  function crisisState(market) {
+    const xs = ((market && market.spy) || []).map((c, i) => ({ d: market.d[i], c })).filter(x => x.c > 0);
+    if (!xs.length) return null;
+    const top = xs.reduce((a, x) => x.c >= a.c ? x : a), now = xs[xs.length - 1];
+    const down = 1 - now.c / top.c, levels = CRISIS.map(p => ({ p, price: top.c * (1 - p), hit: now.c <= top.c * (1 - p) }));
+    return { date: now.d, price: now.c, peak: top.c, peakDate: top.d, down, levels, stage: levels.filter(x => x.hit).length };
+  }
+
   // ── 수량: "틀렸을 때 계좌의 risk만큼만 잃는" 주수 ──
   function sizeFor({ account, risk, price, stop, size = 1 }) {
     const perShare = price - stop;
@@ -440,6 +452,6 @@
 
   return {
     RULES, PROFILES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

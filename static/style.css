@@ -165,6 +165,9 @@ h3 { font-size: 16px; line-height: 1.4 }
 .pick > p { margin-top: 10px } .pick .sub { display: block }
 .spans { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 0 } .spans div { border-top: 1px solid var(--line); padding-top: 8px }
 .pair + .sub { margin-top: 12px }
+.gauge { position: relative; height: 10px; border-radius: 5px; background: var(--soft); margin: 14px 0 30px } .gauge > i { display: block; height: 100%; min-width: 4px; border-radius: 5px; background: var(--down) }
+.gauge span { position: absolute; top: -3px; padding-top: 20px; transform: translateX(-50%); font-size: 13px; color: var(--sub) } .gauge span::before { content: ""; position: absolute; top: 0; left: 50%; width: 2px; height: 16px; background: var(--ink) }
+#crises small { display: block } #crises span:last-child { text-align: right }
 .spans.two, .choice.two { grid-template-columns: 1fr 1fr } #pickStyle { margin: 8px 0 }
 .spans.two dd { font-size: 34px; line-height: 1.2 }
 .spans dt { font-size: 14px; color: var(--sub) } .spans dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums }

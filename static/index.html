@@ -27,13 +27,13 @@
 </header>
 
 <main class="wrap">
-  <section aria-labelledby="h-pick">
+  <section id="pickSec" aria-labelledby="h-pick">
     <div class="sec"><h2 id="h-pick">오늘의 추천 한 종목</h2></div>
     <fieldset class="choice two" id="pickStyle"><legend class="sr">추천 방식</legend><label><input type="radio" name="pickStyle" value="safe" checked>안정형</label><label><input type="radio" name="pickStyle" value="big">큰 수익형</label></fieldset>
     <div id="pick"></div>
   </section>
 
-  <section aria-labelledby="h-watch">
+  <section id="watchSec" aria-labelledby="h-watch">
     <div class="sec"><h2 id="h-watch">지금 사도 될까?</h2></div>
     <p class="sub">새로 사거나 더 살 때의 평가와, 한 달 뒤 오를 확률이에요. 종목을 누르면 몇 주까지 살지와 근거가 나와요.</p>
     <div id="watch"></div>
@@ -47,6 +47,20 @@
         <div><dt><span class="badge b-sell">매도</span></dt><dd>안내한 수량만큼 팔기. 절반만 팔 때는 '절반 매도'라고 떠요</dd></div>
       </dl>
       <p><b>평가와 확률은 따로예요.</b> 확률은 오를지 내릴지, 평가는 지금 얼마나 사도 되는지예요. 오를 확률이 비슷해도 크게 빠지기 쉬운 때에는 절반만 사거나 쉬어요.</p>
+    </details>
+  </section>
+
+  <section id="crisisSec" aria-labelledby="h-crisis">
+    <div class="sec"><h2 id="h-crisis">위기 매수 알림</h2></div>
+    <div id="crisis"></div>
+    <details>
+      <summary>빚을 내서라도 사야 할까? IMF, 리먼 때 기록</summary>
+      <p><b>위기에 산 건 맞았지만, 빚으로 산 건 틀렸어요.</b> 다섯 번 모두 결국 올랐는데, 내 돈만큼 빚을 보탰다면 세 번은 오르기 전에 증권사가 강제로 팔았어요. 그러면 나중에 올라도 내 몫은 없어요.</p>
+      <div class="rows" id="crises"></div>
+      <p class="line"><b>왜 강제로 팔리나.</b> 1,000만원에 1,000만원을 빌려 2,000만원어치를 샀다고 해볼게요. 30% 빠지면 주식은 1,400만원, 빚은 그대로 1,000만원이에요. 보통 여기(담보 비율 140%)부터 증권사가 팔 수 있고, 내 돈은 400만원만 남아요. 이자는 뺀 계산이에요.</p>
+      <p class="line"><b>그래서 셋으로 나눠요.</b> 20%, 30%, 40% 빠질 때마다 1/3씩 샀다면 리먼 때 가장 나빴던 순간이 −43%&#8288;에서 −33%&#8288;로 줄고, 5년 뒤 수익은 +54%&#8288;에서 +81%&#8288;로 늘었어요. 대신 코로나처럼 금방 반등하면 다 못 사서 덜 벌어요(5년 +133% 대신 +100%).</p>
+      <p class="line"><b>종목 말고 지수로.</b> 위기 때는 회사가 아예 없어지기도 해요. 지수도 비싸게 산 거품이면 오래 걸려요. 나스닥100은 닷컴 때 20% 빠졌을 때 샀다면 78% 더 빠졌고, 5년 뒤에도 −61%&#8288;였어요. 그래서 S&amp;P500으로 봐요.</p>
+      <p class="sub">위기 다섯 번뿐이라 다음에도 이렇게 회복한다는 보장은 없어요. S&amp;P500은 배당을 포함했고, 코스피는 뺐어요.</p>
     </details>
   </section>
 

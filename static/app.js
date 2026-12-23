@@ -269,6 +269,7 @@
     });
     renderRisk();
     renderPick();
+    renderCrisis();
     $("#watch").innerHTML = DATA.list.map(watchRow).join("");
     renderClosed();
   }
@@ -824,6 +825,31 @@
       return { ...c, ok: c.ok && c.date >= DATA.date && !(t && (!t.b || toSell(t))) };   // 시세가 늦거나 팔 일이 먼저인 종목은 뺀다
     });
   }
+  // ── 위기 매수 ─────────────────────────────────────────
+  // 산 날 = S&P500이 고점보다 20% 낮게 마감한 다음날 시가(배당 포함). IMF만 구제금융을 신청한 날의 코스피.
+  // 빚 = 내 돈만큼 빌려 두 배로 산 경우. 산 값보다 30% 빠지면 담보 비율이 200%에서 140%로 내려가 강제로 팔린다(이자 제외)
+  const CRISES = [
+    ["IMF 외환위기", "1997년 11월, 코스피", "7달 동안 45% 더 빠짐", "1년 8달 뒤 +99%", "강제로 팔림"],
+    ["닷컴 붕괴", "2001년 3월, S&P500", "19달 동안 33% 더 빠짐", "5년 뒤 +19%", "16달 만에 강제로 팔림"],
+    ["리먼 사태", "2008년 7월, S&P500", "8달 동안 43% 더 빠짐", "5년 뒤 +54%", "3달 만에 강제로 팔림"],
+    ["코로나", "2020년 3월, S&P500", "며칠 만에 15% 더 빠짐", "5년 뒤 +133%", "버팀"],
+    ["금리 급등", "2022년 6월, S&P500", "4달 동안 5% 더 빠짐", "3년 뒤 +65%", "버팀"],
+  ];
+  $("#crises").innerHTML = CRISES.map(([a, b, c, d, e]) => `<div><span><b>${a}</b><small>${b}</small></span><span>${c}<br><b class="up">${d}</b><small>빚이면 <b${e === "버팀" ? "" : ` class="down"`}>${e}</b></small></span></div>`).join("");
+  function renderCrisis() {
+    const s = E.crisisState(DATA.market), sec = $("#crisisSec");
+    const pickSec = $("#pickSec"), first = !!(s && s.stage);
+    if (first) pickSec.before(sec); else $("#watchSec").after(sec);   // 위기일 때는 맨 위로 올린다
+    if (!s) { $("#crisis").innerHTML = `<p class="sub">S&amp;P500 시세를 받지 못했어요. 다음 갱신 때 다시 시도해요.</p>`; return; }
+    const next = s.levels[s.stage], names = ["1차", "2차", "3차"], W = 0.6;
+    const head = s.stage ? `<b>위기 ${names[s.stage - 1]} 매수 구간이에요.</b> S&amp;P500이 고점보다 ${share(s.down)} 낮아요. 위기용 현금의 ${s.stage === 3 ? "전부" : `${s.stage}/3`}까지 S&amp;P500 ETF로 사도 돼요. 이미 그만큼 샀으면 ${next ? "다음 단계까지 기다리세요." : "더 할 일은 없어요."}`
+      : `<b>지금은 위기가 아니에요.</b> S&amp;P500이 고점보다 ${share(s.down)} 낮아요. 20% 넘게 빠지면 이 칸이 맨 위로 올라와요.`;
+    $("#crisis").innerHTML = glue(`<p>${head}</p>
+      <div class="gauge" role="img" aria-label="고점보다 ${share(s.down)} 낮음. 위기 단계는 20, 30, 40%"><i style="width:${Math.min(1, s.down / W) * 100}%"></i>${s.levels.map(x => `<span style="left:${x.p / W * 100}%">−${whole(x.p)}%</span>`).join("")}</div>
+      <div class="rows">${s.levels.map((x, i) => `<div><span>${names[i]} <small>SPY ${usd(x.price)} 아래로 마감</small></span><span>${x.hit ? "<b>도달</b>" : `지금보다 ${pct(x.price / s.price - 1, 0)}`}</span></div>`).join("")}</div>
+      <p class="sub">SPY는 S&amp;P500을 그대로 따라가는 ETF예요. ${day(s.date)} 종가 ${usd(s.price)}, 고점은 ${day(s.peakDate)} ${usd(s.peak)}. 위기용 현금은 3년 넘게 안 쓸 돈으로만 따로 모아두세요.</p>`);
+  }
+
   // 추천 방식은 이 기기에 기억한다. 한 번에 한 종목만 보여준다
   let big = false;
   try { big = localStorage.getItem("pickBig") === "1"; } catch { /* 저장소가 막히면 안정형 */ }
