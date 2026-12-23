@@ -35,6 +35,34 @@ class SplitLive(unittest.TestCase):
             self.assertEqual((len(rows), live), (2, None))
 
 
+class FillClose(unittest.TestCase):
+    """2026-12-23 새벽 야후 응답: 12/22 시가·고가·저가는 있는데 종가만 비어 있었다"""
+    NAN = float("nan")
+    DAY = [("2026-12-21", 401.61, 406.2, 391.31, 391.54), ("2026-12-22", 387.3, 393.13, 382.68, NAN)]
+
+    def meta(self, price, *at):
+        return {"regularMarketPrice": price, "regularMarketTime": utc(*at).timestamp()}
+
+    def fill(self, rows, meta, prev=None):
+        return build.fill_close(rows, meta, lambda: prev)
+
+    def test_비어_있는_종가를_공식_종가로_채운다(self):
+        got = self.fill(self.DAY, self.meta(392.16, 2026, 12, 22, 21, 0))
+        self.assertEqual(got[-1], ("2026-12-22", 387.3, 393.13, 382.68, 392.16))
+
+    def test_다음날_장이_열린_뒤에는_전일_종가로_채운다(self):
+        got = self.fill(self.DAY, self.meta(385.0, 2026, 12, 23, 15, 0), 392.16)
+        self.assertEqual(got[-1][4], 392.16)
+
+    def test_믿을_수_없으면_예전처럼_그날을_뺀다(self):
+        for meta, prev in ((self.meta(420.0, 2026, 12, 22, 21, 0), None), (self.meta(385.0, 2026, 12, 23, 15, 0), None), (self.meta(392.0, 2026, 12, 21, 21, 0), 392.16)):
+            self.assertEqual([r[0] for r in self.fill(self.DAY, meta, prev)], ["2026-12-21"])
+
+    def test_정상인_날과_통째로_빈_날(self):
+        self.assertEqual(self.fill(self.DAY[:1], {}), self.DAY[:1])
+        self.assertEqual(self.fill([self.DAY[0], ("2026-12-22", *[self.NAN] * 4)], {}), self.DAY[:1])
+
+
 class Watchlist(unittest.TestCase):
     def test_형식(self):
         got = build.read_watchlist("# 설명\n\ntsla  # 테슬라\nQQQ 지수 # 나스닥100\n# NVDA # 쉬는 종목\nAMD\nTSLA # 중복\n")

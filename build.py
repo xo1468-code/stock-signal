@@ -57,17 +57,38 @@ def split_live(rows, now):
     return rows[:-1], {"price": rows[-1][4], "at": now.isoformat(timespec="minutes")}
 
 
+def fill_close(rows, meta, prev_close):
+    """야후는 마감 뒤 새벽부터 마지막 날의 종가만 비워 보낼 때가 있다. 그날을 버리면 화면이 하루 전으로 돌아가므로 공식 종가로 채운다.
+
+    rows: [(날짜, 시가, 고가, 저가, 종가)], meta: 같은 응답에 든 마지막 정규장 정보, prev_close(): 직전 거래일의 공식 종가
+    """
+    if rows and rows[-1][4] != rows[-1][4] and all(v == v for v in rows[-1][1:4]):
+        day, *ohl, _ = rows[-1]
+        at = meta["regularMarketTime"]   # yfinance 버전에 따라 초 단위 숫자이거나 날짜 객체다
+        traded = (at.astimezone(NEW_YORK) if isinstance(at, datetime) else datetime.fromtimestamp(at, NEW_YORK)).strftime("%Y-%m-%d")
+        close = meta["regularMarketPrice"] if traded == day else prev_close() if traded > day else None
+        if close and ohl[2] * 0.995 <= close <= ohl[1] * 1.005:   # 그날 고가와 저가 사이가 아니면 다른 날 가격이다
+            rows = [*rows[:-1], (day, *ohl, close)]
+    return [r for r in rows if all(v == v for v in r[1:])]
+
+
 def fetch(ticker, period=YEARS, tries=4):
     import yfinance as yf  # 테스트에서 네트워크 라이브러리 없이 불러올 수 있게 여기서 import
 
     for n in range(tries):
         try:
             # 증권사 앱에 보이는 가격과 맞추려고 배당 조정은 하지 않는다 (액면분할은 반영됨)
-            df = yf.Ticker(ticker).history(period=period, interval="1d", auto_adjust=False)
-            df = df[["Open", "High", "Low", "Close"]].dropna()
-            if len(df):
-                return [(i.strftime("%Y-%m-%d"), *(round(float(v), 2 if v >= 10 else 4) for v in r))
-                        for i, r in zip(df.index, df.itertuples(index=False))]
+            t = yf.Ticker(ticker)
+            df = t.history(period=period, interval="1d", auto_adjust=False)[["Open", "High", "Low", "Close"]]
+            rows = [(i.strftime("%Y-%m-%d"), *map(float, r)) for i, r in zip(df.index, df.itertuples(index=False))]
+
+            def prev_close():
+                t.history(period="1d", interval="1h", auto_adjust=False)
+                return t.history_metadata.get("previousClose")
+
+            rows = fill_close(rows, dict(t.history_metadata), prev_close)
+            if rows:
+                return [(d, *(round(v, 2 if v >= 10 else 4) for v in r)) for d, *r in rows]
         except Exception as e:  # noqa: BLE001 - 야후 오류는 종류가 제각각이라 모두 재시도
             print(f"  {ticker} {n + 1}번째 시도 실패: {e}")
         time.sleep(5 * (n + 1))
