@@ -275,6 +275,36 @@
   const JUMP_MIN = 0.15;
   const pickBig = xs => xs.filter(x => x.ok && x.jump >= JUMP_MIN).sort((a, b) => b.jump - a.jump)[0] || null;
 
+  // ── 하루: 미국 마감 직전에 사서 다음 개장 때 판다 (한국은 새벽에 사서 그날 밤에 팔기) ──
+  // 시작에 사서 마감에 파는 방식은 고르는 기준 20여 가지 모두 앞뒤 기간에서 함께 통하지 않아 쓰지 않는다.
+  // 점수 = 최근 250번의 밤사이 등락 평균 ÷ 흔들림. 2017년부터 매일 고르면 평균 +0.20%, 오른 날 57%, 가장 나빴던 날 −15.5%.
+  // 최근 2년 반(2024-07부터)은 평균 +0.09%라 수수료를 빼면 남지 않는다. 수수료를 뺀 점수로 골라도 나아지지 않고 최악의 날만 −26%로 커졌다.
+  // 고른 종목의 밤사이 평균이 0.3%를 넘던 날은 실제 +0.33%, 그보다 얌전한 날은 +0.12%였다
+  const NIGHT = { days: 250, win: 0.57, lively: 0.003, gain: [0.0012, 0.0033], worst: 0.155 };
+  function nightScore(b) {
+    if (b.n < NIGHT.days + 1) return null;
+    const r = Array.from({ length: NIGHT.days }, (_, k) => b.o[b.n - 1 - k] / b.c[b.n - 2 - k] - 1), mean = r.reduce((s, x) => s + x, 0) / r.length;
+    const sd = Math.sqrt(r.reduce((s, x) => s + (x - mean) ** 2, 0) / (r.length - 1));
+    return sd > 0 ? { score: mean / sd, gain: NIGHT.gain[mean > NIGHT.lively ? 1 : 0] } : null;
+  }
+  const pickNight = xs => xs.filter(x => x.free && x.night && x.night.score > 0).sort((a, b) => b.night.score - a.night.score)[0] || null;
+  // 13시에 일찍 닫는 날
+  const EARLY = new Set(["2026-11-27", "2026-12-24", "2027-11-26", "2028-07-03", "2028-11-24"]);
+  // 뉴욕 시각을 실제 시점(ms)으로. 서머타임은 날짜에 맞춰 바뀐다
+  function nyTime(d, h, m = 0) {
+    const t = Date.parse(`${d}T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00Z`) + 5 * 36e5;
+    const got = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", hourCycle: "h23" }).format(t);
+    return got === h ? t : t - 36e5;
+  }
+  // 확정된 마지막 종가 날짜 → 다음 장 마감에 사고, 그다음 장 시작에 판다
+  function nightPlan(d) {
+    const buyDay = shiftSession(d, 1), sellDay = shiftSession(buyDay, 1);
+    return { buyDay, sellDay, buy: nyTime(buyDay, EARLY.has(buyDay) ? 13 : 16), sell: nyTime(sellDay, 9, 30) };
+  }
+
+  // S&P500을 1993년부터 아무 날에나 사서 3년 둔 결과 (배당 포함)
+  const YEARS3 = { win: 0.84, gain: 0.41, worst: 0.43 };
+
   // ── 위기: S&P500이 고점에서 얼마나 빠졌나 ──
   // 위기용 현금을 셋으로 나눠 −20, −30, −40%에서 한 번씩 산다. 1993년 이후 네 번의 위기에서 한 번에 산 것보다 도중에 덜 빠졌다.
   // 나스닥100은 닷컴 때 5년 뒤에도 반토막이라 쓰지 않는다
@@ -452,6 +482,6 @@
 
   return {
     RULES, PROFILES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

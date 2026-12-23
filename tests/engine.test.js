@@ -320,8 +320,27 @@ test("위기 단계: 마지막 고점에서 20, 30, 40% 아래로 마감했을 �
   assert.deepEqual([E.crisisState(null), E.crisisState({ d: ["2026-01-01"] }), E.crisisState({ d: ["2026-01-01"], spy: [null] })], [null, null, null]);
 });
 
+test("하루짜리는 밤사이 평균을 흔들림으로 나눈 값이 가장 높은 하나", () => {
+  const bars = f => { const n = 251, d = Array.from({ length: n }, (_, i) => new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10)), c = Array(n).fill(100), o = c.map((x, i) => 100 * (1 + f(i))); return { n, d, o, h: o, l: o, c }; };
+  const calm = E.nightScore(bars(i => i % 2 ? 0.003 : 0)), wild = E.nightScore(bars(i => i % 2 ? 0.03 : -0.02));
+  assert.ok(Math.abs(calm.score - 0.0015 / (0.0015 * Math.sqrt(250 / 249))) < 1e-9);
+  assert.deepEqual([calm.gain, wild.gain], [E.NIGHT.gain[0], E.NIGHT.gain[1]]); assert.ok(calm.score > wild.score);
+  assert.equal(E.nightScore({ ...bars(() => 0.01), n: 250 }), null);
+  const x = (name, score, free = true) => ({ name, free, night: score == null ? null : { score } });
+  assert.equal(E.pickNight([x("a", 0.1), x("b", 0.2), x("c", 0.9, false), x("d", null)]).name, "b");
+  assert.equal(E.pickNight([x("a", -0.1), x("b", 0)]), null); assert.equal(E.pickNight([{ name: "옛 요약", free: true }]), null);
+});
+
+test("하루짜리 시간표: 서머타임, 일찍 닫는 날, 연휴", () => {
+  const kst = d => { const p = E.nightPlan(d); return [p.buy, p.sell].map(x => new Date(x + 9 * 36e5).toISOString().slice(0, 16)); };
+  assert.deepEqual(kst("2026-12-22"), ["2026-12-24T06:00", "2026-12-24T23:30"]);
+  assert.deepEqual(kst("2026-12-23"), ["2026-12-25T03:00", "2026-12-28T23:30"]);
+  assert.deepEqual(kst("2027-03-11"), ["2027-03-13T06:00", "2027-03-15T22:30"]);
+  assert.deepEqual(kst("2027-07-01"), ["2027-07-03T05:00", "2027-07-06T22:30"]);
+});
+
 test("추천 후보 요약은 화면과 같은 엔진으로 계산하고 지수는 뺀다", () => {
   const { rank } = require("../rank.js"), up = flat(300, [[100, 102, 100, 101]]);
   const got = rank([{ ticker: "NVDA", name: "엔비디아", type: "stock", bars: raw(up) }, { ticker: "QQQ", name: "나스닥100", type: "index", bars: raw(up) }], null);
-  assert.deepEqual(got, [{ ticker: "NVDA", name: "엔비디아", type: "stock", date: up.d[up.n - 1], odds: E.upOdds(up, "stock"), drop: E.dropOdds(up), jump: E.jumpOdds(up), ok: true }]);
+  assert.deepEqual(got, [{ ticker: "NVDA", name: "엔비디아", type: "stock", date: up.d[up.n - 1], odds: E.upOdds(up, "stock"), drop: E.dropOdds(up), jump: E.jumpOdds(up), night: E.nightScore(up), ok: true }]);
 });

@@ -818,11 +818,12 @@
   const nowPrice = t => t.live ? t.live.price : t.b.c[t.b.n - 1];
   // 관심종목의 개별주와 후보 전부. 확률과 살 수 있는지(ok)만 있으면 되니 후보는 시세를 받지 않고도 비교한다
   function candidates() {
-    const mine = DATA.list.filter(t => t.b && t.type !== "index").map(t => ({ ticker: t.ticker, date: t.b.d[t.b.n - 1], odds: E.upOdds(t.b, t.type), drop: E.dropOdds(t.b), jump: E.jumpOdds(t.b), ok: E.recommendable(t.b, t.type) }));
+    const mine = DATA.list.filter(t => t.b && t.type !== "index").map(t => ({ ticker: t.ticker, date: t.b.d[t.b.n - 1], odds: E.upOdds(t.b, t.type), drop: E.dropOdds(t.b), jump: E.jumpOdds(t.b), night: E.nightScore(t.b), ok: E.recommendable(t.b, t.type) }));
     const has = new Set(DATA.list.map(t => t.ticker));
     return [...mine, ...DATA.cands.filter(c => !has.has(c.ticker))].map(c => {
       const t = DATA.map.get(c.ticker);
-      return { ...c, ok: c.ok && c.date >= DATA.date && !(t && (!t.b || toSell(t))) };   // 시세가 늦거나 팔 일이 먼저인 종목은 뺀다
+      const usable = c.date >= DATA.date && !(t && (!t.b || toSell(t)));   // 시세가 늦거나 팔 일이 먼저인 종목은 뺀다
+      return { ...c, ok: c.ok && usable, free: usable && !(!demo && views.some(v => v.h.ticker === c.ticker)) };   // 하루짜리는 이미 가진 종목과 섞이지 않게 한다
     });
   }
   // ── 위기 매수 ─────────────────────────────────────────
@@ -858,10 +859,57 @@
     try { localStorage.setItem("pickBig", big ? "1" : "0"); } catch { /* 이번에만 적용 */ }
     if (DATA.list.length) renderPick();
   };
+  // 돈을 둘 기간도 기억한다. 이것만 고르면 답이 하나 나온다
+  let horizon = "month";
+  try { const h = localStorage.getItem("horizon"); if (h === "day" || h === "years") horizon = h; } catch { /* 저장소가 막히면 한 달 */ }
+  $("#horizon").onchange = e => {
+    horizon = e.target.value;
+    try { localStorage.setItem("horizon", horizon); } catch { /* 이번에만 적용 */ }
+    if (DATA.list.length) renderPick();
+  };
+  // 한국 시각. "12/24(목) 새벽 6시"
+  function seoul(ms) {
+    const iso = new Date(ms + 9 * 36e5).toISOString(), h = +iso.slice(11, 13), m = +iso.slice(14, 16);
+    return `${day(iso.slice(0, 10))} ${h < 6 || (h === 6 && !m) ? "새벽" : h < 12 ? "아침" : h < 18 ? "낮" : "밤"} ${h % 12 || 12}시${m ? ` ${m}분` : ""}`;
+  }
+  const CHEAP = 0.07, FULL = 0.25;   // 사고팔 때 각각 떼는 수수료(%). 우대 계좌와 기본 계좌
+  const won = v => `${v < 0 ? "−" : "+"}${commas(Math.abs(Math.round(v / 100) * 100), 0)}원`;
+  function renderNight(xs, none) {
+    const w = E.nightPlan(DATA.date), N = E.NIGHT, x = E.pickNight(xs.map(c => { const e = DATA.map.get(c.ticker)?.events?.next; return { ...c, free: c.free && !(e && e >= w.buyDay && e <= w.sellDay) }; }));
+    if (Date.now() >= w.buy) return none("하루짜리는 다음 계산을 기다리는 중이에요.", "살 시간이 지났어요. 새 종가가 반영되면 다음 종목이 나와요.");
+    if (!x) return none("오늘은 하루짜리로 고를 종목이 없어요.", "이런 날은 쉬어도 돼요.");
+    const t = DATA.map.get(x.ticker);
+    if (!t) { none("추천 종목을 불러오고 있어요.", ""); need([x.ticker]).then(more => more && renderPick()); return; }
+    const mine = S.settings.account > 0, c = mine ? cfg() : SAMPLE, cap = Math.min(1, c.risk / N.worst), account = mine ? inUsd(c) : 0, qty = account ? Math.floor(account * cap / nowPrice(t)) : 0;
+    const gain = x.night.gain, skip = gain <= CHEAP / 50, days = Math.round((Date.parse(w.sellDay) - Date.parse(w.buyDay)) / 864e5);
+    const row = (name, fee) => `<div><span>${name} <small>사고팔 때 ${fee}%씩</small></span><span><b class="${gain - fee / 50 > 0 ? "up" : "down"}">${won((gain - fee / 50) * 1e6)}</b></span></div>`;
+    $("#pick").innerHTML = glue(`<div class="pick"><header><h3>${esc(t.name)} <small>${esc(t.ticker)}</small></h3>${skip ? badge(HOLD) : ""}</header>
+      <div class="rows when"><div><span>사기</span><span><b>${seoul(w.buy)}</b> <small>마감 직전</small></span></div><div><span>팔기</span><span><b>${seoul(w.sell)}</b> <small>시작하자마자, 올랐든 내렸든</small></span></div></div>
+      ${oddsBar(N.win, "팔 때 올라 있을 확률", "내릴 확률", "main")}
+      <p>${skip ? "<b>오늘은 안 하는 게 나아요.</b> 하나만 고르면 이 종목이지만, 수수료가 이익보다 커요." : "<b>재미로 소액만 하세요.</b> 수수료가 싼 계좌에서만 조금 남아요."} 100만원으로 한 번 사고팔면 평균 ${won(gain * 1e6)}, 수수료를 빼면 이래요.</p>
+      <div class="rows">${row("수수료 우대 계좌", CHEAP)}${row("기본 수수료 계좌", FULL)}</div>
+      <p>${skip ? "그래도 산다면" : "산다면"} <b>${qty ? `${shares(qty)}까지</b> (계좌의 ${share(cap, 0)})` : `계좌의 ${share(cap, 0)}까지</b>`}. 가장 나빴던 날은 하룻밤에 ${share(N.worst, 0)} 빠졌어요.${days > 1 ? ` 이번에는 휴일이 끼어 ${days}일을 들고 있어야 해요.` : ""}</p>
+      <p class="sub">확률은 2017년부터 매일 이 방식으로 골랐을 때의 기록이에요. 그사이 실적 발표가 있으면 크게 움직이니 증권사 앱에서 발표일을 보고, 겹치면 쉬세요. 이 종목을 한 달 두고 볼 때의 평가와는 별개예요.</p></div>`);
+  }
+  function renderYears() {
+    const Y = E.YEARS3, s = E.crisisState(DATA.market);
+    $("#pick").innerHTML = glue(`<div class="pick"><header><h3>S&amp;P500 ETF <small>SPY</small></h3></header>
+      ${oddsBar(Y.win, "3년 뒤 오를 확률", "내릴 확률", "main")}
+      <p>1993년부터 아무 날에나 샀다면 3년 뒤 평균 <b class="up">${pct(Y.gain, 0)}</b>, 가장 나빴을 때 <b class="down">${pct(-Y.worst, 0)}</b>였어요.</p>
+      <p><b>3년 넘게 안 쓸 돈으로만 사고, 빚은 내지 마세요.</b> 오래 둘 돈은 개별주 하나에 걸지 않아요. 회사 하나는 없어질 수도 있어요.</p>
+      <p class="sub">${!s ? "" : s.stage ? `지금은 위기 ${s.stage}차 매수 구간이에요. ` : `지금은 고점보다 ${share(s.down)} 낮고, 위기는 아니에요. `}크게 빠졌을 때 더 사려고 모아두는 돈은 '위기 매수' 탭에서 따로 봐요.</p>
+      <div class="acts"><button type="button" class="primary" data-tab="crisis">위기 매수 보기</button></div></div>`);
+  }
   function renderPick() {
+    $("#horizon").querySelector(`[value=${horizon}]`).checked = true;
+    $("#pickStyle").hidden = horizon !== "month";
     $("#pickStyle").querySelector(`[value=${big ? "big" : "safe"}]`).checked = true;
-    const xs = candidates(), can = xs.filter(x => x.ok).length, x = (big ? E.pickBig : E.pick)(xs), none = (head, more) => { $("#pick").innerHTML = `<p><b>${head}</b> ${more}</p>`; };
+    const xs = candidates(), m = (big ? E.pickBig : E.pick)(xs);
+    $("#hz-day").textContent = `오를 확률 ${whole(E.NIGHT.win)}%`; $("#hz-month").textContent = m ? `오를 확률 ${whole(m.odds)}%` : "추천 없음"; $("#hz-years").textContent = `오를 확률 ${whole(E.YEARS3.win)}%`;
+    if (horizon === "years") return renderYears();
+    const can = xs.filter(x => x.ok).length, x = m, none = (head, more) => { $("#pick").innerHTML = `<p><b>${head}</b> ${more}</p>`; };
     if (!demo && riskNow().over) return none("계좌 위험이 한도를 넘어서 오늘은 추천하지 않아요.", "새로 사기 전에 수량부터 줄이세요.");
+    if (horizon === "day") return renderNight(xs, none);
     if (!x && big && can) return none("오늘은 크게 오를 만한 종목이 없어요.", "지금 '매수'인 종목은 모두 얌전한 편이에요. 안정형을 보거나 쉬어도 돼요.");
     if (!x) return none("오늘은 추천할 종목이 없어요.", `개별주 ${xs.length}개 중 지금 사도 되는 종목이 없어요. 이런 날은 새로 사지 않아도 돼요.`);
     const t = DATA.map.get(x.ticker);
