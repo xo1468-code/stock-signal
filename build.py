@@ -13,7 +13,7 @@ import sys
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -57,19 +57,40 @@ def split_live(rows, now):
     return rows[:-1], {"price": rows[-1][4], "at": now.isoformat(timespec="minutes")}
 
 
-def fill_close(rows, meta, prev_close):
-    """야후는 마감 뒤 새벽부터 마지막 날의 종가만 비워 보낼 때가 있다. 그날을 버리면 화면이 하루 전으로 돌아가므로 공식 종가로 채운다.
-
-    rows: [(날짜, 시가, 고가, 저가, 종가)], meta: 같은 응답에 든 마지막 정규장 정보, prev_close(): 직전 거래일의 공식 종가
-    """
-    if rows and rows[-1][4] != rows[-1][4] and all(v == v for v in rows[-1][1:4]):
-        day, *ohl, _ = rows[-1]
-        at = meta["regularMarketTime"]   # yfinance 버전에 따라 초 단위 숫자이거나 날짜 객체다
-        traded = (at.astimezone(NEW_YORK) if isinstance(at, datetime) else datetime.fromtimestamp(at, NEW_YORK)).strftime("%Y-%m-%d")
-        close = meta["regularMarketPrice"] if traded == day else prev_close() if traded > day else None
-        if close and ohl[2] * 0.995 <= close <= ohl[1] * 1.005:   # 그날 고가와 저가 사이가 아니면 다른 날 가격이다
-            rows = [*rows[:-1], (day, *ohl, close)]
+def whole(rows):
     return [r for r in rows if all(v == v for v in r[1:])]
+
+
+def fill_gaps(rows, meta, hourly):
+    """야후는 지난 거래일의 종가만, 또는 그날을 통째로 비워 보낼 때가 있다. 그날을 버리면 화면이 하루 전으로 돌아가므로 시간별 시세로 다시 만든다.
+
+    rows: [(날짜, 시가, 고가, 저가, 종가)], meta: 같은 응답에 든 마지막 정규장 정보
+    hourly(): (최근 5거래일 시간별 [(날짜, 시가, 고가, 저가, 종가)], 직전 거래일의 공식 종가). 빠진 평일이 있을 때만 부른다
+    """
+    rows = whole(rows)
+    if not rows:
+        return rows
+    at = meta["regularMarketTime"]   # yfinance 버전에 따라 초 단위 숫자이거나 날짜 객체다
+    last = (at.astimezone(NEW_YORK) if isinstance(at, datetime) else datetime.fromtimestamp(at, NEW_YORK)).date()
+    have, d, gaps = {r[0] for r in rows[-4:]}, date.fromisoformat(rows[-4:][0][0]), []
+    while d <= last:
+        if d.weekday() < 5 and d.isoformat() not in have:
+            gaps.append(d.isoformat())
+        d += timedelta(days=1)
+    if not gaps:
+        return rows
+    bars, prev_close = hourly()
+    bars, last = whole(bars), last.isoformat()
+    before = max((b[0] for b in bars if b[0] < last), default=None)
+    for day in gaps:
+        part = [b for b in bars if b[0] == day]
+        if not part:   # 휴장일이거나 시간별 시세도 없다
+            continue
+        high, low = max(b[2] for b in part), min(b[3] for b in part)
+        close = meta["regularMarketPrice"] if day == last else prev_close if day == before else part[-1][4]
+        if close and low * 0.995 <= close <= high * 1.005:   # 그날 고가와 저가 사이가 아니면 다른 날 가격이다
+            rows.append((day, part[0][1], max(high, close), min(low, close), close))
+    return sorted(rows)
 
 
 def carry(days, values):
@@ -87,14 +108,20 @@ def fetch(ticker, period=YEARS, tries=4):
         try:
             # 증권사 앱에 보이는 가격과 맞추려고 배당 조정은 하지 않는다 (액면분할은 반영됨)
             t = yf.Ticker(ticker)
-            df = t.history(period=period, interval="1d", auto_adjust=False)[["Open", "High", "Low", "Close"]]
-            rows = [(i.strftime("%Y-%m-%d"), *map(float, r)) for i, r in zip(df.index, df.itertuples(index=False))]
 
-            def prev_close():
-                t.history(period="1d", interval="1h", auto_adjust=False)
-                return t.history_metadata.get("previousClose")
+            def bars(**k):
+                df = t.history(auto_adjust=False, **k)[["Open", "High", "Low", "Close"]]
+                return [(i.strftime("%Y-%m-%d"), *map(float, r)) for i, r in zip(df.index, df.itertuples(index=False))]
 
-            rows = fill_close(rows, dict(t.history_metadata), prev_close)
+            def hourly():
+                try:
+                    return bars(period="5d", interval="1h"), t.history_metadata.get("previousClose")
+                except Exception as e:  # noqa: BLE001 - 빈 날을 못 채워도 나머지 시세는 쓴다
+                    print(f"  {ticker} 시간별 시세 실패: {e}")
+                    return [], None
+
+            daily = bars(period=period, interval="1d")
+            rows = fill_gaps(daily, dict(t.history_metadata), hourly)
             if rows:
                 return [(d, *(round(v, 2 if v >= 10 else 4) for v in r)) for d, *r in rows]
         except Exception as e:  # noqa: BLE001 - 야후 오류는 종류가 제각각이라 모두 재시도
