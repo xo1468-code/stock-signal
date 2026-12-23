@@ -837,13 +837,13 @@
   ];
   $("#crises").innerHTML = CRISES.map(([a, b, c, d, e]) => `<div><span><b>${a}</b><small>${b}</small></span><span>${c}<br><b class="up">${d}</b><small>빚이면 <b${e === "버팀" ? "" : ` class="down"`}>${e}</b></small></span></div>`).join("");
   function renderCrisis() {
-    const s = E.crisisState(DATA.market), sec = $("#crisisSec");
-    const pickSec = $("#pickSec"), first = !!(s && s.stage);
-    if (first) pickSec.before(sec); else $("#watchSec").after(sec);   // 위기일 때는 맨 위로 올린다
+    const s = E.crisisState(DATA.market), on = !!(s && s.stage);
+    $("#crisisDot").hidden = $("#crisisNote").hidden = !on;   // 위기일 때는 '오늘' 탭에서도 알 수 있게 한다
+    if (on) $("#crisisNote").innerHTML = `<b>위기 ${s.stage}차 매수 구간이에요.</b> S&amp;P500이 고점보다 ${share(s.down)} 낮아요. 눌러서 보기`;
     if (!s) { $("#crisis").innerHTML = `<p class="sub">S&amp;P500 시세를 받지 못했어요. 다음 갱신 때 다시 시도해요.</p>`; return; }
     const next = s.levels[s.stage], names = ["1차", "2차", "3차"], W = 0.6;
     const head = s.stage ? `<b>위기 ${names[s.stage - 1]} 매수 구간이에요.</b> S&amp;P500이 고점보다 ${share(s.down)} 낮아요. 위기용 현금의 ${s.stage === 3 ? "전부" : `${s.stage}/3`}까지 S&amp;P500 ETF로 사도 돼요. 이미 그만큼 샀으면 ${next ? "다음 단계까지 기다리세요." : "더 할 일은 없어요."}`
-      : `<b>지금은 위기가 아니에요.</b> S&amp;P500이 고점보다 ${share(s.down)} 낮아요. 20% 넘게 빠지면 이 칸이 맨 위로 올라와요.`;
+      : `<b>지금은 위기가 아니에요.</b> S&amp;P500이 고점보다 ${share(s.down)} 낮아요. 20% 넘게 빠지면 '오늘' 탭 맨 위에 알려드려요.`;
     $("#crisis").innerHTML = glue(`<p>${head}</p>
       <div class="gauge" role="img" aria-label="고점보다 ${share(s.down)} 낮음. 위기 단계는 20, 30, 40%"><i style="width:${Math.min(1, s.down / W) * 100}%"></i>${s.levels.map(x => `<span style="left:${x.p / W * 100}%">−${whole(x.p)}%</span>`).join("")}</div>
       <div class="rows">${s.levels.map((x, i) => `<div><span>${names[i]} <small>SPY ${usd(x.price)} 아래로 마감</small></span><span>${x.hit ? "<b>도달</b>" : `지금보다 ${pct(x.price / s.price - 1, 0)}`}</span></div>`).join("")}</div>
@@ -992,7 +992,24 @@
     el.textContent = s; el.classList.add("on");
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), 2600);
   }
+  // ── 탭 ────────────────────────────────────────────────
+  const TABS = ["today", "crisis"], scrolled = {};
+  let tab = "today";
+  function showTab(name) {
+    scrolled[tab] = scrollY; tab = name;
+    for (const t of TABS) {
+      const on = t === name, b = $(`#t-${t}`);
+      $(`#p-${t}`).hidden = !on; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
+    }
+    scrollTo(0, scrolled[name] || 0);
+  }
+  $(".tabs").onkeydown = e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    showTab(TABS[1 - TABS.indexOf(tab)]); $(`#t-${tab}`).focus();
+  };
   document.addEventListener("click", e => {
+    const go = e.target.closest("[data-tab]");
+    if (go) return showTab(go.dataset.tab);
     if (e.target === sheet || e.target.closest("[data-close]")) return sheet.close();
     const b = e.target.closest("[data-open],[data-act],[data-detail],[data-add]");
     if (!b || !DATA.list.length) return;
