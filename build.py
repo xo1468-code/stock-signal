@@ -72,6 +72,14 @@ def fill_close(rows, meta, prev_close):
     return [r for r in rows if all(v == v for v in r[1:])]
 
 
+def carry(days, values):
+    """days에 맞춘 값 목록. 야후가 비워 보낸 날은 직전 거래일 값을 쓴다 (빈칸이면 화면이 VIX를 0으로 읽는다)"""
+    out = []
+    for d in days:
+        out.append(values.get(d, out[-1] if out else None))
+    return out
+
+
 def fetch(ticker, period=YEARS, tries=4):
     import yfinance as yf  # 테스트에서 네트워크 라이브러리 없이 불러올 수 있게 여기서 import
 
@@ -140,7 +148,7 @@ def build_market(now):
     """종목 규칙에 쓰는 시장 상태: 나스닥100(QQQ), 공포지수(VIX), 위기 판단용 S&P500(SPY)의 확정 종가"""
     try:
         qqq, vix = split_live(fetch("QQQ"), now)[0], {r[0]: r[4] for r in split_live(fetch("^VIX"), now)[0]}
-        data = {"d": [r[0] for r in qqq], "qqq": [r[4] for r in qqq], "vix": [vix.get(r[0]) for r in qqq]}
+        data = {"d": [r[0] for r in qqq], "qqq": [r[4] for r in qqq], "vix": carry([r[0] for r in qqq], vix)}
         try:   # 이게 없어도 나머지 규칙은 돌아가야 한다
             spy = {r[0]: r[4] for r in split_live(fetch("SPY", tries=2), now)[0]}
             data["spy"] = [spy.get(d) for d in data["d"]]

@@ -63,6 +63,11 @@ class FillClose(unittest.TestCase):
         self.assertEqual(self.fill([self.DAY[0], ("2026-12-22", *[self.NAN] * 4)], {}), self.DAY[:1])
 
 
+class Carry(unittest.TestCase):
+    def test_빈_날은_직전_거래일_값을_쓰고_첫날이_비면_빈칸이다(self):
+        self.assertEqual(build.carry(["a", "b", "c", "d"], {"b": 17.0, "d": 35.0}), [None, 17.0, 17.0, 35.0])
+
+
 class Watchlist(unittest.TestCase):
     def test_형식(self):
         got = build.read_watchlist("# 설명\n\ntsla  # 테슬라\nQQQ 지수 # 나스닥100\n# NVDA # 쉬는 종목\nAMD\nTSLA # 중복\n")
