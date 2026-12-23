@@ -126,7 +126,7 @@
     return xs.length > 0 && D === DATA;
   }
 
-  // ── 포지션 하나의 상태와 할 일 ─────────────────────────
+  // ── 주식 하나의 상태와 할 일 ─────────────────────────
   // 나눠 팔 수량. 1주면 나누지 않고, 소수점 보유면 0.01주 단위
   const partOf = (q, part) => !Number.isInteger(q) ? Math.floor(q * part * 100) / 100 : q > 1 ? Math.max(1, Math.round(q * part)) : 0;
   const thirdOf = q => partOf(q, E.RULES.targetPart);
@@ -146,7 +146,7 @@
       v.risk = v.left * v.px * E.RULES.indexStress;
       v.todo = indexTodo(v);
     } else {
-      // '오늘부터 새로 관리'를 고른 포지션은 그날 종가에 다시 산 것으로 보고 손절선을 잡는다. 손익은 실제 매수가 그대로
+      // '오늘부터 새로 관리'를 고른 주식은 그날 종가에 다시 산 것으로 보고 손절선을 잡는다. 손익은 실제 매수가 그대로
       const k = b.d.indexOf(h.restart);
       v.base = k < 0 ? h : { ...h, entry: b.c[k], date: E.shiftSession(h.restart, 1) };
       v.after = h.sold.filter(s => s.date > h.restart);
@@ -155,7 +155,7 @@
       if (!v.m) {
         v.todo = {
           act: "edit", label: "매수일 넣기", alt: ["restart", "오늘부터 새로 관리"], head: `${v.name}, 매수일 넣기`,
-          why: "매수일이 없는 포지션이에요. 매수일을 넣어야 손절선이 어디까지 올라왔는지 계산돼요. 기억나지 않으면 오늘부터 새로 관리해도 돼요.",
+          why: "매수일이 없는 주식이에요. 매수일을 넣어야 손절선이 어디까지 올라왔는지 계산돼요. 기억나지 않으면 오늘부터 새로 관리해도 돼요.",
         };
         return v;
       }
@@ -171,8 +171,8 @@
     return k.open ? { head: "지금", text: "지금 미국장이 열려 있으니 바로" } : { head: w.day, text: `${w.day} ${w.time} 개장하면` };
   }
 
-  // 팔고 나면 바로 오를까 봐 걱정될 때: 방금 첫 손절선에 걸린 포지션이 한 달 안에 매수가를 회복할 확률.
-  // 손절선을 직접 정했거나 새로 관리하는 포지션은 기록과 조건이 달라서 말하지 않는다
+  // 팔고 나면 바로 오를까 봐 걱정될 때: 방금 첫 손절선에 걸린 주식이 한 달 안에 매수가를 회복할 확률.
+  // 손절선을 직접 정했거나 새로 관리하는 주식은 기록과 조건이 달라서 말하지 않는다
   function backOdds({ h, t, m, base }) {
     const s = m && m.signal;
     if (!s || s.stage > 1 || s.date < t.b.d[t.b.n - 1] || base !== h || h.stop > 0) return null;
@@ -184,8 +184,8 @@
     const comeback = back == null ? "" : ` 버텨서 한 달 안에 본전이 된 건 지난 기록에서 100번 중 ${whole(back)}번이었어요.`;
     // 하루 이상 지난 신호: 이미 팔았으면 기록, 아직이면 "지금 없다면 새로 살 자리인가"로 다시 판단한다
     if (s && s.date < t.b.d[t.b.n - 1]) return {
-      rate: SELL, short: "매도 신호가 이미 지난 포지션이 있어요", urgent: true, act: "sell", qty: left, label: "매도 기록", alt: ["restart", "오늘부터 새로 관리"], head: `${name}, 지난 매도 신호 확인`,
-      why: `${day(s.date)}에 매도 신호가 나왔던 포지션이에요. 팔았다면 기록해 주세요. 아직 들고 있다면, ${E.entryState(t.b).ok
+      rate: SELL, short: "매도 신호가 이미 지난 주식이 있어요", urgent: true, act: "sell", qty: left, label: "매도 기록", alt: ["restart", "오늘부터 새로 관리"], head: `${name}, 지난 매도 신호 확인`,
+      why: `${day(s.date)}에 매도 신호가 나왔던 주식이에요. 팔았다면 기록해 주세요. 아직 들고 있다면, ${E.entryState(t.b).ok
         ? "지금은 새로 사도 되는 자리니 지금 종가 기준으로 손절선을 다시 잡아 이어갈 수 있어요."
         : `지금은 새로 살 자리가 아니에요(${rateBuy(t)[1]}). 규칙은 ${at.text} 파는 쪽이에요.`}`,
     };
@@ -232,7 +232,7 @@
     return null;
   }
 
-  // 내 포지션이 없을 때 보여줄 예시: 실제 시세로 "며칠 전 시가에 규칙대로 샀다면"
+  // 내 주식이 없을 때 보여줄 예시: 실제 시세로 "며칠 전 시가에 규칙대로 샀다면"
   function samples() {
     const c = cfg(), account = inUsd(c), out = [];
     for (const t of DATA.list.filter(t => t.b).slice(0, 3)) {
@@ -274,7 +274,7 @@
     renderClosed();
   }
 
-  // 모든 포지션이 한꺼번에 최악으로 갔을 때 줄어드는 돈과 한도
+  // 모든 주식이 한꺼번에 최악으로 갔을 때 줄어드는 돈과 한도
   function riskNow() {
     const c = cfg(), account = inUsd(c), total = sum(views, v => v.risk || 0), limit = c.risk * E.RULES.indexRiskMultiple;
     return { c, account, total, limit, ratio: account ? total / account : 0, over: account > 0 && total / account > limit };
@@ -287,7 +287,7 @@
     const next = when(k.nextUpdate);
     $("#asof").innerHTML = stale
       ? `${day(DATA.date)} 종가까지만 반영됐어요. 자동 갱신이 늦어지고 있으니 <a href="${RUN_URL}" target="_blank" rel="noopener">지금 다시 계산</a>을 눌러주세요.`
-      : `${day(DATA.date)} 미국 종가 기준. 다음 판단은 ${next.day} ${next.time}쯤 나와요.`;
+      : `${day(DATA.date)} 미국 종가 기준. 다음 소식은 ${next.day} ${next.time}쯤이에요.`;
     $("#todo").innerHTML = todos.map(({ todo, i }) => `<div class="todo">
       ${todos.length > 1 ? `<b>${esc(todo.head)}</b>` : ""}<p>${esc(todo.why)}</p>
       ${demo ? "" : `<div class="acts"><button type="button" data-act="${todo.act}" data-i="${i}" data-todo>${todo.label}</button>${todo.alt ? `<button type="button" class="ghost" data-act="${todo.alt[0]}" data-i="${i}">${todo.alt[1]}</button>` : ""}</div>`}</div>`).join("")
@@ -300,20 +300,20 @@
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paintBar);
 
   const STAGES = ["방어", "본전 확보", "수익 추적"];
-  // 맨 위에서 포지션을 한 줄씩. 누르면 아래 카드로 내려간다
+  // 맨 위에서 주식을 한 줄씩. 누르면 아래 카드로 내려간다
   function glance(v) {
     const o = heldOdds(v), text = v.s && v.todo ? heldText(v)[1] : o ? o.short : !v.m && !v.s ? (v.t && v.t.b ? "매수일이 필요해요" : "계산하지 못했어요") : "";
     return `<a href="#pos${v.i}"><span>${badge(rateHeld(v))}<b>${esc(v.name)}</b> <small>${text}</small></span>${v.cost ? `<b class="${tone(v.pl)}">${pct(v.pl / v.cost)}</b>` : ""}</a>`;
   }
 
-  // 갖고 있는 포지션의 확률. 개별주는 목표와 손절선까지 남은 거리로(손절에 걸렸으면 본전으로 돌아올 확률), 지수는 한 달 뒤 오를 확률로
+  // 갖고 있는 주식의 확률. 개별주는 목표와 손절선까지 남은 거리로(손절에 걸렸으면 본전으로 돌아올 확률), 지수는 한 달 뒤 오를 확률로
   function heldOdds(v) {
     const back = backOdds(v);
     if (back != null) return { bar: oddsBar(back, "버티면 한 달 안에 본전", "본전 못 감", "hold"), short: `버텨도 본전 ${whole(back)}${PERCENT}` };
     if (v.s) { const p = E.upOdds(v.t.b, v.t.type); return { bar: oddsBar(p, "한 달 뒤 오를 확률", "내릴 확률"), short: `오를 확률 ${whole(p)}${PERCENT}` }; }
     const b = v.t && v.t.b, p = v.m ? E.positionOdds(v.m, v.px, b.atr[b.n - 1]) : null;
     if (p == null) return null;
-    // 새로 관리하는 포지션은 기준가가 실제 매수가와 달라서 '이익'이라고 말할 수 없다
+    // 새로 관리하는 주식은 기준가가 실제 매수가와 달라서 '이익'이라고 말할 수 없다
     if (v.base !== v.h) return v.m.stage > 1 ? null : { bar: oddsBar(p, "목표에 먼저 닿을 확률", "손절", "hold"), short: `목표 먼저 ${whole(p)}${PERCENT}` };
     return { bar: oddsBar(p, "이익으로 끝날 확률", v.m.stage > 1 ? "손실" : "손절", "hold"), short: `이익 확률 ${whole(p)}${PERCENT}` };
   }
@@ -341,18 +341,20 @@
       m.stop > m.initialStop + 0.005 ? `손절선 ${usd(m.initialStop)}에서 ${usd(m.stop)}로 상승` : "",
     ].filter(Boolean).join(" · ");
     return `<article class="pos" id="pos${v.i}">${cardHead(v)}
-      <ol class="stages" aria-label="진행 단계">${stages}</ol>
-      <div data-chart></div>
+      ${m.signal ? "" : `<p class="hook">${m.stop >= m.entry ? "번 돈을 지키는 중이에요" : "그대로 두세요"}</p><p>${usd(m.stop)} 아래로 마감하면 그때 파세요.</p>`}
       ${(heldOdds(v) || { bar: "" }).bar}
+      ${m.signal ? `<p class="warn">매도 신호가 나왔어요. 맨 위 안내를 확인하세요.</p>` : ""}
+      ${more("pos" + h.ticker + h.date, "그래프와 파는 계획 보기", `<ol class="stages" aria-label="진행 단계">${stages}</ol>
+      <div data-chart></div>
       <p class="line">${m.signal ? "" : `지금 손절선에서 끝나면 <b class="${tone(v.end)}">${money(v.end, true)} (${pct(v.end / v.cost)})</b><br>`}<span class="sub">${facts}${old(t)}</span></p>
-      ${m.signal ? `<p class="warn">매도 신호가 나왔어요. 맨 위 안내를 확인하세요.</p>` : `<dl class="next">${rows}</dl>`}
+      ${m.signal ? "" : `<dl class="next">${rows}</dl>`}`)}
       ${cardButtons(v)}</article>`;
   }
 
   const soon = t => t.b.profile.cushion > 0 && t.b.toEarnings[t.b.n - 1] > 0 && t.b.toEarnings[t.b.n - 1] <= 15;   // 실적 발표가 3주 안쪽
   const fearText = t => t.b.profile.fear ? `VIX(지금 ${commas(t.b.vix[t.b.n - 1] || 0, 1)})가 ${t.b.profile.fear}을 넘으면 200일선 아래라도 전부 보유` : "";
 
-  // 지수형 포지션에서 지금 할 행동: [카드 문장, 한 줄 요약]
+  // 지수형 주식에서 지금 할 행동: [카드 문장, 한 줄 요약]
   function heldText({ s, h, left, todo }) {
     if (todo) return todo.act === "sell" ? [`지금 ${shares(todo.qty)}를 팔 차례예요`, `${shares(todo.qty)} 팔기`] : [`줄였던 ${shares(todo.qty)}를 다시 살 차례예요`, `${shares(todo.qty)} 다시 사기`];
     if (!s.full && h.sold.some(x => x.date > s.since)) return [`이미 줄였어요. 남은 ${shares(left)}는 팔지 말고 그대로 두세요`, "이미 줄임, 그대로 두기"];
@@ -366,11 +368,12 @@
       row("그 전까지", "아무것도 안 해도 돼요", "매일 확인하면 매매만 서너 배 늘고, 길게는 결과도 더 나빴어요"),
     ].join("");
     return `<article class="pos" id="pos${v.i}">${cardHead(v)}
-      <p class="line"><b>${heldText(v)[0]}</b><br><span class="sub">${s.full ? "" : "200일선 아래라 평소의 절반만 들고 가는 시기. "}${s.decidedOn ? `${day(s.decidedOn)} 월말 ${s.fear ? "공포지수" : "종가"} 기준` : "판정 전"}</span></p>
-      <div data-chart></div>
+      <p class="hook">${heldText(v)[0]}</p>${v.todo ? "" : `<p>${c}에 다시 확인하면 돼요.</p>`}
       ${heldOdds(v).bar}
+      ${more("pos" + h.ticker + h.date, "그래프와 파는 계획 보기", `<p class="line"><span class="sub">${s.full ? "" : "200일선 아래라 평소의 절반만 들고 가는 시기. "}${s.decidedOn ? `${day(s.decidedOn)} 월말 ${s.fear ? "공포지수" : "종가"} 기준` : "판정 전"}</span></p>
+      <div data-chart></div>
       <p class="line"><span class="sub">${sold ? `${shares(sold)} 매도, ` : ""}${shares(left)} 보유 · 200일선보다 ${share(Math.abs(s.gap))} ${s.gap < 0 ? "아래" : "위"}${old(t)}</span></p>
-      <dl class="next">${rows}</dl>
+      <dl class="next">${rows}</dl>`)}
       ${cardButtons(v, `<button type="button" data-act="buy" data-i="${v.i}">추가 매수</button>`)}</article>`;
   }
   const old = t => t.b.d[t.b.n - 1] < DATA.date ? ` · ${day(t.b.d[t.b.n - 1])}까지의 지난 데이터` : "";
@@ -386,7 +389,7 @@
     const { c, account, total, limit, ratio, over } = riskNow(), xs = views.filter(v => v.risk != null);
     $("#riskSec").hidden = !xs.length;
     if (!xs.length) return;
-    const notes = !account ? [] : xs.map(v => {
+    const twins = [], notes = !account ? [] : xs.map(v => {
       if (v.s) {
         const w = v.left * v.px / account, cap = E.indexWeight(c.risk, true);
         return w > cap * 1.2 ? `${v.name} 비중이 계좌의 ${share(w, 0)}예요. ${share(cap, 0)}까지가 적당해요.` : "";
@@ -401,23 +404,28 @@
     const held = [...new Map(xs.filter(v => v.m && !v.m.signal).map(v => [v.h.ticker, v])).values()];
     held.forEach((v, k) => held.slice(k + 1).forEach(w => {
       const r = E.together(v.t.b, w.t.b);
-      if (r >= 0.5) notes.push(`${v.name}와 ${w.name}는 최근 넉 달 같이 움직인 편이에요(상관 ${r.toFixed(2)}, 1이면 똑같이). 둘로 나눴다고 위험이 절반이 되진 않아요.`);
+      if (r >= 0.5) twins.push(`${v.name}와 ${w.name}는 최근 넉 달 같이 움직인 편이에요(상관 ${r.toFixed(2)}, 1이면 똑같이). 둘로 나눴다고 위험이 절반이 되진 않아요.`);
     }));
     const list = `<div class="rows">${xs.map(v => `<div><span>${esc(v.name)} <small>${v.s ? "하락장 −30% 가정" : v.m.signal ? "" : "비상 주문까지"}</small></span><span>${v.m && v.m.signal ? "매도 예정" : money(-v.risk) + (account ? ` <small>${share(v.risk / account)}</small>` : "")}</span></div>`).join("")}</div>`;
     if (!account) {
-      $("#risk").innerHTML = `<p class="big">${money(-total)}</p><p class="sub">모든 포지션이 한꺼번에 최악으로 가면 줄어드는 금액이에요.</p>${list}
+      $("#risk").innerHTML = `<p class="big">${money(-total)}</p><p class="sub">모든 주식이 한꺼번에 최악으로 가면 줄어드는 금액이에요.</p>${list}
         <div class="acts"><button type="button" class="primary" data-open="settings">계좌 금액 넣고 비율로 보기</button></div>`;
       return;
     }
     const scale = Math.max(limit * 1.5, ratio * 1.05);
     $("#risk").innerHTML = `<p class="big">${money(-total)} <small>계좌의 ${share(ratio)}</small></p>
-      <p class="sub">모든 포지션이 한꺼번에 최악으로 가면 줄어드는 금액이에요. ${over ? `<span class="warn">한도 ${share(limit, 0)}를 넘었어요. 새로 사지 말고 수량부터 줄이세요.</span>` : `한도 ${share(limit, 0)}까지 ${share(limit - ratio)} 남았어요.`}</p>
+      <p>${over ? `<span class="warn">한도 ${share(limit, 0)}를 넘었어요. 새로 사지 말고 수량부터 줄이세요.</span>` : "아직 괜찮아요. 한도 안이에요."}</p>
       <div class="meter${over ? " over" : ""}" role="img" aria-label="계좌 위험 ${share(ratio)}, 한도 ${share(limit, 0)}"><i style="width:${(ratio / scale * 100).toFixed(1)}%"></i><u style="left:${(limit / scale * 100).toFixed(1)}%"><span>한도 ${share(limit, 0)}</span></u></div>
-      ${list}${notes.map(n => `<p class="warn">${esc(n)}</p>`).join("")}
-      <p class="sub">${c === SAMPLE ? "예시 계좌" : "계좌"} ${accountName(c)}, 한 번에 ${riskText(c.risk)}까지 잃는 설정이에요.</p>`;
+      ${notes.map(n => `<p class="warn">${esc(n)}</p>`).join("")}
+      ${more("risk", "종목별로 보기", `<p>모든 주식이 한꺼번에 최악으로 가면 줄어드는 금액이에요.</p>${list}${twins.map(n => `<p class="warn">${esc(n)}</p>`).join("")}
+      <p class="sub">${c === SAMPLE ? "예시 계좌" : "계좌"} ${accountName(c)}, 한 번에 ${riskText(c.risk)}까지 잃는 설정이에요.</p>`)}`;
   }
 
   // ── 사기 전에 확인 ─────────────────────────────────────
+  // 화면에는 한마디와 숫자 하나만 두고 나머지는 눌렀을 때 보여준다. 다시 그려도 펼친 상태를 기억한다
+  const opened = new Set();
+  const more = (key, label, html) => `<details class="more" data-k="${key}"${opened.has(key) ? " open" : ""}><summary>${label}</summary>${html}</details>`;
+  document.addEventListener("toggle", e => { const k = e.target.dataset && e.target.dataset.k; if (k) opened[e.target.open ? "add" : "delete"](k); }, true);
   const badge = ([word, cls]) => `<span class="badge ${cls}">${word}</span>`;
   const DIP = "200일선 아래에서는 크게 빠지는 일이 잦아요";
   const SELL = ["매도", "b-sell"], KEEP = ["보유", "b-hold"], HOLD = ["보류", "b-wait"], HALF = ["절반만 매수", "b-half"], BUY = ["매수", "b-buy"];
@@ -426,37 +434,37 @@
     const b = t.b, q = DATA.map.get("QQQ");
     if (t.type === "index") {
       const s = E.indexState(b), next = `${day(s.nextCheck)} 종가로 다시 평가해요`;
-      if (s.full) return [BUY, !s.decidedOn ? "아직 월말 판정 전이에요" : s.fear ? "시장의 공포가 심해요. 이럴 때 산 결과가 가장 좋았어요" : "월말 종가가 200일선 위라 흐름이 좋아요", next];
-      return [HALF, DIP, `${day(s.nextCheck)} 종가가 200일선(지금 ${usd(s.line)}) 위면 매수로 바뀌어요`];
+      if (s.full) return [BUY, !s.decidedOn ? "아직 월말 판정 전이에요" : s.fear ? "시장의 공포가 심해요. 이럴 때 산 결과가 가장 좋았어요" : "월말 종가가 200일선 위라 흐름이 좋아요", next, s.fear ? "다들 겁먹었을 때가 오히려 기회였어요" : "흐름이 좋아요"];
+      return [HALF, DIP, `${day(s.nextCheck)} 종가가 200일선(지금 ${usd(s.line)}) 위면 매수로 바뀌어요`, "크게 출렁이기 쉬운 때예요"];
     }
     const e = E.entryState(b);
-    if (e.quiet) return [HOLD, `${day(b.earnings || b.d[b.n - 1])} 실적 발표가 코앞이에요`, "발표가 나온 뒤 다시 평가해요"];
-    if (!e.ok) return e.ma ? [HOLD, "50일선 아래라 흐름이 약해요", `종가가 50일선(지금 ${usd(e.ma)}) 위로 올라오면 다시 평가해요`] : [HOLD, "상장한 지 얼마 안 돼 기록이 부족해요", "50거래일이 지나면 다시 평가해요"];
-    if (e.short) return [HALF, `상장 ${b.n}거래일째라 아직 기록이 부족해요`, `상장 ${E.RULES.trendMA}거래일이 되면 다시 평가해요`];
-    if (e.below) return [HALF, "200일선 아래라 큰 흐름은 아직 약해요", `종가가 200일선(지금 ${usd(e.trend)}) 위로 올라오면 다시 평가해요`];
-    if (e.market) return [HALF, `${t.name} 흐름은 좋은데 시장(나스닥100)이 약해요`, `나스닥100이 200일선${q && q.b ? `(지금 ${usd(q.b.maTrend[q.b.n - 1])})` : ""} 위로 마감하면 매수로 바뀌어요`];
-    return [BUY, b.profile.gate ? "50일선과 200일선 위라 흐름이 좋아요" : "200일선 위라 큰 흐름이 좋아요", ""];
+    if (e.quiet) return [HOLD, `${day(b.earnings || b.d[b.n - 1])} 실적 발표가 코앞이에요`, "발표가 나온 뒤 다시 평가해요", "곧 실적 발표라 위험해요"];
+    if (!e.ok) return e.ma ? [HOLD, "50일선 아래라 흐름이 약해요", `종가가 50일선(지금 ${usd(e.ma)}) 위로 올라오면 다시 평가해요`, "요즘 힘이 빠졌어요"] : [HOLD, "상장한 지 얼마 안 돼 기록이 부족해요", "50거래일이 지나면 다시 평가해요", "갓 상장해서 아직 몰라요"];
+    if (e.short) return [HALF, `상장 ${b.n}거래일째라 아직 기록이 부족해요`, `상장 ${E.RULES.trendMA}거래일이 되면 다시 평가해요`, "상장한 지 얼마 안 됐어요"];
+    if (e.below) return [HALF, "200일선 아래라 큰 흐름은 아직 약해요", `종가가 200일선(지금 ${usd(e.trend)}) 위로 올라오면 다시 평가해요`, "아직 힘이 약해요"];
+    if (e.market) return [HALF, `${t.name} 흐름은 좋은데 시장(나스닥100)이 약해요`, `나스닥100이 200일선${q && q.b ? `(지금 ${usd(q.b.maTrend[q.b.n - 1])})` : ""} 위로 마감하면 매수로 바뀌어요`, "종목은 괜찮은데 시장이 약해요"];
+    return [BUY, b.profile.gate ? "50일선과 200일선 위라 흐름이 좋아요" : "200일선 위라 큰 흐름이 좋아요", "", "흐름이 좋아요"];
   }
-  // 이미 가진 포지션의 평가
+  // 이미 가진 주식의 평가
   const rateHeld = v => v.todo ? v.todo.rate || ["확인 필요", "b-wait"] : v.m || v.s ? KEEP : ["확인 필요", "b-wait"];
   const toSell = t => demo ? null : views.find(v => v.h.ticker === t.ticker && v.todo && v.todo.act === "sell");
-  // 평가 옆에 놓는 확률: 팔 일이 있으면 그 포지션의 확률, 아니면 새로 샀을 때 오를 확률
+  // 평가 옆에 놓는 확률: 팔 일이 있으면 그 주식의 확률, 아니면 새로 샀을 때 오를 확률
   const rateBar = (t, label) => { const v = toSell(t); return v ? (heldOdds(v) || { bar: "" }).bar : oddsBar(E.upOdds(t.b, t.type), label, "내릴 확률"); };
-  // 종목 하나의 최종 평가. 팔아야 할 포지션이 있거나 계좌 위험이 한도를 넘었으면 사라고 하지 않는다
+  // 종목 하나의 최종 평가. 팔아야 할 주식이 있거나 계좌 위험이 한도를 넘었으면 사라고 하지 않는다
   function rate(t) {
     const v = toSell(t);
     if (v) return [v.todo.rate, v.todo.short, "맨 위 안내를 먼저 확인하세요"];
     const r = rateBuy(t);
-    return !demo && riskNow().over && r[0] !== HOLD ? [HOLD, "계좌 전체 위험이 한도를 넘었어요", "수량을 줄인 다음 다시 평가해요"] : r;
+    return !demo && riskNow().over && r[0] !== HOLD ? [HOLD, "계좌 전체 위험이 한도를 넘었어요", "수량을 줄인 다음 다시 평가해요", "지금은 수량부터 줄이세요"] : r;
   }
   const change = b => b.n > 1 ? b.c[b.n - 1] / b.c[b.n - 2] - 1 : 0;
   function watchRow(t) {
     if (!t.b) return `<div class="tick"><b>${esc(t.name)} <small>${esc(t.ticker)}</small></b><span class="state sub">시세를 받지 못했어요</span></div>`;
-    const [word, why, next] = rate(t), ch = change(t.b);
+    const [word, why, , easy] = rate(t), ch = change(t.b);
     return `<button type="button" class="tick" data-detail="${esc(t.ticker)}"><b>${esc(t.name)} <small>${esc(t.ticker)}</small></b>
       ${badge(word)}${rateBar(t, "오를 확률")}
-      <span class="why">${esc(why)}${old(t)}${next ? `<small>${esc(next)}</small>` : ""}</span>
-      <span class="r">${usd(t.b.c[t.b.n - 1])} <span class="${tone(ch)}">${pct(ch)}</span>${t.live ? ` <small>${clock(t.live.at)} 장중 ${usd(t.live.price)}</small>` : ""}</span></button>`;
+      <span class="why">${esc(easy || why)}${old(t)}</span>
+      <span class="r">${usd(t.b.c[t.b.n - 1])} <span class="${tone(ch)}">${pct(ch)}</span></span></button>`;
   }
 
   // ── 지난 거래 ──────────────────────────────────────────
@@ -533,7 +541,7 @@
     return { lo: lo - p, hi: hi + p };
   }
 
-  // 포지션: 가격선 아래로 손절선이 계단처럼 따라온다. 매수가 아래는 주황(원금 위험), 위는 초록(확보한 이익)
+  // 주식: 가격선 아래로 손절선이 계단처럼 따라온다. 매수가 아래는 주황(원금 위험), 위는 초록(확보한 이익)
   function positionChart(el, { t, m, base, h }) {
     const b = t.b, px = b.c[b.n - 1], a = Math.max(0, Math.min(m.from - 15, b.n - 45)), n = b.n - a, from = m.from - a;   // 화면 칸 번호 = 봉 번호 − a
     const closes = b.c.slice(a), stops = m.path.map((p, k) => [from + k, p.stop]);
@@ -639,7 +647,7 @@
     const h = i < 0 ? { date: lastSession(), ...init } : S.holdings[i];
     const known = new Map([...DATA.list, ...DATA.cands].map(t => [t.ticker, t.name])), options = [...new Set([...(h.ticker ? [h.ticker] : []), ...known.keys()])];
     let asked = "";
-    const f = openForm(i < 0 ? "포지션 추가" : "포지션 수정", `
+    const f = openForm(i < 0 ? "주식 추가" : "주식 수정", `
       <label class="full" for="f-ticker">종목<select id="f-ticker" name="ticker">${options.map(o => `<option value="${esc(o)}"${o === h.ticker ? " selected" : ""}>${esc(known.has(o) ? `${known.get(o)} (${o})` : o)}</option>`).join("")}</select></label>
       ${field("entry", "매수가 ($)", h.entry || "")}${field("qty", "수량 (주)", h.qty || "", "소수점 가능")}
       ${dateField("매수일", h.date || "")}
@@ -840,15 +848,17 @@
   function renderCrisis() {
     const s = E.crisisState(DATA.market), on = !!(s && s.stage);
     $("#crisisDot").hidden = $("#crisisNote").hidden = !on;   // 위기일 때는 '오늘' 탭에서도 알 수 있게 한다
-    if (on) $("#crisisNote").innerHTML = `<b>위기 ${s.stage}차 매수 구간이에요.</b> S&amp;P500이 고점보다 ${share(s.down)} 낮아요. 눌러서 보기`;
+    if (on) $("#crisisNote").innerHTML = `<b>폭락이에요. 지금이 ${s.stage}차 매수예요.</b> 눌러서 보기`;
     if (!s) { $("#crisis").innerHTML = `<p class="sub">S&amp;P500 시세를 받지 못했어요. 다음 갱신 때 다시 시도해요.</p>`; return; }
     const next = s.levels[s.stage], names = ["1차", "2차", "3차"], W = 0.6;
-    const head = s.stage ? `<b>위기 ${names[s.stage - 1]} 매수 구간이에요.</b> S&amp;P500이 고점보다 ${share(s.down)} 낮아요. 위기용 현금의 ${s.stage === 3 ? "전부" : `${s.stage}/3`}까지 S&amp;P500 ETF로 사도 돼요. 이미 그만큼 샀으면 ${next ? "다음 단계까지 기다리세요." : "더 할 일은 없어요."}`
-      : `<b>지금은 위기가 아니에요.</b> S&amp;P500이 고점보다 ${share(s.down)} 낮아요. 20% 넘게 빠지면 '오늘' 탭 맨 위에 알려드려요.`;
-    $("#crisis").innerHTML = glue(`<p>${head}</p>
+    const hook = s.stage ? `폭락이에요. 지금이 ${names[s.stage - 1]} 매수예요` : "아직 폭락 아니에요. 기다리세요";
+    const line = s.stage ? `위기용 현금의 ${s.stage === 3 ? "전부" : `${s.stage}/3`}까지 S&amp;P500 ETF로 사도 돼요. ${next ? "이미 샀으면 다음 단계까지 기다리세요." : "이미 샀으면 더 할 일은 없어요."}` : "미국 시장이 20% 빠지면 그때가 1차 매수예요.";
+    $("#crisis").innerHTML = glue(`<p class="hook">${hook}</p><p>${line}</p>
+      <p class="num"><b class="down">−${share(s.down)}</b><small>S&amp;P500, 고점보다</small></p>
       <div class="gauge" role="img" aria-label="고점보다 ${share(s.down)} 낮음. 위기 단계는 20, 30, 40%"><i style="width:${Math.min(1, s.down / W) * 100}%"></i>${s.levels.map(x => `<span style="left:${x.p / W * 100}%">−${whole(x.p)}%</span>`).join("")}</div>
+      ${more("crisis", "언제, 얼마씩 사나요?", `<p>모아둔 위기용 현금을 셋으로 나눠서, 한 단계마다 1/3씩 사요.</p>
       <div class="rows">${s.levels.map((x, i) => `<div><span>${names[i]} <small>SPY ${usd(x.price)} 아래로 마감</small></span><span>${x.hit ? "<b>도달</b>" : `지금보다 ${pct(x.price / s.price - 1, 0)}`}</span></div>`).join("")}</div>
-      <p class="sub">SPY는 S&amp;P500을 그대로 따라가는 ETF예요. ${day(s.date)} 종가 ${usd(s.price)}, 고점은 ${day(s.peakDate)} ${usd(s.peak)}. 위기용 현금은 3년 넘게 안 쓸 돈으로만 따로 모아두세요.</p>`);
+      <p class="sub">SPY는 S&amp;P500을 그대로 따라가는 ETF예요. ${day(s.date)} 종가 ${usd(s.price)}, 고점은 ${day(s.peakDate)} ${usd(s.peak)}. 위기용 현금은 3년 넘게 안 쓸 돈으로만 따로 모아두세요.</p>`)}`);
   }
 
   // 추천 방식은 이 기기에 기억한다. 한 번에 한 종목만 보여준다
@@ -882,23 +892,29 @@
     if (!t) { none("추천 종목을 불러오고 있어요.", ""); need([x.ticker]).then(more => more && renderPick()); return; }
     const mine = S.settings.account > 0, c = mine ? cfg() : SAMPLE, cap = Math.min(1, c.risk / N.worst), account = mine ? inUsd(c) : 0, qty = account ? Math.floor(account * cap / nowPrice(t)) : 0;
     const gain = x.night.gain, skip = gain <= CHEAP / 50, days = Math.round((Date.parse(w.sellDay) - Date.parse(w.buyDay)) / 864e5);
-    const row = (name, fee) => `<div><span>${name} <small>사고팔 때 ${fee}%씩</small></span><span><b class="${gain - fee / 50 > 0 ? "up" : "down"}">${won((gain - fee / 50) * 1e6)}</b></span></div>`;
-    $("#pick").innerHTML = glue(`<div class="pick"><header><h3>${esc(t.name)} <small>${esc(t.ticker)}</small></h3>${skip ? badge(HOLD) : ""}</header>
-      <div class="rows when"><div><span>사기</span><span><b>${seoul(w.buy)}</b> <small>마감 직전</small></span></div><div><span>팔기</span><span><b>${seoul(w.sell)}</b> <small>시작하자마자, 올랐든 내렸든</small></span></div></div>
-      ${oddsBar(N.win, "팔 때 올라 있을 확률", "내릴 확률", "main")}
-      <p>${skip ? "<b>오늘은 안 하는 게 나아요.</b> 하나만 고르면 이 종목이지만, 수수료가 이익보다 커요." : "<b>재미로 소액만 하세요.</b> 수수료가 싼 계좌에서만 조금 남아요."} 100만원으로 한 번 사고팔면 평균 ${won(gain * 1e6)}, 수수료를 빼면 이래요.</p>
-      <div class="rows">${row("수수료 우대 계좌", CHEAP)}${row("기본 수수료 계좌", FULL)}</div>
-      <p>${skip ? "그래도 산다면" : "산다면"} <b>${qty ? `${shares(qty)}까지</b> (계좌의 ${share(cap, 0)})` : `계좌의 ${share(cap, 0)}까지</b>`}. 가장 나빴던 날은 하룻밤에 ${share(N.worst, 0)} 빠졌어요.${days > 1 ? ` 이번에는 휴일이 끼어 ${days}일을 들고 있어야 해요.` : ""}</p>
-      <p class="sub">확률은 2017년부터 매일 이 방식으로 골랐을 때의 기록이에요. 그사이 실적 발표가 있으면 크게 움직이니 증권사 앱에서 발표일을 보고, 겹치면 쉬세요. 이 종목을 한 달 두고 볼 때의 평가와는 별개예요.</p></div>`);
+    const row = (name, fee) => `<div><span>${name} <small>사고팔 때 ${fee}%씩</small></span><span><b class="${gain - fee / 50 > 0 ? "up" : "down"}">${won((gain - fee / 50) * 1e6)}</b></span></div>`, best = gain - CHEAP / 50;
+    const times = `<div class="rows"><div><span>사기</span><span><b>${seoul(w.buy)}</b> <small>마감 직전</small></span></div><div><span>팔기</span><span><b>${seoul(w.sell)}</b> <small>시작하자마자</small></span></div></div>`;
+    $("#pick").innerHTML = glue(`<div class="pick day"><header><h3>${esc(t.name)} <small>${esc(t.ticker)}</small></h3>${skip ? badge(HOLD) : ""}</header>
+      <p class="hook">${skip ? "오늘은 쉬는 게 돈 버는 거예요" : "새벽에 사서 밤에 팔기"}</p>
+      <p class="num"><b class="${best > 0 ? "up" : "down"}">${won(best * 1e6)}</b><small>100만원으로 한 번 사고팔 때 평균, 수수료 빼고</small></p>
+      ${skip ? "<p>벌어도 수수료가 더 커요.</p>" : `${times}<p><b>재미로 소액만 하세요.</b></p>`}
+      ${more("day", "자세히 보기", `${skip ? `<p>그래도 해보고 싶다면 이 시간에 해요.</p>${times}` : ""}
+      ${oddsBar(N.win, "팔 때 올라 있을 확률", "내릴 확률")}
+      <p>100만원이면 평균 ${won(gain * 1e6)}인데, 수수료를 빼면 이래요.</p>
+      <div class="rows">${row("수수료 싼 계좌", CHEAP)}${row("보통 계좌", FULL)}</div>
+      <p>산다면 <b>${qty ? `${shares(qty)}까지</b> (계좌의 ${share(cap, 0)})` : `계좌의 ${share(cap, 0)}까지</b>`}. 가장 나빴던 날은 하룻밤에 ${share(N.worst, 0)} 빠졌어요.${days > 1 ? ` 이번에는 휴일이 끼어 ${days}일을 들고 있어야 해요.` : ""}</p>
+      <p class="sub">2017년부터 매일 이 방식으로 골랐을 때의 기록이고, 최근 2년 반은 이보다 나빴어요. 그사이 실적 발표가 있으면 크게 움직이니 증권사 앱에서 발표일을 보고, 겹치면 쉬세요. 한 달 두고 볼 때의 평가와는 별개예요.</p>`)}</div>`);
   }
   function renderYears() {
     const Y = E.YEARS3, s = E.crisisState(DATA.market);
     $("#pick").innerHTML = glue(`<div class="pick"><header><h3>S&amp;P500 ETF <small>SPY</small></h3></header>
+      <p class="hook">사놓고 잊어버리세요</p>
       ${oddsBar(Y.win, "3년 뒤 오를 확률", "내릴 확률", "main")}
+      <p>3년 안에 안 쓸 돈으로만. 빚은 안 돼요.</p>
+      ${more("years", "자세히 보기", `<p>미국 대표 기업 500개를 한 번에 사는 상품이에요. 회사 하나가 망해도 버틸 수 있어요.</p>
       <p>1993년부터 아무 날에나 샀다면 3년 뒤 평균 <b class="up">${pct(Y.gain, 0)}</b>, 가장 나빴을 때 <b class="down">${pct(-Y.worst, 0)}</b>였어요.</p>
-      <p><b>3년 넘게 안 쓸 돈으로만 사고, 빚은 내지 마세요.</b> 오래 둘 돈은 개별주 하나에 걸지 않아요. 회사 하나는 없어질 수도 있어요.</p>
-      <p class="sub">${!s ? "" : s.stage ? `지금은 위기 ${s.stage}차 매수 구간이에요. ` : `지금은 고점보다 ${share(s.down)} 낮고, 위기는 아니에요. `}크게 빠졌을 때 더 사려고 모아두는 돈은 '위기 매수' 탭에서 따로 봐요.</p>
-      <div class="acts"><button type="button" class="primary" data-tab="crisis">위기 매수 보기</button></div></div>`);
+      <p class="sub">${!s ? "" : s.stage ? `지금은 위기 ${s.stage}차 매수 구간이에요. ` : `지금은 고점보다 ${share(s.down)} 낮고, 위기는 아니에요. `}폭락 때 더 살 돈은 따로 모아두세요.</p>
+      <div class="acts"><button type="button" data-tab="crisis">위기 매수 보기</button></div>`)}</div>`);
   }
   function renderPick() {
     $("#horizon").querySelector(`[value=${horizon}]`).checked = true;
@@ -918,18 +934,17 @@
     const known = z.mine && z.account > 0, tight = known && !demo && !held && (risk.total + z.danger) / z.account > risk.limit;
     const setMoney = `<button type="button" class="link inline" data-open="settings">계좌 금액</button>`;
     // 한 종목은 한 번만 산다. 이미 갖고 있으면 다음 순위를 권하지 않고 그대로 두라고 한다
-    const amount = held ? `이미 ${shares(held)}를 갖고 있어요. <b>더 사지 말고 그대로 두세요.</b>`
-      : tight ? "<b>오늘은 사지 마세요.</b> 지금 가진 종목에 이것까지 사면 계좌 전체 위험이 한도를 넘어요."
-      : known ? (z.qty > 0 ? `산다면 <b>${shares(z.qty)}까지</b>. ${money(z.cost)}, 계좌의 ${share(z.weight, 0)}예요.` : "계좌 금액으로는 살 수 있는 수량이 안 나와요.")
-      : `산다면 <b>계좌의 ${share(z.cap, 0)}까지</b>. ${z.mine ? "환율을 받지 못해 몇 주인지는 계산하지 못했어요." : `${setMoney}을 넣으면 몇 주인지 나와요.`}`;
+    const hook = held ? "이미 샀네요. 그대로 두세요" : tight ? "오늘은 참으세요" : big ? (x.drop > x.jump ? "크게 먹거나, 더 자주 크게 잃거나" : "크게 노려볼 만해요") : "하나만 산다면 이거예요";
+    const amount = held ? `${shares(held)}를 갖고 있어요. 더 사지는 마세요.`
+      : tight ? "지금 가진 주식만으로도 위험이 꽉 찼어요."
+      : known ? (z.qty > 0 ? `<b>${shares(z.qty)}까지만</b> 사세요. ${money(z.cost)}, 계좌의 ${share(z.weight, 0)}예요.` : "계좌 금액으로는 살 수 있는 수량이 안 나와요.")
+      : `<b>계좌의 ${share(z.cap, 0)}까지만</b> 사세요. ${z.mine ? "환율을 받지 못해 몇 주인지는 계산하지 못했어요." : `${setMoney}을 넣으면 몇 주인지 나와요.`}`;
     $("#pick").innerHTML = glue(`<div class="pick"><header><h3>${esc(t.name)} <small>${esc(t.ticker)}</small></h3>${badge(held ? KEEP : tight ? HOLD : rate(t)[0])}</header>
-      ${big ? `<dl class="spans two"><div><dt>한 달 안에 20% 넘게 오를 확률</dt><dd class="up">${whole(x.jump)}%</dd></div><div><dt>한 달 안에 10% 넘게 빠질 확률</dt><dd class="down">${whole(x.drop)}%</dd></div></dl>
-      <p>${x.drop > x.jump ? "<b>크게 빠질 가능성이 더 높아요.</b> " : ""}둘 다 겪을 수도 있어요. 한 달 뒤 올라 있을 확률은 ${whole(x.odds)}%예요.</p>`
-      : `${oddsBar(x.odds, "한 달 뒤 오를 확률", "내릴 확률", "main")}
-      ${x.drop == null ? "" : `<p>한 달 안에 10% 넘게 빠질 확률 <b>${whole(x.drop)}%</b></p>`}`}
+      <p class="hook">${hook}</p>
+      ${big ? `<dl class="spans two"><div><dt>한 달 안에 20% 넘게 오를 확률</dt><dd class="up">${whole(x.jump)}%</dd></div><div><dt>한 달 안에 10% 넘게 빠질 확률</dt><dd class="down">${whole(x.drop)}%</dd></div></dl>`
+      : oddsBar(x.odds, "한 달 뒤 오를 확률", "내릴 확률", "main")}
       <p>${amount}</p>
-      <p class="sub">개별주 ${xs.length}개 중 지금 '매수'인 ${can}개에서 ${big ? "크게 오를" : "오를"} 확률이 가장 높아요.${big && !held && !tight ? " 많이 흔들리는 만큼 수량은 이미 줄였어요." : ""}</p>
-      <div class="acts"><button type="button" class="primary" data-detail="${esc(t.ticker)}">${held || tight ? "근거 보기" : "몇 주 살지, 왜 이 종목인지 보기"}</button></div></div>`);
+      <div class="acts"><button type="button" class="primary" data-detail="${esc(t.ticker)}">자세히 보기</button></div></div>`);
   }
 
   function calc(t, p) {
@@ -937,8 +952,8 @@
     if (!account) return `<p class="sub">환율을 받지 못해 계산할 수 없어요. 계좌 설정에서 단위를 달러로 바꿔주세요.</p>`;
     if (!(p > 0)) return `<p class="sub">살 가격을 넣어주세요.</p>`;
     const base = `<p class="sub">${mine ? "내 계좌" : "예시 계좌"} ${accountName(c)}, 한 번에 ${riskText(c.risk)}까지 잃는 설정 기준. <button type="button" class="link inline" data-open="settings">${mine ? "바꾸기" : "내 금액 넣기"}</button></p>`;
-    const add = q => `<div class="acts"><button type="button" class="primary" data-add="${esc(t.ticker)}" data-price="${p}" data-qty="${q}">샀으면 포지션에 추가</button></div>`;
-    // 이미 가진 포지션까지 합쳐 한도를 넘는지
+    const add = q => `<div class="acts"><button type="button" class="primary" data-add="${esc(t.ticker)}" data-price="${p}" data-qty="${q}">샀으면 내 주식에 추가</button></div>`;
+    // 이미 가진 주식까지 합쳐 한도를 넘는지
     const heat = risk => {
       const after = ((mine && !demo ? sum(views, v => v.risk || 0) : 0) + risk) / account, limit = c.risk * E.RULES.indexRiskMultiple;
       return after > limit ? `<p class="warn">이만큼 사면 계좌 전체 위험이 ${share(after)}로 한도 ${share(limit, 0)}를 넘어요. 수량을 줄이거나 다음 기회를 기다리세요.</p>` : "";
@@ -999,7 +1014,7 @@
     return n.holdings.length || (n.closed && n.closed.length) ? n : null;
   }
   function importSheet(n) {
-    openSheet("이 기기로 가져오기", `<p>포지션 ${n.holdings.length}개${n.closed && n.closed.length ? `, 지난 거래 ${n.closed.length}개` : ""}를 가져와요.${S.holdings.length ? ` <b>지금 이 기기에 있는 포지션 ${S.holdings.length}개는 지워져요.</b>` : ""}</p>
+    openSheet("이 기기로 가져오기", `<p>주식 ${n.holdings.length}개${n.closed && n.closed.length ? `, 지난 거래 ${n.closed.length}개` : ""}를 가져와요.${S.holdings.length ? ` <b>지금 이 기기에 있는 주식 ${S.holdings.length}개는 지워져요.</b>` : ""}</p>
       ${/KAKAOTALK/i.test(navigator.userAgent) ? `<p class="warn">지금은 카카오톡 안에서 열린 화면이라 여기로 가져오면 홈 화면 앱에는 안 보여요. 링크를 복사해 앱의 '다른 기기로 옮기기'에 붙여넣으세요.</p>` : ""}
       <div class="acts"><button type="button" class="primary" id="doImport">가져오기</button><button type="button" data-close>취소</button></div>`);
     $("#doImport").onclick = () => { Object.assign(S, n); sheet.close(); save("가져왔어요"); };

@@ -24,7 +24,7 @@
     <p id="asof" class="asof"></p>
     <button type="button" id="crisisNote" class="note" data-tab="crisis" hidden></button>
     <div id="todo"></div>
-    <nav id="glance" class="glance" aria-label="내 포지션 한눈에"></nav>
+    <nav id="glance" class="glance" aria-label="내 주식 한눈에"></nav>
   </div>
 </header>
 
@@ -38,7 +38,7 @@
 
   <section aria-labelledby="h-watch">
     <div class="sec"><h2 id="h-watch">지금 사도 될까?</h2></div>
-    <p class="sub">새로 사거나 더 살 때의 평가와, 한 달 뒤 오를 확률이에요. 종목을 누르면 몇 주까지 살지와 근거가 나와요.</p>
+    <p class="sub">종목을 누르면 이유와 살 수량이 나와요.</p>
     <div id="watch"></div>
     <details>
       <summary>평가는 이런 뜻이에요</summary>
@@ -54,15 +54,15 @@
   </section>
 
   <section aria-labelledby="h-pos">
-    <div class="sec"><h2 id="h-pos">내 포지션</h2><button type="button" class="link" data-open="add">+ 추가</button></div>
+    <div class="sec"><h2 id="h-pos">내 주식</h2><button type="button" class="link" data-open="add">+ 추가</button></div>
     <p id="homeTip" class="sub" hidden>아이폰은 공유 버튼에서 <b>홈 화면에 추가</b>한 앱으로 쓰세요. 사파리에서는 일주일 넘게 안 열면 입력한 내역이 지워질 수 있어요. 앱과 사파리는 저장 공간이 따로예요.</p>
-  <p id="demo" class="demo" hidden><span>지금 보이는 건 <b>예시 포지션</b>이에요. 내 종목을 추가하면 사라져요.</span>
-    <button type="button" data-open="add">내 포지션 추가</button></p>
+  <p id="demo" class="demo" hidden><span>지금 보이는 건 <b>예시 주식</b>이에요. 내 종목을 추가하면 사라져요.</span>
+    <button type="button" data-open="add">내 주식 추가</button></p>
     <div id="positions"></div>
   </section>
 
   <section id="riskSec" aria-labelledby="h-risk">
-    <div class="sec"><h2 id="h-risk">계좌 전체 위험</h2></div>
+    <div class="sec"><h2 id="h-risk">최악이면 얼마 잃을까?</h2></div>
     <div id="risk"></div>
   </section>
 
@@ -105,7 +105,7 @@
       <p>관심종목의 개별주와 미리 정해둔 유명 종목을 합친 39개 중에서, 온전한 '매수'이고 오를 확률이 가장 높은 하나만 보여줘요(안정형). 지수는 후보에 넣지 않아요. 미국 주식 전체를 뒤진 결과는 아니에요.</p>
       <p><b>1등이라고 해서 차이가 크진 않아요.</b> 2005년부터 매달 이렇게 하나씩 골랐다면 한 달 뒤 오른 비율은 63%&#8288;였고, 고르는 방식을 조금만 바꿔도 59%&#8288;로 내려갔어요. 후보 중 아무거나 샀을 때는 58%&#8288;, 같은 때 나스닥100은 63%&#8288;였어요. 게다가 후보는 지금 유명해진 회사들이라 과거 성적이 실제보다 좋게 나와요.</p>
       <p><b>큰 수익형은 한 달 안에 20% 넘게 오를 확률로 골라요.</b> 2005년부터 매달 골랐다면 한 달 안에 20% 넘게 오른 적이 27%, 10% 넘게 빠진 적이 44%&#8288;였어요. 안정형은 7%&#8288;와 17%&#8288;였고요. 한 달 평균 수익은 4.1%&#8288;로 안정형(2.4%)보다 높았지만, 2015년부터만 보면 2.1%&#8288;로 후보 중 아무거나 산 것(2.2%)과 비슷했어요. 가장 나쁜 달에는 45% 빠졌어요.</p>
-      <p>확률이 비슷한 종목이 많아서 추천은 며칠 만에 바뀔 수 있어요. 추천이 바뀌었다고 갈아타지 말고, 산 종목은 '내 포지션' 안내대로 관리하세요.</p>
+      <p>확률이 비슷한 종목이 많아서 추천은 며칠 만에 바뀔 수 있어요. 추천이 바뀌었다고 갈아타지 말고, 산 종목은 '내 주식' 안내대로 관리하세요.</p>
       <h3>못 막는 것</h3>
       <p>갑작스러운 악재로 밤사이 가격이 뛰어 내리면 손절선보다 낮은 값에 팔릴 수 있어요. 실적 발표는 날짜를 아니까 미리 줄이지만, 나머지는 예고가 없어요. 과거 최악의 거래에서 테슬라는 정한 손실의 2.1배, 애플은 3.4배까지 잃었어요.</p>
     </details>
@@ -123,13 +123,17 @@
   <section aria-labelledby="h-crisis">
     <div class="sec"><h2 id="h-crisis">위기 매수</h2></div>
     <div id="crisis"></div>
-    <h3 class="gap">빚을 내서라도 사야 할까? IMF, 리먼 때 기록</h3>
-    <p><b>위기에 산 건 맞았지만, 빚으로 산 건 틀렸어요.</b> 다섯 번 모두 결국 올랐는데, 내 돈만큼 빚을 보탰다면 세 번은 오르기 전에 증권사가 강제로 팔았어요. 그러면 나중에 올라도 내 몫은 없어요.</p>
+    <h3 class="gap">빚내서라도 사야 할까?</h3>
+    <p class="hook">사는 건 맞고, 빚은 틀려요</p>
+    <p>큰 위기 5번 모두 결국 올랐어요. 하지만 빚을 냈다면 3번은 오르기 전에 강제로 팔렸어요.</p>
+    <details class="more"><summary>IMF, 리먼 때 기록 보기</summary>
+    <p>내 돈만큼 빚을 보탰다면 세 번은 오르기 전에 증권사가 강제로 팔았어요. 그러면 나중에 올라도 내 몫은 없어요.</p>
     <div class="rows" id="crises"></div>
     <p class="line"><b>왜 강제로 팔리나.</b> 1,000만원에 1,000만원을 빌려 2,000만원어치를 샀다고 해볼게요. 30% 빠지면 주식은 1,400만원, 빚은 그대로 1,000만원이에요. 보통 여기(담보 비율 140%)부터 증권사가 팔 수 있고, 내 돈은 400만원만 남아요. 이자는 뺀 계산이에요.</p>
     <p class="line"><b>그래서 셋으로 나눠요.</b> 20%, 30%, 40% 빠질 때마다 1/3씩 샀다면 리먼 때 가장 나빴던 순간이 −43%&#8288;에서 −33%&#8288;로 줄고, 5년 뒤 수익은 +54%&#8288;에서 +81%&#8288;로 늘었어요. 대신 코로나처럼 금방 반등하면 다 못 사서 덜 벌어요(5년 +133% 대신 +100%).</p>
     <p class="line"><b>종목 말고 지수로.</b> 위기 때는 회사가 아예 없어지기도 해요. 지수도 비싸게 산 거품이면 오래 걸려요. 나스닥100은 닷컴 때 20% 빠졌을 때 샀다면 78% 더 빠졌고, 5년 뒤에도 −61%&#8288;였어요. 그래서 S&amp;P500으로 봐요.</p>
     <p class="sub">위기 다섯 번뿐이라 다음에도 이렇게 회복한다는 보장은 없어요. S&amp;P500은 배당을 포함했고, 코스피는 뺐어요.</p>
+    </details>
   </section>
 </main>
 
