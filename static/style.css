@@ -249,5 +249,5 @@ label small { font-size: 13px }
 .where .track::after { content: ""; position: absolute; left: var(--x); top: -4px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg) }
 .where i { height: 12px; background: var(--line) } .where i:first-child { border-radius: 6px 0 0 6px } .where i:last-child { border-radius: 0 6px 6px 0 }
 .where i.on { background: var(--sub) } .where i.risk.on { background: var(--warn) }
-.where .zones { margin: 6px 0 } .where .zones span { text-align: center; font-size: 14px; color: var(--sub); white-space: nowrap } .where .zones b { display: block; font-size: 17px }
+.where .zones { margin: 6px 0 } .where .zones span { text-align: center; font-size: 14px; color: var(--sub); white-space: nowrap } .where .zones b { display: block; font-size: 14px; letter-spacing: -.02em }
 .where .zones .on, .where .zones .on b { color: var(--ink); font-weight: 700 }

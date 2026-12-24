@@ -337,13 +337,13 @@
       <p class="sub">지금 시장 위치: 나스닥100이 최근 200일 평균보다</p>
       <p class="now ${x < 20 ? "l" : x > 80 ? "r" : ""}"><b>지금 ${pct(m.gap)}</b></p>
       <div class="track" aria-hidden="true">${E.ZONES.map(z => `<i class="${z.key}${z.key === m.zone ? " on" : ""}"></i>`).join("")}</div>
-      <div class="zones">${E.ZONES.map(z => `<span class="${z.key === m.zone ? "on" : ""}">${ZONE[z.key]}<b>${whole(z.drop)}%</b></span>`).join("")}</div>
-      <p class="sub">구간 밑 숫자는 거기서 샀을 때 한 달 안에 10% 넘게 빠진 비율이에요.</p></div>
+      <div class="zones">${E.ZONES.map(z => `<span class="${z.key === m.zone ? "on" : ""}">${ZONE[z.key]}<b>${Math.round(1 / z.drop)}번에 1번</b></span>`).join("")}</div>
+      <p class="sub">거기서 샀을 때 한 달 안에 10% 넘게 빠진 횟수예요.</p></div>
       ${more("mood", "근거 보기", `<div class="rows"><div><span>나스닥100 ETF 지금 가격</span><span><b>${usd(m.now)}</b></span></div><div><span>최근 200일 평균</span><span><b>${usd(m.line)}</b></span></div><div><span>평균과의 차이</span><span><b>${pct(m.gap)}</b></span></div></div>
       <p><b>왜 200일 평균으로 보나요?</b> 평균보다 많이 내려가 있을 때 크게 빠지는 일이 훨씬 잦았어요. 평균에서 위아래 ${whole(M.edge)}% 안이면 갈림길로 봐요.</p>
       <div class="rows"><div><span>한 달 안에 10% 넘게 빠진 비율</span><span><b>1999년부터</b> · 2010년부터</span></div>${E.ZONES.map(z => `<div><span>${ZONE[z.key]} <small>${commas(z.days, 0)}일</small></span><span><b>${whole(z.drop)}%</b> · ${whole(z.late)}%</span></div>`).join("")}</div>
       ${why ? `<p><b>오늘 한마디의 근거.</b> ${why} 1993년부터의 기록이에요.</p>` : ""}
-      <p class="sub">1999년부터의 숫자는 닷컴과 리먼 폭락이 들어 있어 더 커요. 지난 기록일 뿐, 이번에도 그렇다는 뜻은 아니에요.</p>
+      <p class="sub">구간마다 따로 잰 숫자라 더해도 100%가 되지 않아요. 위험 33%라면 나머지 67%는 그만큼 빠지지 않았다는 뜻이에요. 1999년부터의 숫자는 닷컴과 리먼 폭락이 들어 있어 더 커요. 지난 기록일 뿐, 이번에도 그렇다는 뜻은 아니에요.</p>
       <div class="acts"><button type="button" data-find="QQQ">나스닥100 차트 보기</button></div>`)}`;
   }
   // 오늘 눈여겨볼 것: 내 주식 중 손절선에 가장 가까운 것, 시장 전체 분위기, 가장 크게 움직인 종목
