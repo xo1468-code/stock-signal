@@ -5,12 +5,12 @@ const fs = require("fs"), path = require("path"), E = require("./static/engine.j
 function rank(rows, market) {
   return rows.filter(x => x.type !== "index").map(x => {
     const b = E.prepare(x.bars, { ticker: x.ticker, market, events: x.events });
-    return { ticker: x.ticker, name: x.name, type: x.type, date: b.d[b.n - 1], odds: E.upOdds(b, x.type), drop: E.dropOdds(b), jump: E.jumpOdds(b), night: E.nightScore(b), next: b.earnings, goals: E.goals(b, x.type), far: E.goals(b, x.type, 60), ok: E.recommendable(b, x.type) };
+    return { ticker: x.ticker, name: x.name, type: x.type, date: b.d[b.n - 1], odds: E.upOdds(b, x.type), drop: E.dropOdds(b), jump: E.jumpOdds(b), night: E.nightScore(b), next: b.earnings, goals: E.goals(b, x.type), far: E.goals(b, x.type, 60), line: E.shape(b), ok: E.recommendable(b, x.type) };
   });
 }
 
 // 레버리지 ETF: 종목마다 하루 매매 기록과 다음 거래일에 쓸 값만 남긴다
-const levers = rows => rows.filter(x => x.bars).map(x => ({ ticker: x.ticker, name: x.name, live: x.live || null, ...E.lever(E.prepare(x.bars, { ticker: x.ticker })) })).filter(x => x.n);
+const levers = rows => rows.filter(x => x.bars).map(x => { const b = E.prepare(x.bars, { ticker: x.ticker }); return { ticker: x.ticker, name: x.name, live: x.live || null, line: E.shape(b), ...E.lever(b) }; }).filter(x => x.n);
 
 module.exports = { rank, levers };
 if (require.main === module) {

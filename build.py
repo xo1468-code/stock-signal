@@ -321,7 +321,7 @@ def stamp_assets(site):
     """코드를 고쳐 배포했을 때 폰에 남아 있던 예전 파일과 섞이지 않게, 내용이 바뀌면 주소도 바뀌게 한다."""
     page = site / "index.html"
     html = page.read_text(encoding="utf-8")
-    for name in ("style.css", "engine.js", "app.js"):
+    for name in ("style.css", "copy.js", "engine.js", "app.js"):
         version = hashlib.sha256((site / name).read_bytes()).hexdigest()[:8]
         html = html.replace(f'"{name}"', f'"{name}?v={version}"')
     page.write_text(html, encoding="utf-8")

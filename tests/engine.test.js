@@ -386,12 +386,18 @@ test("레버리지 하루 매매: 시가 + 전날 폭의 절반에 닿은 날만
   const b = flat(0, Array.from({ length: 500 }, (_, i) => i % 2 ? [100, 110, 100, 108] : [100, 104, 94, 100])), x = E.lever(b);
   assert.equal(x.n, 250); assert.equal(x.win, 1); assert.ok(Math.abs(x.avg - (108 / 105 - 1)) < 1e-3);
   assert.equal(x.step, 5); assert.equal(x.close, 108); assert.equal(E.lever(flat(50, [])), null);
-  const { levers } = require("../rank.js"); assert.deepEqual(levers([{ ticker: "SOXL", name: "반도체 3배", live: null, bars: raw(b) }]).map(v => [v.ticker, v.n, v.live]), [["SOXL", 250, null]]);
+  const { levers } = require("../rank.js"); assert.deepEqual(levers([{ ticker: "SOXL", name: "반도체 3배", live: null, bars: raw(b) }]).map(v => [v.ticker, v.n, v.live, v.line.length]), [["SOXL", 250, null, 24]]);
   const w = E.nightPlan("2026-12-23"); assert.equal(new Date(w.open).toISOString(), "2026-12-24T14:30:00.000Z"); assert.equal(new Date(w.buy).toISOString(), "2026-12-24T18:00:00.000Z");
 });
 
 test("추천 후보 요약은 화면과 같은 엔진으로 계산하고 지수는 뺀다", () => {
   const { rank } = require("../rank.js"), up = flat(300, [[100, 102, 100, 101]]);
   const got = rank([{ ticker: "NVDA", name: "엔비디아", type: "stock", bars: raw(up) }, { ticker: "QQQ", name: "나스닥100", type: "index", bars: raw(up) }], null);
-  assert.deepEqual(got, [{ ticker: "NVDA", name: "엔비디아", type: "stock", date: up.d[up.n - 1], odds: E.upOdds(up, "stock"), drop: E.dropOdds(up), jump: E.jumpOdds(up), night: E.nightScore(up), next: null, goals: E.goals(up, "stock"), far: E.goals(up, "stock", 60), ok: true }]);
+  assert.deepEqual(got, [{ ticker: "NVDA", name: "엔비디아", type: "stock", date: up.d[up.n - 1], odds: E.upOdds(up, "stock"), drop: E.dropOdds(up), jump: E.jumpOdds(up), night: E.nightScore(up), next: null, goals: E.goals(up, "stock"), far: E.goals(up, "stock", 60), line: E.shape(up), ok: true }]);
+});
+
+test("광고 사진용 주가 모양: 마지막 종가부터 5거래일씩 거슬러 올라가고, 새내기는 있는 만큼만 그린다", () => {
+  const b = flat(0, Array.from({ length: 200 }, (_, i) => [i + 1, i + 1, i + 1, i + 1])), s = E.shape(b);
+  assert.equal(s.length, 24); assert.deepEqual(s.slice(-3), [190, 195, 200]); assert.equal(s[0], 200 - 23 * 5);
+  assert.deepEqual(E.shape(flat(0, Array(11).fill([7, 7, 7, 7]))), [7, 7, 7]);
 });

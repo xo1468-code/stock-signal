@@ -5,7 +5,7 @@
 <title>주식 신호 알리미</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1217">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="신호알리미">
 <meta name="format-detection" content="telephone=no">
@@ -16,140 +16,182 @@
 </head>
 <body>
 
-<div id="p-today" role="tabpanel" aria-labelledby="t-today">
-<header class="hero" id="hero">
-  <div class="wrap">
-    <div class="bar"><span>주식 신호 알리미</span><button type="button" class="link" data-open="settings">계좌 설정</button></div>
-    <h1 id="headline">불러오는 중…</h1>
-    <p id="asof" class="asof"></p>
-    <button type="button" id="crisisNote" class="note" data-tab="crisis" hidden></button>
-    <div id="todo"></div>
-    <div id="insight"></div>
-    <nav id="glance" class="glance" aria-label="내 주식 한눈에"></nav>
-  </div>
-</header>
-
-<main class="wrap">
-  <section aria-labelledby="h-pick">
-    <div class="sec"><h2 id="h-pick">오늘의 추천 한 종목</h2></div>
-    <fieldset class="choice" id="horizon"><legend>이 돈, 얼마나 오래 둘 거예요?</legend><label><input type="radio" name="horizon" value="day">하루<small id="hz-day"></small></label><label><input type="radio" name="horizon" value="month" checked>한 달<small id="hz-month"></small></label><label><input type="radio" name="horizon" value="years">3년 넘게<small id="hz-years"></small></label></fieldset>
-    <fieldset class="choice two" id="dayKind" hidden><legend class="sr">하루 매매 방식</legend><label><input type="radio" name="dayKind" value="lever" checked>레버리지 ETF</label><label><input type="radio" name="dayKind" value="stock">개별주 하룻밤</label></fieldset>
-    <fieldset class="choice two" id="pickStyle"><legend class="sr">추천 방식</legend><label><input type="radio" name="pickStyle" value="safe" checked>안정형</label><label><input type="radio" name="pickStyle" value="big">큰 수익형</label></fieldset>
-    <div id="pick"></div>
-  </section>
-
-  <section aria-labelledby="h-watch">
-    <div class="sec"><h2 id="h-watch">지금 사도 될까?</h2></div>
-    <form id="find" role="search"><label class="sr" for="q">종목 찾기</label><input id="q" type="search" placeholder="종목 찾기 (예: 애플, 나이키, AAPL)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></form>
-    <div id="found" aria-live="polite"></div>
-    <p class="sub">종목을 누르면 이유와 살 수량이 나와요.</p>
-    <div id="watch"></div>
-    <details>
-      <summary>평가는 이런 뜻이에요</summary>
-      <dl class="next">
-        <div><dt><span class="badge b-buy">매수</span></dt><dd>계산된 수량까지 사도 되는 자리</dd></div>
-        <div><dt><span class="badge b-half">절반만 매수</span></dt><dd>새로 산다면 평소 수량의 절반까지만. 갖고 있는 걸 절반 팔라는 뜻은 아니에요</dd></div>
-        <div><dt><span class="badge b-wait">보류</span></dt><dd>지금은 새로 사지 않기. 갖고 있는 걸 팔라는 뜻은 아니에요</dd></div>
-        <div><dt><span class="badge b-hold">보유</span></dt><dd>팔지 말고 그대로 두기</dd></div>
-        <div><dt><span class="badge b-sell">매도</span></dt><dd>안내한 수량만큼 팔기. 절반만 팔 때는 '절반 매도'라고 떠요</dd></div>
-      </dl>
-      <p><b>평가와 확률은 따로예요.</b> 확률은 오를지 내릴지, 평가는 지금 얼마나 사도 되는지예요. 오를 확률이 비슷해도 크게 빠지기 쉬운 때에는 절반만 사거나 쉬어요.</p>
-    </details>
-  </section>
-
-  <section aria-labelledby="h-pos">
-    <div class="sec"><h2 id="h-pos">내 주식</h2><button type="button" class="link" data-open="add">+ 추가</button></div>
-    <p id="homeTip" class="sub" hidden>아이폰은 공유 버튼에서 <b>홈 화면에 추가</b>한 앱으로 쓰세요. 사파리에서는 일주일 넘게 안 열면 입력한 내역이 지워질 수 있어요. 앱과 사파리는 저장 공간이 따로예요.</p>
-  <p id="demo" class="demo" hidden><span>지금 보이는 건 <b>예시 주식</b>이에요. 내 종목을 추가하면 사라져요.</span>
-    <button type="button" data-open="add">내 주식 추가</button></p>
-    <div id="positions"></div>
-  </section>
-
-  <section id="riskSec" aria-labelledby="h-risk">
-    <div class="sec"><h2 id="h-risk">최악이면 얼마 잃을까?</h2></div>
-    <div id="risk"></div>
-  </section>
-
-  <section id="closedSec" aria-labelledby="h-closed" hidden>
-    <div class="sec"><h2 id="h-closed">지난 거래</h2></div>
-    <div id="closed"></div>
-  </section>
-
-  <section class="notes">
-    <details>
-      <summary>이 화면은 어떤 규칙으로 움직이나요?</summary>
-      <h3>종목마다 달라요</h3>
-      <ul>
-        <li><b>테슬라</b>는 실적과 시장. 실적 발표 전에 수익이 얇으면 절반을 줄이고, 나스닥100이 약하면 절반만 사요.</li>
-        <li><b>스페이스X</b>는 수량. 믿을 만한 매수 신호를 못 찾아서 늘 절반만 사고, 실적 전에 줄여요.</li>
-        <li><b>나스닥100</b>은 공포. 손절하지 않고, 공포가 심한 하락에서는 오히려 줄이지 않아요.</li>
-      </ul>
-      <p>근거는 '지금 사도 될까?'에서 종목을 누르면 나와요.</p>
-      <h3>개별주는 3단계로</h3>
-      <ul>
-        <li><b>방어.</b> 손절선은 매수가에서 하루 평균 흔들림(ATR)의 3배 아래. 장중이 아니라 <b>종가</b>가 그 아래로 마감할 때만 팔아요.</li>
-        <li><b>본전 확보.</b> 손절폭만큼 오르면 1/3을 익절하고 손절선을 본전으로 올려요. 여기부터는 져도 본전 근처예요.</li>
-        <li><b>수익 추적.</b> 손절선이 최고 종가를 따라 올라가고, 내려오지는 않아요.</li>
-      </ul>
-      <h3>지수 ETF는 한 달에 한 번</h3>
-      <p>월말 종가가 200일선 아래면 절반만, 위면 전부 보유해요. QQQ는 월말 공포지수(VIX)가 30을 넘으면 200일선 아래라도 전부 보유해요. 매일 사고파는 규칙을 QQQ에 넣어봤더니 그냥 들고 있는 것보다 나빴어요.</p>
-      <h3>수량이 핵심</h3>
-      <p>많이 흔들리는 종목은 손절선이 먼 대신 적게 사요. 그래서 어느 종목이든 한 번 틀렸을 때 잃는 돈이 계좌의 같은 비율(기본 1%)이에요.</p>
-      <h3>확률은 예측이 아니라 기록이에요</h3>
-      <ul>
-        <li><b>오를 확률.</b> 지난 기록에서 산 지 한 달(21거래일) 뒤에 올라 있던 비율. 이동평균선이나 공포지수로 상황을 나눠도 더 잘 맞지 않아서, 매일 크게 바뀌지 않아요.</li>
-        <li><b>이익으로 끝날 확률.</b> 갖고 있는 개별주에 나와요. 목표와 손절선 중 가까운 쪽에 먼저 닿기 쉬우니 남은 거리로 계산하고, 매일 바뀌어요. 종목 38개의 기록에서 실제 결과와 평균 3~4%p 차이였어요.</li>
-        <li><b>본전으로 돌아올 확률.</b> 손절 신호가 나온 날에 나와요. 같은 규칙으로 손절한 뒤 한 달 안에 매수가를 회복한 비율이에요.</li>
-      </ul>
-      <h3>돈을 둘 기간부터 고르는 이유</h3>
-      <p>같은 종목도 하루를 보느냐 3년을 보느냐에 따라 답이 달라요. 오래 둘수록 오를 확률이 높아졌고, 짧을수록 수수료가 이익을 먹었어요. 그래서 기간 하나만 고르면 그 기간에 맞는 하나가 나와요.</p>
-      <p><b>개별주 하룻밤은 미국 마감 직전에 사서 다음 개장 때 팔아요.</b> 한국 시간으로는 새벽에 사서 그날 밤에 파는 거예요. 장이 열릴 때 사서 닫힐 때 파는 방식도 20여 가지 기준으로 골라봤지만, 앞뒤 기간에서 모두 통하는 게 없었어요. 밤사이는 2017년부터 평균 +0.20%&#8288;였지만 최근 2년 반은 +0.09%&#8288;로, 싼 수수료(왕복 0.14%)도 못 넘었어요. 오른 날이 57%&#8288;인 것도 후보 중 아무거나 골랐을 때와 같아요. 환전 비용과 세금은 빼고 계산했어요.</p>
-      <p>하루짜리 큰 수익형은 하룻밤에 3% 넘게 오른 밤이 가장 많았던 종목이에요. 2017년부터 평균 +0.19%&#8288;로 안정형과 비슷했고, 가장 나빴던 날은 −21%&#8288;였어요.</p>
-      <p><b>3년 넘게는 지수 ETF로 계산했어요.</b> 안정형은 S&amp;P500, 큰 수익형은 나스닥100이에요. 비교할 수 있게 둘 다 1999년부터 배당을 포함해 쟀어요.</p>
-      <h3>한 달짜리 추천은 딱 하나</h3>
-      <p>관심종목의 개별주와 미리 정해둔 유명 종목을 합친 39개 중에서, 온전한 '매수'이고 오를 확률이 가장 높은 하나만 보여줘요(안정형). 지수는 후보에 넣지 않아요. 미국 주식 전체를 뒤진 결과는 아니에요.</p>
-      <p><b>1등이라고 해서 차이가 크진 않아요.</b> 2005년부터 매달 이렇게 하나씩 골랐다면 한 달 뒤 오른 비율은 63%&#8288;였고, 고르는 방식을 조금만 바꿔도 59%&#8288;로 내려갔어요. 후보 중 아무거나 샀을 때는 58%&#8288;, 같은 때 나스닥100은 63%&#8288;였어요. 게다가 후보는 지금 유명해진 회사들이라 과거 성적이 실제보다 좋게 나와요.</p>
-      <p><b>큰 수익형은 한 달 안에 20% 넘게 오를 확률로 골라요.</b> 2005년부터 매달 골랐다면 한 달 안에 20% 넘게 오른 적이 27%, 10% 넘게 빠진 적이 44%&#8288;였어요. 안정형은 7%&#8288;와 17%&#8288;였고요. 한 달 평균 수익은 4.1%&#8288;로 안정형(2.4%)보다 높았지만, 2015년부터만 보면 2.1%&#8288;로 후보 중 아무거나 산 것(2.2%)과 비슷했어요. 가장 나쁜 달에는 45% 빠졌어요.</p>
-      <p>확률이 비슷한 종목이 많아서 추천은 며칠 만에 바뀔 수 있어요. 추천이 바뀌었다고 갈아타지 말고, 산 종목은 '내 주식' 안내대로 관리하세요.</p>
-      <h3>못 막는 것</h3>
-      <p>갑작스러운 악재로 밤사이 가격이 뛰어 내리면 손절선보다 낮은 값에 팔릴 수 있어요. 실적 발표는 날짜를 아니까 미리 줄이지만, 나머지는 예고가 없어요. 과거 최악의 거래에서 테슬라는 정한 손실의 2.1배, 애플은 3.4배까지 잃었어요.</p>
-    </details>
-    <div class="tools">
-      <a class="btn" href="https://github.com/xo1468-code/stock-signal/edit/main/watchlist.txt" target="_blank" rel="noopener">관심종목 편집</a>
-      <a class="btn" href="https://github.com/xo1468-code/stock-signal/actions/workflows/update.yml" target="_blank" rel="noopener">지금 다시 계산</a>
-      <button type="button" data-open="move">다른 기기로 옮기기</button>
-    </div>
-    <p class="sub">보유 내역과 계좌 금액은 이 기기 브라우저에만 저장되고 인터넷에 올라가지 않아요. 시세는 Yahoo Finance 일봉이고, 과거 결과가 앞으로를 보장하지 않아요. 최종 판단과 책임은 본인에게 있어요.</p>
-  </section>
-</main>
-</div>
-
-<main class="wrap" id="p-crisis" role="tabpanel" aria-labelledby="t-crisis" hidden>
-  <section aria-labelledby="h-crisis">
-    <div class="sec"><h2 id="h-crisis">위기 매수</h2></div>
-    <div id="crisis"></div>
-    <h3 class="gap">빚내서라도 사야 할까?</h3>
-    <p class="hook">사는 건 맞고, 빚은 틀려요</p>
-    <p>큰 위기 5번 모두 결국 올랐어요. 하지만 빚을 냈다면 3번은 오르기 전에 강제로 팔렸어요.</p>
-    <details class="more"><summary>IMF, 리먼 때 기록 보기</summary>
-    <p>내 돈만큼 빚을 보탰다면 세 번은 오르기 전에 증권사가 강제로 팔았어요. 그러면 나중에 올라도 내 몫은 없어요.</p>
-    <div class="rows" id="crises"></div>
-    <p class="line"><b>왜 강제로 팔리나.</b> 1,000만원에 1,000만원을 빌려 2,000만원어치를 샀다고 해볼게요. 30% 빠지면 주식은 1,400만원, 빚은 그대로 1,000만원이에요. 보통 여기(담보 비율 140%)부터 증권사가 팔 수 있고, 내 돈은 400만원만 남아요. 이자는 뺀 계산이에요.</p>
-    <p class="line"><b>그래서 셋으로 나눠요.</b> 20%, 30%, 40% 빠질 때마다 1/3씩 샀다면 리먼 때 가장 나빴던 순간이 −43%&#8288;에서 −33%&#8288;로 줄고, 5년 뒤 수익은 +54%&#8288;에서 +81%&#8288;로 늘었어요. 대신 코로나처럼 금방 반등하면 다 못 사서 덜 벌어요(5년 +133% 대신 +100%).</p>
-    <p class="line"><b>종목 말고 지수로.</b> 위기 때는 회사가 아예 없어지기도 해요. 지수도 비싸게 산 거품이면 오래 걸려요. 나스닥100은 닷컴 때 20% 빠졌을 때 샀다면 78% 더 빠졌고, 5년 뒤에도 −61%&#8288;였어요. 그래서 S&amp;P500으로 봐요.</p>
-    <p class="sub">위기 다섯 번뿐이라 다음에도 이렇게 회복한다는 보장은 없어요. S&amp;P500은 배당을 포함했고, 코스피는 뺐어요.</p>
-    </details>
-  </section>
-</main>
+<header class="nav"><div class="wrap"><h1>주식 신호 알리미</h1><button type="button" class="link" data-open="settings">계좌 설정</button></div></header>
 
 <nav class="tabs" role="tablist" aria-label="화면">
   <button type="button" role="tab" id="t-today" data-tab="today" aria-controls="p-today" aria-selected="true">오늘</button>
+  <button type="button" role="tab" id="t-stocks" data-tab="stocks" aria-controls="p-stocks" aria-selected="false" tabindex="-1">종목</button>
+  <button type="button" role="tab" id="t-mine" data-tab="mine" aria-controls="p-mine" aria-selected="false" tabindex="-1">내 주식</button>
   <button type="button" role="tab" id="t-crisis" data-tab="crisis" aria-controls="p-crisis" aria-selected="false" tabindex="-1">위기 매수<i id="crisisDot" hidden><span class="sr">위기 단계 도달</span></i></button>
 </nav>
+
+<main>
+<!-- 오늘: 기간마다 광고 한 편씩 -->
+<div id="p-today" role="tabpanel" aria-labelledby="t-today">
+  <div class="wrap" id="hero">
+    <div id="asof"></div>
+    <button type="button" id="crisisNote" class="mini" data-tab="crisis" hidden></button>
+    <section id="say" aria-labelledby="headline"><h2 id="headline">불러오는 중…</h2><div id="todo"></div></section>
+    <div id="glance"></div>
+  </div>
+  <div id="feed" hidden>
+    <nav class="jump wrap" aria-label="얼마나 오래 둘 돈인가요">
+      <button type="button" data-go="ch-month">한 달</button><button type="button" data-go="ch-day">하루</button><button type="button" data-go="ch-years">3년 넘게</button><button type="button" data-go="ch-market">오늘의 시장</button>
+    </nav>
+
+    <section class="chap" id="ch-month" aria-labelledby="h-month">
+      <h2 class="wrap" id="h-month"><b>한 달.</b> <span>딱 하나만 산다면.</span></h2>
+      <div class="tile">
+        <fieldset class="seg" id="pickStyle"><legend class="sr">한 달 추천 방식</legend><label><input type="radio" name="pickStyle" value="safe" checked>안정형</label><label><input type="radio" name="pickStyle" value="big">큰 수익형</label></fieldset>
+        <div id="pick"></div>
+      </div>
+      <div class="wrap bento" id="pickMore"></div>
+    </section>
+
+    <section class="chap night" id="ch-day" aria-labelledby="h-day">
+      <h2 class="wrap" id="h-day"><b>하루.</b> <span>사서 바로 판다면.</span></h2>
+      <div class="tile">
+        <fieldset class="seg" id="dayKind"><legend class="sr">하루 매매 방식</legend><label><input type="radio" name="dayKind" value="lever" checked>레버리지</label><label><input type="radio" name="dayKind" value="safe">하룻밤 안정형</label><label><input type="radio" name="dayKind" value="big">하룻밤 큰 수익형</label></fieldset>
+        <div id="day"></div>
+      </div>
+      <div class="wrap bento" id="dayMore"></div>
+    </section>
+
+    <section class="chap" id="ch-years" aria-labelledby="h-years">
+      <h2 class="wrap" id="h-years"><b>3년 넘게.</b> <span>묻어둔다면.</span></h2>
+      <div class="tile">
+        <fieldset class="seg" id="yearStyle"><legend class="sr">3년 추천 방식</legend><label><input type="radio" name="yearStyle" value="safe" checked>안정형</label><label><input type="radio" name="yearStyle" value="big">큰 수익형</label></fieldset>
+        <div id="years"></div>
+      </div>
+      <div class="wrap bento" id="yearsMore"></div>
+    </section>
+
+    <section class="chap" id="ch-market" aria-labelledby="h-market">
+      <h2 class="wrap" id="h-market"><b>오늘의 시장.</b> <span>점 하나가 회사 하나예요.</span></h2>
+      <div class="wrap bento" id="market"></div>
+    </section>
+  </div>
+</div>
+
+<!-- 종목: 찾기와 관심종목 광고 -->
+<div id="p-stocks" role="tabpanel" aria-labelledby="t-stocks" hidden>
+  <div class="wrap lead">
+    <h2>지금 사도 될까?</h2>
+    <form id="find" role="search"><label class="sr" for="q">종목 찾기</label><input id="q" type="search" placeholder="애플, 나이키, AAPL" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></form>
+    <div id="found" aria-live="polite"></div>
+    <div id="lineup" role="group" aria-label="인기 종목 둘러보기"></div>
+  </div>
+  <section class="chap" aria-labelledby="h-watch">
+    <h2 class="wrap" id="h-watch"><b>내 관심종목.</b> <span>하나씩 보세요.</span></h2>
+    <div id="watch" class="ads"></div>
+    <div class="wrap slim">
+      <details class="more"><summary>매수, 보류, 매도는 무슨 뜻이에요?</summary>
+    <dl class="next">
+      <div><dt><span class="badge b-buy">매수</span></dt><dd>계산된 수량까지 사도 되는 자리</dd></div>
+      <div><dt><span class="badge b-half">절반만 매수</span></dt><dd>새로 산다면 평소 수량의 절반까지만. 갖고 있는 걸 절반 팔라는 뜻은 아니에요</dd></div>
+      <div><dt><span class="badge b-wait">보류</span></dt><dd>지금은 새로 사지 않기. 갖고 있는 걸 팔라는 뜻은 아니에요</dd></div>
+      <div><dt><span class="badge b-hold">보유</span></dt><dd>팔지 말고 그대로 두기</dd></div>
+      <div><dt><span class="badge b-sell">매도</span></dt><dd>안내한 수량만큼 팔기. 절반만 팔 때는 '절반 매도'라고 떠요</dd></div>
+    </dl>
+    <p><b>평가와 확률은 따로예요.</b> 확률은 오를지 내릴지, 평가는 지금 얼마나 사도 되는지예요. 오를 확률이 비슷해도 크게 빠지기 쉬운 때에는 절반만 사거나 쉬어요.</p>
+      </details>
+    </div>
+  </section>
+</div>
+
+<!-- 내 주식 -->
+<div id="p-mine" role="tabpanel" aria-labelledby="t-mine" hidden>
+  <div class="wrap slim lead">
+    <h2>내 주식.</h2><p>언제 팔지까지 알려드려요.</p>
+    <button type="button" class="primary" data-open="add">+ 추가</button>
+  </div>
+  <div class="wrap slim">
+    <p id="homeTip" class="sub" hidden>아이폰은 공유 버튼에서 <b>홈 화면에 추가</b>한 앱으로 쓰세요. 사파리에서는 일주일 넘게 안 열면 입력한 내역이 지워질 수 있어요. 앱과 사파리는 저장 공간이 따로예요.</p>
+    <p id="demo" class="demo" hidden><span>지금 보이는 건 <b>예시 주식</b>이에요. 내 종목을 추가하면 사라져요.</span></p>
+    <div id="close"></div>
+    <div id="positions"></div>
+  </div>
+  <section class="chap" id="riskSec" aria-labelledby="h-risk">
+    <h2 class="wrap slim" id="h-risk"><b>최악이면.</b> <span>얼마나 잃을까?</span></h2>
+    <div class="wrap slim"><div class="card" id="risk"></div></div>
+  </section>
+  <section class="chap" id="closedSec" aria-labelledby="h-closed" hidden>
+    <h2 class="wrap slim" id="h-closed"><b>지난 거래.</b> <span>성적표예요.</span></h2>
+    <div class="wrap slim"><div class="card" id="closed"></div></div>
+  </section>
+  <div class="wrap slim acts"><button type="button" data-open="move">다른 기기로 옮기기</button></div>
+</div>
+
+<!-- 위기 매수: 늘 검은 화면 -->
+<div id="p-crisis" role="tabpanel" aria-labelledby="t-crisis" hidden>
+  <div id="crisis"></div>
+  <section class="chap wrap" aria-labelledby="h-debt">
+    <div class="card wide debt">
+      <h2 id="h-debt">사는 건 맞고, 빚은 틀려요.</h2>
+      <p>큰 위기 5번 모두 결국 올랐어요. 하지만 빚을 냈다면 3번은 오르기 전에 강제로 팔렸어요.</p>
+      <details class="more"><summary>IMF, 리먼 때 기록 보기</summary>
+      <p>내 돈만큼 빚을 보탰다면 세 번은 오르기 전에 증권사가 강제로 팔았어요. 그러면 나중에 올라도 내 몫은 없어요.</p>
+      <div class="rows" id="crises"></div>
+      <p class="line"><b>왜 강제로 팔리나.</b> 1,000만원에 1,000만원을 빌려 2,000만원어치를 샀다고 해볼게요. 30% 빠지면 주식은 1,400만원, 빚은 그대로 1,000만원이에요. 보통 여기(담보 비율 140%)부터 증권사가 팔 수 있고, 내 돈은 400만원만 남아요. 이자는 뺀 계산이에요.</p>
+      <p class="line"><b>그래서 셋으로 나눠요.</b> 20%, 30%, 40% 빠질 때마다 1/3씩 샀다면 리먼 때 가장 나빴던 순간이 −43%&#8288;에서 −33%&#8288;로 줄고, 5년 뒤 수익은 +54%&#8288;에서 +81%&#8288;로 늘었어요. 대신 코로나처럼 금방 반등하면 다 못 사서 덜 벌어요(5년 +133% 대신 +100%).</p>
+      <p class="line"><b>종목 말고 지수로.</b> 위기 때는 회사가 아예 없어지기도 해요. 지수도 비싸게 산 거품이면 오래 걸려요. 나스닥100은 닷컴 때 20% 빠졌을 때 샀다면 78% 더 빠졌고, 5년 뒤에도 −61%&#8288;였어요. 그래서 S&amp;P500으로 봐요.</p>
+      <p class="sub">위기 다섯 번뿐이라 다음에도 이렇게 회복한다는 보장은 없어요. S&amp;P500은 배당을 포함했고, 코스피는 뺐어요.</p>
+      </details>
+    </div>
+  </section>
+</div>
+</main>
+
+<footer class="wrap slim foot">
+  <details>
+    <summary>이 화면은 어떤 규칙으로 움직이나요?</summary>
+    <h3>종목마다 달라요</h3>
+    <ul>
+      <li><b>테슬라</b>는 실적과 시장. 실적 발표 전에 수익이 얇으면 절반을 줄이고, 나스닥100이 약하면 절반만 사요.</li>
+      <li><b>스페이스X</b>는 수량. 믿을 만한 매수 신호를 못 찾아서 늘 절반만 사고, 실적 전에 줄여요.</li>
+      <li><b>나스닥100</b>은 공포. 손절하지 않고, 공포가 심한 하락에서는 오히려 줄이지 않아요.</li>
+    </ul>
+    <p>근거는 '종목' 탭에서 종목을 누르면 나와요.</p>
+    <h3>개별주는 3단계로</h3>
+    <ul>
+      <li><b>방어.</b> 손절선은 매수가에서 하루 평균 흔들림(ATR)의 3배 아래. 장중이 아니라 <b>종가</b>가 그 아래로 마감할 때만 팔아요.</li>
+      <li><b>본전 확보.</b> 손절폭만큼 오르면 1/3을 익절하고 손절선을 본전으로 올려요. 여기부터는 져도 본전 근처예요.</li>
+      <li><b>수익 추적.</b> 손절선이 최고 종가를 따라 올라가고, 내려오지는 않아요.</li>
+    </ul>
+    <h3>지수 ETF는 한 달에 한 번</h3>
+    <p>월말 종가가 200일선 아래면 절반만, 위면 전부 보유해요. QQQ는 월말 공포지수(VIX)가 30을 넘으면 200일선 아래라도 전부 보유해요. 매일 사고파는 규칙을 QQQ에 넣어봤더니 그냥 들고 있는 것보다 나빴어요.</p>
+    <h3>수량이 핵심</h3>
+    <p>많이 흔들리는 종목은 손절선이 먼 대신 적게 사요. 그래서 어느 종목이든 한 번 틀렸을 때 잃는 돈이 계좌의 같은 비율(기본 1%)이에요.</p>
+    <h3>확률은 예측이 아니라 기록이에요</h3>
+    <ul>
+      <li><b>오를 확률.</b> 지난 기록에서 산 지 한 달(21거래일) 뒤에 올라 있던 비율. 이동평균선이나 공포지수로 상황을 나눠도 더 잘 맞지 않아서, 매일 크게 바뀌지 않아요.</li>
+      <li><b>이익으로 끝날 확률.</b> 갖고 있는 개별주에 나와요. 목표와 손절선 중 가까운 쪽에 먼저 닿기 쉬우니 남은 거리로 계산하고, 매일 바뀌어요. 종목 38개의 기록에서 실제 결과와 평균 3~4%p 차이였어요.</li>
+      <li><b>본전으로 돌아올 확률.</b> 손절 신호가 나온 날에 나와요. 같은 규칙으로 손절한 뒤 한 달 안에 매수가를 회복한 비율이에요.</li>
+    </ul>
+    <h3>기간마다 추천이 다른 이유</h3>
+    <p>같은 종목도 하루를 보느냐 3년을 보느냐에 따라 답이 달라요. 오래 둘수록 오를 확률이 높아졌고, 짧을수록 수수료가 이익을 먹었어요. 그래서 한 달, 하루, 3년 넘게를 따로 계산해서 하나씩만 골라요.</p>
+    <p><b>개별주 하룻밤은 미국 마감 직전에 사서 다음 개장 때 팔아요.</b> 한국 시간으로는 새벽에 사서 그날 밤에 파는 거예요. 장이 열릴 때 사서 닫힐 때 파는 방식도 20여 가지 기준으로 골라봤지만, 앞뒤 기간에서 모두 통하는 게 없었어요. 밤사이는 2017년부터 평균 +0.20%&#8288;였지만 최근 2년 반은 +0.09%&#8288;로, 싼 수수료(왕복 0.14%)도 못 넘었어요. 오른 날이 57%&#8288;인 것도 후보 중 아무거나 골랐을 때와 같아요. 환전 비용과 세금은 빼고 계산했어요.</p>
+    <p>하루짜리 큰 수익형은 하룻밤에 3% 넘게 오른 밤이 가장 많았던 종목이에요. 2017년부터 평균 +0.19%&#8288;로 안정형과 비슷했고, 가장 나빴던 날은 −21%&#8288;였어요.</p>
+    <p><b>3년 넘게는 지수 ETF로 계산했어요.</b> 안정형은 S&amp;P500, 큰 수익형은 나스닥100이에요. 비교할 수 있게 둘 다 1999년부터 배당을 포함해 쟀어요.</p>
+    <h3>한 달짜리 추천은 딱 하나</h3>
+    <p>관심종목의 개별주와 미리 정해둔 유명 종목을 합친 39개 중에서, 온전한 '매수'이고 오를 확률이 가장 높은 하나만 보여줘요(안정형). 지수는 후보에 넣지 않아요. 미국 주식 전체를 뒤진 결과는 아니에요.</p>
+    <p><b>1등이라고 해서 차이가 크진 않아요.</b> 2005년부터 매달 이렇게 하나씩 골랐다면 한 달 뒤 오른 비율은 63%&#8288;였고, 고르는 방식을 조금만 바꿔도 59%&#8288;로 내려갔어요. 후보 중 아무거나 샀을 때는 58%&#8288;, 같은 때 나스닥100은 63%&#8288;였어요. 게다가 후보는 지금 유명해진 회사들이라 과거 성적이 실제보다 좋게 나와요.</p>
+    <p><b>큰 수익형은 한 달 안에 20% 넘게 오를 확률로 골라요.</b> 2005년부터 매달 골랐다면 한 달 안에 20% 넘게 오른 적이 27%, 10% 넘게 빠진 적이 44%&#8288;였어요. 안정형은 7%&#8288;와 17%&#8288;였고요. 한 달 평균 수익은 4.1%&#8288;로 안정형(2.4%)보다 높았지만, 2015년부터만 보면 2.1%&#8288;로 후보 중 아무거나 산 것(2.2%)과 비슷했어요. 가장 나쁜 달에는 45% 빠졌어요.</p>
+    <p>확률이 비슷한 종목이 많아서 추천은 며칠 만에 바뀔 수 있어요. 추천이 바뀌었다고 갈아타지 말고, 산 종목은 '내 주식' 탭의 안내대로 관리하세요.</p>
+    <h3>못 막는 것</h3>
+    <p>갑작스러운 악재로 밤사이 가격이 뛰어 내리면 손절선보다 낮은 값에 팔릴 수 있어요. 실적 발표는 날짜를 아니까 미리 줄이지만, 나머지는 예고가 없어요. 과거 최악의 거래에서 테슬라는 정한 손실의 2.1배, 애플은 3.4배까지 잃었어요.</p>
+  </details>
+  <div class="tools">
+    <a href="https://github.com/xo1468-code/stock-signal/edit/main/watchlist.txt" target="_blank" rel="noopener">관심종목 편집</a>
+    <a href="https://github.com/xo1468-code/stock-signal/actions/workflows/update.yml" target="_blank" rel="noopener">지금 다시 계산</a>
+  </div>
+  <p>보유 내역과 계좌 금액은 이 기기 브라우저에만 저장되고 인터넷에 올라가지 않아요. 시세는 Yahoo Finance 일봉이고, 과거 결과가 앞으로를 보장하지 않아요. 최종 판단과 책임은 본인에게 있어요.</p>
+</footer>
 
 <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script src="copy.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
 </body>

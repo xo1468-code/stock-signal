@@ -543,6 +543,9 @@
     return Object.assign(summary(eq), { d: b.d.slice(i0), eq });
   }
 
+  // 광고 사진용 주가 모양: 마지막 날부터 5거래일마다 하나씩 거슬러 잡은 종가. 상장한 지 얼마 안 됐으면 있는 만큼만
+  const shape = (b, weeks = 24) => Array.from({ length: Math.min(weeks, Math.ceil(b.n / 5)) }, (_, k) => +b.c[b.n - 1 - 5 * k].toFixed(2)).reverse();
+
   // 두 종목이 최근 n거래일 동안 얼마나 같이 움직였나 (상관계수, 1이면 완전히 같이)
   function together(a, b, n = 90) {
     const at = new Map(b.d.map((d, i) => [d, i])), x = [], y = [];
@@ -562,7 +565,7 @@
   }
 
   return {
-    RULES, PROFILES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
+    RULES, PROFILES, prepare, shape, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
     upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, BEST, LEVER, lever, goals, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });
