@@ -306,11 +306,25 @@
     return { buyDay, sellDay, buy: nyTime(buyDay, EARLY.has(buyDay) ? 13 : 16), sell: nyTime(sellDay, 9, 30) };
   }
 
-  // S&P500을 1993년부터 아무 날에나 사서 3년 둔 결과 (배당 포함)
-  const YEARS3 = { win: 0.84, gain: 0.41, worst: 0.43 };
-  // 큰 수익형은 나스닥100(QQQ, 1999년부터). 같은 기간 S&P500은 81%가 올랐고 평균 +32%, 최악 −43%였다.
+  // 아무 날에나 사서 3년 둔 결과. 비교할 수 있게 둘 다 1999년 3월부터 잰다 (배당 포함). jump = 50% 넘게 오른 비율, drop = 30% 넘게 빠진 비율
   // 개별주는 지금까지 살아남은 회사만 남아 있어 3년 성적이 부풀려지므로 고르지 않는다
-  const YEARS3_BIG = { win: 0.84, gain: 0.44, worst: 0.79, spy: 0.32 };
+  const YEARS3 = { win: 0.81, gain: 0.32, worst: 0.43, jump: 0.28, drop: 0.04 };          // 안정형: S&P500(SPY)
+  const YEARS3_BIG = { win: 0.84, gain: 0.44, worst: 0.79, jump: 0.53, drop: 0.08 };      // 큰 수익형: 나스닥100(QQQ)
+
+  // ── 오늘의 시장: 지금 상황에서 가장 중요한 한 가지 ──
+  // 숫자는 S&P500을 1993년부터(공포, 급락, 급등, 최고가), 나스닥100을 1999년부터(200일 평균) 매일 그다음 날 산 결과.
+  // 상황별 '한 달 뒤 오를 확률'은 평소와 거의 같다. 그래서 예측이 아니라 '놀라서 움직이지 않을 이유'로만 쓴다
+  // 200일 평균 바로 아래(2% 안)는 15%, 바로 위는 12%라 선을 넘는다고 갑자기 안전해지지 않는다. deep = 2% 넘게 내려갔을 때
+  const MOOD = { any: { month: 0.65, year: 0.82 }, fear: { year: 0.88 }, fall: { month: 0.67 }, rise: { month: 0.63 }, top: { year: 0.85 }, above: 0.08, below: 0.30, deep: 0.33, move: 0.02, edge: 0.02, vix: 30 };
+  function mood(market) {
+    if (!market) return null;
+    const last = k => { const xs = (market[k] || []).filter(v => v > 0); return { xs, now: xs[xs.length - 1], day: xs.length > 1 ? xs[xs.length - 1] / xs[xs.length - 2] - 1 : null }; };
+    const spy = last("spy"), qqq = last("qqq"), vix = last("vix").now || 0;
+    if (qqq.xs.length < 200) return null;
+    const line = qqq.xs.slice(-200).reduce((s, v) => s + v, 0) / 200, gap = qqq.now / line - 1, main = spy.now ? spy : qqq, down = 1 - main.now / Math.max(...main.xs);
+    const key = vix >= MOOD.vix ? "fear" : main.day <= -MOOD.move ? "fall" : main.day >= MOOD.move ? "rise" : Math.abs(gap) < MOOD.edge ? "edge" : gap < 0 ? "below" : down <= 0.01 ? "top" : "above";
+    return { key, vix, gap, day: main.day, down };
+  }
 
   // ── 위기: S&P500이 고점에서 얼마나 빠졌나 ──
   // 위기용 현금을 셋으로 나눠 −20, −30, −40%에서 한 번씩 산다. 1993년 이후 네 번의 위기에서 한 번에 산 것보다 도중에 덜 빠졌다.
@@ -489,6 +503,6 @@
 
   return {
     RULES, PROFILES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, MOOD, mood, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

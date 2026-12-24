@@ -339,6 +339,15 @@ test("하루짜리 큰 수익형은 3% 넘게 오른 밤이 가장 많은 하나
   assert.equal(E.pickNightBig([x("a", 0.04)]), null); assert.equal(E.pickNightBig([{ name: "옛 요약", free: true, night: { score: 1 } }]), null);
 });
 
+test("오늘의 시장: 가장 중요한 한 가지만", () => {
+  const flat = Array(199).fill(100), m = (q, spy, vix = 15) => E.mood({ qqq: [...flat, q], spy, vix: [vix] });
+  const calm = [100, 120, 110, 110];
+  assert.equal(m(130, calm, 31).key, "fear"); assert.equal(m(130, [120, 100, 97]).key, "fall"); assert.equal(m(90, [120, 100, 103]).key, "rise");
+  assert.deepEqual([101, 99, 90, 130].map(q => m(q, calm).key), ["edge", "edge", "below", "above"]); assert.equal(m(130, [100, 100.5, null]).key, "top");
+  const x = m(99, calm), line = (199 * 100 + 99) / 200; near(x.gap, 99 / line - 1, 1e-12);
+  assert.equal(E.mood(null), null); assert.equal(E.mood({ qqq: [1], vix: [] }), null); assert.equal(E.mood({ qqq: [...flat, 130], vix: [15] }).key, "rise");   // S&P500이 없으면 나스닥100의 등락으로
+});
+
 test("하루짜리 시간표: 서머타임, 일찍 닫는 날, 연휴", () => {
   const kst = d => { const p = E.nightPlan(d); return [p.buy, p.sell].map(x => new Date(x + 9 * 36e5).toISOString().slice(0, 16)); };
   assert.deepEqual(kst("2026-12-22"), ["2026-12-24T06:00", "2026-12-24T23:30"]);

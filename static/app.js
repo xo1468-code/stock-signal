@@ -115,8 +115,9 @@
     const market = await get("market").catch(() => null);   // 없으면 가격만으로 판단한다
     const cands = await get("candidates").catch(() => []);   // 없으면 관심종목 안에서만 추천한다
     const search = (await get("search").catch(() => [])).map(([ticker, name, alias, type]) => ({ ticker, name, alias, type }));   // 없으면 종목 찾기만 숨긴다
+    const pulse = await get("pulse").catch(() => null);   // 없으면 '눈여겨볼 것'만 줄어든다
     const list = await Promise.all(index.tickers.map(t => t.error ? t : read(t, market)));
-    DATA = { ...index, market, list, cands, search, map: new Map(list.map(t => [t.ticker, t])), date: list.map(t => t.b ? t.b.d[t.b.n - 1] : "").sort().pop() };
+    DATA = { ...index, market, list, cands, search, pulse, map: new Map(list.map(t => [t.ticker, t])), date: list.map(t => t.b ? t.b.d[t.b.n - 1] : "").sort().pop() };
     loadedAt = Date.now();
     await need(S.holdings.map(h => h.ticker));
   }
@@ -285,8 +286,10 @@
 
   function renderHero() {
     const risk = riskNow(), k = market(), todos = views.filter(v => v.todo).sort((a, b) => !!b.todo.urgent - !!a.todo.urgent), stale = DATA.date < k.expected;
+    const free = !todos.length && !risk.over, say = free ? moodText() : null;   // 할 일이 있으면 그것만 보이게 한다
+    $("#insight").innerHTML = free ? glue((say ? `<p class="hook">${say[1]}</p><p>${say[2]}</p>` : "") + notable()) : "";
     $("#hero").classList.toggle("act", todos.length > 0);
-    $("#headline").textContent = todos.length > 1 ? `오늘 할 일 ${todos.length}가지` : todos.length ? todos[0].todo.head : risk.over ? "계좌 위험이 한도를 넘었어요" : "오늘은 할 일이 없어요";
+    $("#headline").textContent = todos.length > 1 ? `오늘 할 일 ${todos.length}가지` : todos.length ? todos[0].todo.head : risk.over ? "계좌 위험이 한도를 넘었어요" : say ? say[0] : "오늘 급하게 할 일은 없어요";
     const next = when(k.nextUpdate);
     $("#asof").innerHTML = stale
       ? `${day(DATA.date)} 종가까지만 반영됐어요. 자동 갱신이 늦어지고 있으니 <a href="${RUN_URL}" target="_blank" rel="noopener">지금 다시 계산</a>을 눌러주세요.`
@@ -297,6 +300,33 @@
       + (risk.over ? `<div class="todo"><p>최악이면 ${money(risk.total)}, 계좌의 ${share(risk.ratio)}까지 줄 수 있어요. 한도는 ${share(risk.limit, 0)}예요. <a href="#riskSec">어느 종목을 줄일지 보기</a></p></div>` : "");
     $("#glance").innerHTML = !demo && views.length > 1 ? views.map(glance).join("") : "";
     paintBar();
+  }
+  // ── 오늘의 시장 한마디: [제목, 그래서, 근거] ──
+  function moodText() {
+    const m = E.mood(DATA.market), M = E.MOOD, n = p => `100번 중 ${whole(p)}번`;
+    if (!m) return null;
+    const risky = `나스닥100이 최근 200일 평균보다 낮을 때는 한 달 안에 10% 넘게 빠진 적이 ${n(M.below)}, 높을 때는 ${whole(M.above)}번이었어요.`;
+    return {
+      fear: ["다들 겁먹은 날이에요", "무서워서 팔기엔 아까운 때예요", `공포지수가 ${commas(m.vix, 0)}까지 올랐어요. 이런 날 S&amp;P500을 샀다면 1년 뒤 ${n(M.fear.year)} 올라 있었어요. 평소에는 ${whole(M.any.year)}번이에요.`],
+      fall: [`시장이 하루에 ${share(-m.day)} 빠졌어요`, "놀라서 팔 이유는 아니에요", `이렇게 빠진 날에 사도 한 달 뒤 ${n(M.fall.month)} 올랐어요. 평소(${whole(M.any.month)}번)와 비슷해요. 내 손절선만 지키세요.`],
+      rise: [`시장이 하루에 ${share(m.day)} 올랐어요`, "급하게 따라 살 이유는 없어요", `이렇게 오른 날에 사면 한 달 뒤 ${n(M.rise.month)} 올랐어요. 평소(${whole(M.any.month)}번)와 비슷해요.`],
+      edge: ["시장이 갈림길에 있어요", "산다면 화면에 나온 수량까지만 사세요", `나스닥100이 최근 200일 평균보다 ${share(Math.abs(m.gap))} ${m.gap < 0 ? "낮아요" : "높아요"}. 여기서 멀리 내려가면 한 달 안에 10% 넘게 빠지는 일이 ${n(M.deep)}으로 잦았고, 위에서는 ${whole(M.above)}번이었어요.`],
+      below: ["아직은 조심할 때예요", "새로 산다면 평소보다 적게 사세요", `${risky} 지금은 ${share(-m.gap)} 낮아요.`],
+      top: ["시장이 최고가 근처예요", "비싸 보여도 겁낼 이유는 아니에요", `최고가 근처에서 산 S&amp;P500은 1년 뒤 ${n(M.top.year)} 올라 있었어요. 아무 날이나 사면 ${whole(M.any.year)}번이에요.`],
+      above: ["시장 흐름은 좋은 편이에요", "서둘러 팔 이유는 없어요", `${risky} 지금은 ${share(m.gap)} 높아요.`],
+    }[m.key];
+  }
+  // 오늘 눈여겨볼 것: 내 주식 중 손절선에 가장 가까운 것, 시장 전체 분위기, 가장 크게 움직인 종목
+  function notable() {
+    const u = DATA.pulse, rows = [], line = (attr, name, sub, value, cls = "") => rows.push(`<${attr ? `button type="button" ${attr}` : "div"} class="fact"><span>${name}<small>${sub}</small></span><b class="${cls}">${value}</b></${attr ? "button" : "div"}>`);
+    const close = demo ? null : views.filter(v => v.m && !v.m.signal).map(v => ({ v, left: 1 - v.m.stop / v.px })).sort((a, b) => a.left - b.left)[0];
+    if (close) line(`data-go="pos${close.v.i}"`, esc(close.v.name), "내 주식 중 손절선에 가장 가까워요", `${share(Math.max(0, close.left))} 남음`);
+    if (u && u.date === DATA.date) {
+      line("", `${commas(u.n, 0)}개 중 ${commas(u.up, 0)}개가 올랐어요`, u.up / u.n >= 0.6 ? "대부분 같이 오른 날이에요" : u.up / u.n <= 0.4 ? "대부분 같이 내린 날이에요" : "종목마다 갈린 날이에요", `${whole(u.up / u.n)}%`);
+      line(`data-find="${esc(u.best[0])}"`, esc(u.best[1]), "하루에 가장 많이 올랐어요", pct(u.best[2]), "up");
+      line(`data-find="${esc(u.worst[0])}"`, esc(u.worst[1]), "하루에 가장 많이 내렸어요", pct(u.worst[2]), "down");
+    }
+    return rows.length ? `<div class="facts">${rows.join("")}</div>` : "";
   }
   // 폰 상태표시줄 색을 맨 위 띠와 맞춘다
   function paintBar() { document.querySelectorAll("meta[name=theme-color]").forEach(m => { m.content = getComputedStyle($("#hero")).backgroundColor; }); }
@@ -959,26 +989,21 @@
   }
   function renderYears() {
     const s = E.crisisState(DATA.market);
-    if (big) {
-      const Y = E.YEARS3_BIG;
-      $("#pick").innerHTML = glue(`<div class="pick"><header><h3>나스닥100 ETF <small>QQQ</small></h3></header>
-        <p class="hook">더 벌 수 있지만, 5분의 1 토막도 났어요</p>
-        ${oddsBar(Y.win, "3년 뒤 오를 확률", "내릴 확률", "main")}
-        <dl class="spans two"><div><dt>3년 뒤 평균</dt><dd class="up">${pct(Y.gain, 0)}</dd></div><div><dt>가장 나빴을 때</dt><dd class="down">${pct(-Y.worst, 0)}</dd></div></dl>
-        <p>10년 넘게 버틸 수 있는 돈으로만. 빚은 안 돼요.</p>
-        ${more("years", "자세히 보기", `<p>애플, 엔비디아 같은 기술 기업이 많은 100개를 한 번에 사는 상품이에요.</p>
-        <p>1999년부터 아무 날에나 샀을 때의 결과예요. 같은 기간 S&amp;P500은 평균 <b class="up">${pct(Y.spy, 0)}</b>, 가장 나빴을 때 <b class="down">${pct(-E.YEARS3.worst, 0)}</b>였어요.</p>
-        <p>가장 나빴던 건 2000년 닷컴 거품 꼭대기에서 산 경우예요. 본전까지 15년 걸렸어요.</p>
-        <p class="sub">개별주는 일부러 안 골랐어요. 망한 회사는 기록에서 빠져서, 3년 성적이 실제보다 좋아 보이거든요. '지금 사도 될까?'의 나스닥100 평가는 한 달 기준이라 여기와 다를 수 있어요.</p>`)}</div>`);
-      return;
-    }
-    const Y = E.YEARS3;
-    $("#pick").innerHTML = glue(`<div class="pick"><header><h3>S&amp;P500 ETF <small>SPY</small></h3></header>
+    const Y = big ? E.YEARS3_BIG : E.YEARS3, S5 = E.YEARS3;
+    const two = `<dl class="spans two"><div><dt>50% 넘게 오를 확률</dt><dd class="up">${whole(Y.jump)}%</dd></div><div><dt>30% 넘게 빠질 확률</dt><dd class="down">${whole(Y.drop)}%</dd></div></dl>`;
+    $("#pick").innerHTML = glue(big ? `<div class="pick"><header><h3>나스닥100 ETF <small>QQQ</small></h3></header>
+      <p class="hook">두 번에 한 번은 50% 넘게 올랐어요</p>${two}
+      <p>대신 최악은 <b class="down">${pct(-Y.worst, 0)}</b>. 10년 넘게 버틸 돈으로만 사세요.</p>
+      ${more("years", "자세히 보기", `<p>애플, 엔비디아 같은 기술 기업이 많은 100개를 한 번에 사는 상품이에요. 3년 뒤 숫자예요.</p>
+      <div class="rows"><div><span></span><span><b>나스닥100</b> · S&amp;P500</span></div><div><span>오를 확률</span><span><b>${whole(Y.win)}%</b> · ${whole(S5.win)}%</span></div><div><span>50% 넘게 오를 확률</span><span><b>${whole(Y.jump)}%</b> · ${whole(S5.jump)}%</span></div><div><span>평균</span><span><b>${pct(Y.gain, 0)}</b> · ${pct(S5.gain, 0)}</span></div><div><span>가장 나빴을 때</span><span><b>${pct(-Y.worst, 0)}</b> · ${pct(-S5.worst, 0)}</span></div></div>
+      <p>가장 나빴던 건 2000년 닷컴 거품 꼭대기에서 산 경우예요. 본전까지 15년 걸렸어요. 빚은 안 돼요.</p>
+      <p class="sub">둘 다 1999년부터 아무 날에나 샀을 때예요. 개별주는 일부러 안 골랐어요. 망한 회사는 기록에서 빠져서, 3년 성적이 실제보다 좋아 보이거든요. '지금 사도 될까?'의 나스닥100 평가는 한 달 기준이라 여기와 다를 수 있어요.</p>`)}</div>`
+    : `<div class="pick"><header><h3>S&amp;P500 ETF <small>SPY</small></h3></header>
       <p class="hook">사놓고 잊어버리세요</p>
       ${oddsBar(Y.win, "3년 뒤 오를 확률", "내릴 확률", "main")}
       <p>3년 안에 안 쓸 돈으로만. 빚은 안 돼요.</p>
       ${more("years", "자세히 보기", `<p>미국 대표 기업 500개를 한 번에 사는 상품이에요. 회사 하나가 망해도 버틸 수 있어요.</p>
-      <p>1993년부터 아무 날에나 샀다면 3년 뒤 평균 <b class="up">${pct(Y.gain, 0)}</b>, 가장 나빴을 때 <b class="down">${pct(-Y.worst, 0)}</b>였어요.</p>
+      <p>1999년부터 아무 날에나 샀다면 3년 뒤 평균 <b class="up">${pct(Y.gain, 0)}</b>, 가장 나빴을 때 <b class="down">${pct(-Y.worst, 0)}</b>였어요.</p>${two}
       <p class="sub">${!s ? "" : s.stage ? `지금은 위기 ${s.stage}차 매수 구간이에요. ` : `지금은 고점보다 ${share(s.down)} 낮고, 위기는 아니에요. `}폭락 때 더 살 돈은 따로 모아두세요.</p>
       <div class="acts"><button type="button" data-tab="crisis">위기 매수 보기</button></div>`)}</div>`);
   }
@@ -1139,9 +1164,10 @@
     const go = e.target.closest("[data-tab]");
     if (go) return showTab(go.dataset.tab);
     if (e.target === sheet || e.target.closest("[data-close]")) return sheet.close();
-    const b = e.target.closest("[data-open],[data-act],[data-detail],[data-add],[data-find]");
+    const b = e.target.closest("[data-open],[data-act],[data-detail],[data-add],[data-find],[data-go]");
     if (!b || !DATA.list.length) return;
     const d = b.dataset, i = +d.i;
+    if (d.go) return document.getElementById(d.go).scrollIntoView();
     if (d.find) return find(d.find);
     if (d.detail) return detail(d.detail);
     if (d.add) return editForm(-1, { ticker: d.add, entry: +d.price, qty: +d.qty });

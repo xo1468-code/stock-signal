@@ -115,6 +115,13 @@ class Search(unittest.TestCase):
         self.assertEqual([r[0] for r in self.run_search(lambda t, tries: got[t], lambda t: {}, {"X": "2026-12-22"})[0]], ["SPY"])
 
 
+class Pulse(unittest.TestCase):
+    def test_시세가_늦은_종목은_빼고_센다(self):
+        b = lambda c, d="2026-12-23": {"d": ["2026-12-22", d], "c": c}  # noqa: E731
+        got = build.pulse([("A", "가", b([100, 110])), ("B", "나", b([100, 95])), ("C", "다", b([100, 100])), ("D", "라", {"d": ["2026-12-21", "2026-12-22"], "c": [100, 300]})])
+        self.assertEqual(got, {"date": "2026-12-23", "n": 3, "up": 1, "best": ["A", "가", 0.1], "worst": ["B", "나", -0.05]})
+
+
 class SearchFile(unittest.TestCase):
     def test_목록에_빠진_관심종목이나_겹치는_줄이_없다(self):
         text = (build.BASE / "search.txt").read_text(encoding="utf-8")

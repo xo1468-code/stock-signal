@@ -239,3 +239,6 @@ label small { font-size: 13px }
 #find { display: block; margin: 12px 0 0; scroll-margin-top: 16px } #find[hidden] { display: none } #q { width: 100%; font-size: 17px } #found:not(:empty) { margin-bottom: 18px } #found > p { margin-top: 10px }
 #found .tick:first-child { margin-top: 6px } .sheet-price { margin-top: 18px }
 #found .tick .r { color: var(--sub) }
+#insight .hook { margin-top: 14px } .facts { margin-top: 16px }
+.fact { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 10px 0; min-height: 44px; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; font: inherit; color: inherit; text-align: left }
+.fact span { font-weight: 600 } .fact small { display: block; font-weight: 400 } .fact > b { white-space: nowrap; font-variant-numeric: tabular-nums }

@@ -244,6 +244,14 @@ def build_candidates(items, now):
     return rows
 
 
+def pulse(stocks):
+    """개별주 전체에서 하루에 오른 종목 수와 가장 크게 움직인 종목. stocks: [(티커, 이름, bars)]"""
+    day = max(b["d"][-1] for _, _, b in stocks)
+    moves = sorted(((b["c"][-1] / b["c"][-2] - 1, t, name) for t, name, b in stocks if b["d"][-1] == day and len(b["c"]) > 1), key=lambda x: x[0])
+    show = lambda m: [m[1], m[2], round(m[0], 4)]  # noqa: E731
+    return {"date": day, "n": len(moves), "up": sum(m[0] > 0 for m in moves), "best": show(moves[-1]), "worst": show(moves[0])}
+
+
 def build_search(items, done, now):
     """'종목 찾기'로 찾을 수 있는 종목의 시세를 받고, 이름 목록을 search.json에 남긴다.
 
@@ -280,6 +288,12 @@ def build_search(items, done, now):
         rows = [r for r in pool.map(one, items) if r]
     (OUT / "search.json").write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"종목 찾기 {len(rows)}/{len(items)}개")
+    try:
+        p = pulse([(r[0], r[1], json.loads((OUT / f"{r[0]}.json").read_text(encoding="utf-8"))["bars"]) for r in rows if r[3] != "index"])
+        (OUT / "pulse.json").write_text(json.dumps(p, ensure_ascii=False), encoding="utf-8")
+        print(f"오늘의 시장 {p}")
+    except Exception as e:  # noqa: BLE001 - 없어도 나머지 화면은 그대로 나온다
+        print(f"  △ 오늘의 시장: {e}")
 
 
 def stamp_assets(site):
