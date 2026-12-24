@@ -331,6 +331,14 @@ test("하루짜리는 밤사이 평균을 흔들림으로 나눈 값이 가장 �
   assert.equal(E.pickNight([x("a", -0.1), x("b", 0)]), null); assert.equal(E.pickNight([{ name: "옛 요약", free: true }]), null);
 });
 
+test("하루짜리 큰 수익형은 3% 넘게 오른 밤이 가장 많은 하나", () => {
+  const n = 251, d = Array.from({ length: n }, (_, i) => new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10)), c = Array(n).fill(100), o = c.map((_, i) => i % 10 === 0 ? 104 : i % 10 === 1 ? 96 : 100);
+  const s = E.nightScore({ n, d, o, h: o, l: o, c }); assert.deepEqual([s.up, s.down], [0.1, 0.1]);
+  const x = (name, up, free = true) => ({ name, free, night: up == null ? null : { up, score: -1 } });
+  assert.equal(E.pickNightBig([x("a", 0.1), x("b", 0.2), x("c", 0.9, false), x("d", null)]).name, "b");
+  assert.equal(E.pickNightBig([x("a", 0.04)]), null); assert.equal(E.pickNightBig([{ name: "옛 요약", free: true, night: { score: 1 } }]), null);
+});
+
 test("하루짜리 시간표: 서머타임, 일찍 닫는 날, 연휴", () => {
   const kst = d => { const p = E.nightPlan(d); return [p.buy, p.sell].map(x => new Date(x + 9 * 36e5).toISOString().slice(0, 16)); };
   assert.deepEqual(kst("2026-12-22"), ["2026-12-24T06:00", "2026-12-24T23:30"]);

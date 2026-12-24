@@ -281,13 +281,17 @@
   // 최근 2년 반(2024-07부터)은 평균 +0.09%라 수수료를 빼면 남지 않는다. 수수료를 뺀 점수로 골라도 나아지지 않고 최악의 날만 −26%로 커졌다.
   // 고른 종목의 밤사이 평균이 0.3%를 넘던 날은 실제 +0.33%, 그보다 얌전한 날은 +0.12%였다
   const NIGHT = { days: 250, win: 0.57, lively: 0.003, gain: [0.0012, 0.0033], worst: 0.155 };
+  // 큰 수익형: 최근 250밤 중 3% 넘게 오른 밤이 가장 많았던 종목. 2017년부터 2,260밤 동안 평균 +0.19%, 오른 날 53%,
+  // 3% 넘게 오른 밤 10%, 3% 넘게 내린 밤 9%, 가장 나빴던 날 −21.4%. 최근 2년 반은 평균 +0.17%였다
+  const NIGHT_BIG = { move: 0.03, min: 0.05, win: 0.53, gain: 0.0019, worst: 0.214, up: 0.10, down: 0.09 };
   function nightScore(b) {
     if (b.n < NIGHT.days + 1) return null;
     const r = Array.from({ length: NIGHT.days }, (_, k) => b.o[b.n - 1 - k] / b.c[b.n - 2 - k] - 1), mean = r.reduce((s, x) => s + x, 0) / r.length;
     const sd = Math.sqrt(r.reduce((s, x) => s + (x - mean) ** 2, 0) / (r.length - 1));
-    return sd > 0 ? { score: mean / sd, gain: NIGHT.gain[mean > NIGHT.lively ? 1 : 0] } : null;
+    return sd > 0 ? { score: mean / sd, gain: NIGHT.gain[mean > NIGHT.lively ? 1 : 0], up: r.filter(x => x >= NIGHT_BIG.move).length / r.length, down: r.filter(x => x <= -NIGHT_BIG.move).length / r.length } : null;
   }
   const pickNight = xs => xs.filter(x => x.free && x.night && x.night.score > 0).sort((a, b) => b.night.score - a.night.score)[0] || null;
+  const pickNightBig = xs => xs.filter(x => x.free && x.night && x.night.up >= NIGHT_BIG.min).sort((a, b) => b.night.up - a.night.up)[0] || null;
   // 13시에 일찍 닫는 날
   const EARLY = new Set(["2026-11-27", "2026-12-24", "2027-11-26", "2028-07-03", "2028-11-24"]);
   // 뉴욕 시각을 실제 시점(ms)으로. 서머타임은 날짜에 맞춰 바뀐다
@@ -304,6 +308,9 @@
 
   // S&P500을 1993년부터 아무 날에나 사서 3년 둔 결과 (배당 포함)
   const YEARS3 = { win: 0.84, gain: 0.41, worst: 0.43 };
+  // 큰 수익형은 나스닥100(QQQ, 1999년부터). 같은 기간 S&P500은 81%가 올랐고 평균 +32%, 최악 −43%였다.
+  // 개별주는 지금까지 살아남은 회사만 남아 있어 3년 성적이 부풀려지므로 고르지 않는다
+  const YEARS3_BIG = { win: 0.84, gain: 0.44, worst: 0.79, spy: 0.32 };
 
   // ── 위기: S&P500이 고점에서 얼마나 빠졌나 ──
   // 위기용 현금을 셋으로 나눠 −20, −30, −40%에서 한 번씩 산다. 1993년 이후 네 번의 위기에서 한 번에 산 것보다 도중에 덜 빠졌다.
@@ -482,6 +489,6 @@
 
   return {
     RULES, PROFILES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

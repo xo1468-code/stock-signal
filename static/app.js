@@ -936,28 +936,43 @@
   const CHEAP = 0.07, FULL = 0.25;   // 사고팔 때 각각 떼는 수수료(%). 우대 계좌와 기본 계좌
   const won = v => `${v < 0 ? "−" : "+"}${commas(Math.abs(Math.round(v / 100) * 100), 0)}원`;
   function renderNight(xs, none) {
-    const w = E.nightPlan(DATA.date), N = E.NIGHT, x = E.pickNight(xs.map(c => { const e = c.next; return { ...c, free: c.free && !(e && e >= w.buyDay && e <= w.sellDay) }; }));
+    const w = E.nightPlan(DATA.date), N = big ? E.NIGHT_BIG : E.NIGHT, x = (big ? E.pickNightBig : E.pickNight)(xs.map(c => { const e = c.next; return { ...c, free: c.free && !(e && e >= w.buyDay && e <= w.sellDay) }; }));
     if (Date.now() >= w.buy) return none("하루짜리는 다음 계산을 기다리는 중이에요.", "살 시간이 지났어요. 새 종가가 반영되면 다음 종목이 나와요.");
     if (!x) return none("오늘은 하루짜리로 고를 종목이 없어요.", "이런 날은 쉬어도 돼요.");
     const t = DATA.map.get(x.ticker);
     if (!t) { none("추천 종목을 불러오고 있어요.", ""); need([x.ticker]).then(more => more && renderPick()); return; }
     const mine = S.settings.account > 0, c = mine ? cfg() : SAMPLE, cap = Math.min(1, c.risk / N.worst), account = mine ? inUsd(c) : 0, qty = account ? Math.floor(account * cap / nowPrice(t)) : 0;
-    const gain = x.night.gain, skip = gain <= CHEAP / 50, days = Math.round((Date.parse(w.sellDay) - Date.parse(w.buyDay)) / 864e5);
+    const gain = big ? N.gain : x.night.gain, skip = gain <= CHEAP / 50, days = Math.round((Date.parse(w.sellDay) - Date.parse(w.buyDay)) / 864e5);
     const row = (name, fee) => `<div><span>${name} <small>사고팔 때 ${fee}%씩</small></span><span><b class="${gain - fee / 50 > 0 ? "up" : "down"}">${won((gain - fee / 50) * 1e6)}</b></span></div>`, best = gain - CHEAP / 50;
     const times = `<div class="rows"><div><span>사기</span><span><b>${seoul(w.buy)}</b> <small>마감 직전</small></span></div><div><span>팔기</span><span><b>${seoul(w.sell)}</b> <small>시작하자마자</small></span></div></div>`;
     $("#pick").innerHTML = glue(`<div class="pick day"><header><h3>${esc(t.name)} <small>${esc(t.ticker)}</small></h3>${skip ? badge(HOLD) : ""}</header>
-      <p class="hook">${skip ? "오늘은 쉬는 게 돈 버는 거예요" : "새벽에 사서 밤에 팔기"}</p>
-      <p class="num"><b class="${best > 0 ? "up" : "down"}">${won(best * 1e6)}</b><small>100만원으로 한 번 사고팔 때 평균, 수수료 빼고</small></p>
+      <p class="hook">${skip ? "오늘은 쉬는 게 돈 버는 거예요" : big ? "하룻밤에 크게 먹거나, 크게 잃거나" : "새벽에 사서 밤에 팔기"}</p>
+      ${big ? `<dl class="spans two"><div><dt>지난 1년, 3% 넘게 오른 밤</dt><dd class="up">${whole(x.night.up)}%</dd></div><div><dt>지난 1년, 3% 넘게 내린 밤</dt><dd class="down">${whole(x.night.down)}%</dd></div></dl>` : ""}
+      <p class="num"><b class="${best > 0 ? "up" : "down"}">${won(best * 1e6)}</b><small>100만원으로 한 번 사고팔 때 평균, 수수료 빼고${best > 0 && gain <= FULL / 50 ? `. <b class="warn">보통 계좌면 ${won((gain - FULL / 50) * 1e6)}</b>` : ""}</small></p>
       ${skip ? "<p>벌어도 수수료가 더 커요.</p>" : `${times}<p><b>재미로 소액만 하세요.</b></p>`}
       ${more("day", "자세히 보기", `${skip ? `<p>그래도 해보고 싶다면 이 시간에 해요.</p>${times}` : ""}
       ${oddsBar(N.win, "팔 때 올라 있을 확률", "내릴 확률")}
       <p>100만원이면 평균 ${won(gain * 1e6)}인데, 수수료를 빼면 이래요.</p>
       <div class="rows">${row("수수료 싼 계좌", CHEAP)}${row("보통 계좌", FULL)}</div>
       <p>산다면 <b>${qty ? `${shares(qty)}까지</b> (계좌의 ${share(cap, 0)})` : `계좌의 ${share(cap, 0)}까지</b>`}. 가장 나빴던 날은 하룻밤에 ${share(N.worst, 0)} 빠졌어요.${days > 1 ? ` 이번에는 휴일이 끼어 ${days}일을 들고 있어야 해요.` : ""}</p>
-      <p class="sub">2017년부터 매일 이 방식으로 골랐을 때의 기록이고, 최근 2년 반은 이보다 나빴어요. ${x.next ? `그사이 실적 발표가 있는 종목은 빼고 골랐어요. (이 종목의 다음 발표일 ${day(x.next)})` : "그사이 실적 발표가 있으면 크게 움직이니 증권사 앱에서 발표일을 보고, 겹치면 쉬세요."} 한 달 두고 볼 때의 평가와는 별개예요.</p>`)}</div>`);
+      <p class="sub">${big ? `지난 1년 동안 하룻밤에 3% 넘게 오른 밤이 가장 많았던 종목이에요. 2017년부터 매일 이렇게 골랐더니 3% 넘게 오른 밤이 ${whole(N.up)}%, 내린 밤이 ${whole(N.down)}%였어요. 평균 이익은 안정형과 비슷한데 훨씬 크게 출렁여요.` : "2017년부터 매일 이 방식으로 골랐을 때의 기록이고, 최근 2년 반은 이보다 나빴어요."} ${x.next ? `그사이 실적 발표가 있는 종목은 빼고 골랐어요. (이 종목의 다음 발표일 ${day(x.next)})` : "그사이 실적 발표가 있으면 크게 움직이니 증권사 앱에서 발표일을 보고, 겹치면 쉬세요."} 한 달 두고 볼 때의 평가와는 별개예요.</p>`)}</div>`);
   }
   function renderYears() {
-    const Y = E.YEARS3, s = E.crisisState(DATA.market);
+    const s = E.crisisState(DATA.market);
+    if (big) {
+      const Y = E.YEARS3_BIG;
+      $("#pick").innerHTML = glue(`<div class="pick"><header><h3>나스닥100 ETF <small>QQQ</small></h3></header>
+        <p class="hook">더 벌 수 있지만, 5분의 1 토막도 났어요</p>
+        ${oddsBar(Y.win, "3년 뒤 오를 확률", "내릴 확률", "main")}
+        <dl class="spans two"><div><dt>3년 뒤 평균</dt><dd class="up">${pct(Y.gain, 0)}</dd></div><div><dt>가장 나빴을 때</dt><dd class="down">${pct(-Y.worst, 0)}</dd></div></dl>
+        <p>10년 넘게 버틸 수 있는 돈으로만. 빚은 안 돼요.</p>
+        ${more("years", "자세히 보기", `<p>애플, 엔비디아 같은 기술 기업이 많은 100개를 한 번에 사는 상품이에요.</p>
+        <p>1999년부터 아무 날에나 샀을 때의 결과예요. 같은 기간 S&amp;P500은 평균 <b class="up">${pct(Y.spy, 0)}</b>, 가장 나빴을 때 <b class="down">${pct(-E.YEARS3.worst, 0)}</b>였어요.</p>
+        <p>가장 나빴던 건 2000년 닷컴 거품 꼭대기에서 산 경우예요. 본전까지 15년 걸렸어요.</p>
+        <p class="sub">개별주는 일부러 안 골랐어요. 망한 회사는 기록에서 빠져서, 3년 성적이 실제보다 좋아 보이거든요. '지금 사도 될까?'의 나스닥100 평가는 한 달 기준이라 여기와 다를 수 있어요.</p>`)}</div>`);
+      return;
+    }
+    const Y = E.YEARS3;
     $("#pick").innerHTML = glue(`<div class="pick"><header><h3>S&amp;P500 ETF <small>SPY</small></h3></header>
       <p class="hook">사놓고 잊어버리세요</p>
       ${oddsBar(Y.win, "3년 뒤 오를 확률", "내릴 확률", "main")}
@@ -969,10 +984,9 @@
   }
   function renderPick() {
     $("#horizon").querySelector(`[value=${horizon}]`).checked = true;
-    $("#pickStyle").hidden = horizon !== "month";
     $("#pickStyle").querySelector(`[value=${big ? "big" : "safe"}]`).checked = true;
     const xs = candidates(), m = (big ? E.pickBig : E.pick)(xs);
-    $("#hz-day").textContent = `오를 확률 ${whole(E.NIGHT.win)}%`; $("#hz-month").textContent = m ? `오를 확률 ${whole(m.odds)}%` : "추천 없음"; $("#hz-years").textContent = `오를 확률 ${whole(E.YEARS3.win)}%`;
+    $("#hz-day").textContent = `오를 확률 ${whole((big ? E.NIGHT_BIG : E.NIGHT).win)}%`; $("#hz-month").textContent = m ? `오를 확률 ${whole(m.odds)}%` : "추천 없음"; $("#hz-years").textContent = `오를 확률 ${whole((big ? E.YEARS3_BIG : E.YEARS3).win)}%`;
     if (horizon === "years") return renderYears();
     const can = xs.filter(x => x.ok).length, x = m, none = (head, more) => { $("#pick").innerHTML = `<p><b>${head}</b> ${more}</p>`; };
     if (!demo && riskNow().over) return none("계좌 위험이 한도를 넘어서 오늘은 추천하지 않아요.", "새로 사기 전에 수량부터 줄이세요.");

@@ -193,7 +193,7 @@ h3 { font-size: 16px; line-height: 1.4 }
 summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center }
 summary::before { content: "+"; width: 1.2em; font-size: 20px } details[open] > summary::before { content: "−" }
 .hook { font-size: 20px; font-weight: 700; letter-spacing: -.01em; line-height: 1.35; margin-top: 12px } .hook + p { margin-top: 4px }
-.num { margin-top: 10px } .num b { display: block; font-size: 36px; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums } .num small { display: block }
+.num { margin-top: 10px } .num b { display: block; font-size: 36px; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums } .num small { display: block } .num small b { display: inline; font-size: inherit; letter-spacing: 0 }
 .more { margin-top: 10px; border-top: 1px solid var(--line) } .more > summary { color: var(--sub); font-size: 15px } .more .odds { margin: 10px 0 }
 details h3 { margin-top: 14px } details p, details li { font-size: 15px; margin-top: 4px }
 .tools { display: flex; flex-wrap: wrap; gap: 8px }
