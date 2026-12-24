@@ -490,6 +490,7 @@
       : `<p>못 찾았어요. 미국 대형주와 인기 종목 ${DATA.search.length}개 안에서 찾아요. <span class="sub">한국 주식과 2배, 3배 상품은 없어요.</span></p>`;
   }
   $("#q").oninput = renderFound;
+  $("#q").onfocus = () => setTimeout(() => $("#find").scrollIntoView(), 300);   // 키보드가 올라온 뒤에도 결과가 보이게 맨 위로
   $("#find").onsubmit = e => { e.preventDefault(); const b = $("#found [data-find]"); if (b) { $("#q").blur(); find(b.dataset.find); } };
   let finding = "";
   async function find(ticker) {
@@ -785,7 +786,7 @@
       ${rateBar(t, "한 달 뒤 오를 확률")}
       ${drop == null ? "" : `<p>한 달 안에 10% 넘게 빠질 확률은 <b>${whole(drop)}%</b>예요.</p>`}
       ${isIndex || t.events ? "" : `<p class="sub">이 종목의 실적 발표일은 여기 안 나와요. 발표 앞뒤로 크게 움직이니, 사기 전에 증권사 앱에서 날짜를 확인하세요.</p>`}
-      <p class="big">${usd(b.c[b.n - 1])} <small class="${tone(ch)}">${pct(ch)}</small></p>
+      <p class="big sheet-price">${usd(b.c[b.n - 1])} <small class="${tone(ch)}">${pct(ch)}</small></p>
       <p class="sub">${day(b.d[b.n - 1])} 종가${t.live ? `, ${clock(t.live.at)} 장중 참고가 ${usd(t.live.price)}` : ""}. ${isIndex ? "점은 월말 점검 결과(초록 = 200일선 위, 주황 = 아래)" : b.profile.gate ? "50일선 위에 있을 때만 새로 사요" : "50일선은 참고용이에요. 이 종목은 사는 조건으로 쓰지 않아요"}</p>
       <div data-chart></div>
       <h3>얼마나 살까</h3>
