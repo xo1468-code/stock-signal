@@ -288,18 +288,18 @@
   function renderHero() {
     const risk = riskNow(), k = market(), todos = views.filter(v => v.todo).sort((a, b) => !!b.todo.urgent - !!a.todo.urgent), stale = DATA.date < k.expected;
     const free = !todos.length && !risk.over, say = free ? moodText() : null;   // 할 일이 있으면 그것만 보이게 한다
-    const open = when(k.nextOpen), next = when(k.nextUpdate);
+    const open = when(k.nextOpen);
     $("#insight").innerHTML = glue((free ? (say ? `<p class="hook">${say[1]}</p><p>${say[2]}</p>` : "") + gauge() + notable() : "")
-      + more("when", "언제 보면 돼요?", `<div class="rows"><div><span>오전 10시 이후</span><span>새 결과가 나와 있어요</span></div><div><span>저녁부터 밤 ${open.time} 전</span><span><b>보고 주문하기</b></span></div><div><span>장이 열려 있는 밤</span><span>안내는 그대로예요</span></div></div>
+      + more("when", "언제 보면 돼요?", `<div class="rows"><div><span>오전 10시 이후</span><span>새 안내가 나와 있어요</span></div><div><span>저녁부터 밤 ${open.time} 전</span><span><b>보고 주문하기</b></span></div><div><span>장이 열려 있는 밤</span><span>안내는 그대로예요</span></div></div>
       <p>미국장이 끝난 가격으로 하루 한 번 계산해요. 장중 가격은 계속 흔들려서, 거기에 맞추면 괜히 사고팔게 되거든요.</p>
       <p class="sub">'하루' 추천만 달라요. 새벽 마감 직전에 사는 방식이라 화면에 나온 시간을 따르세요.</p>`));
     $("#hero").classList.toggle("act", todos.length > 0);
     $("#headline").textContent = todos.length > 1 ? `오늘 할 일 ${todos.length}가지` : todos.length ? todos[0].todo.head : risk.over ? "계좌 위험이 한도를 넘었어요" : say ? say[0] : "오늘 급하게 할 일은 없어요";
-    const timing = k.open ? `지금 장이 열려 있으니 이 안내대로 바로 하면 돼요. 새 결과는 ${next.day}에 나와요.`
-      : DATA.date < k.closed ? "방금 장이 끝났어요. 새 결과는 오전 10시 전에 나와요." : `${open.day} ${open.time}에 장이 열리기 전까지 보면 돼요.`;
+    const timing = k.open ? `지금 미국장이 열려 있어요. 이대로 바로 하면 돼요.`
+      : DATA.date < k.closed ? "방금 미국장이 끝났어요. 새 안내는 오전 10시 전에 나와요." : `${open.day} ${open.time} 전에 한 번만 보면 돼요.`;
     $("#asof").innerHTML = stale
       ? `${day(DATA.date)} 종가까지만 반영됐어요. 자동 갱신이 늦어지고 있으니 <a href="${RUN_URL}" target="_blank" rel="noopener">지금 다시 계산</a>을 눌러주세요.`
-      : `${day(DATA.date)} 미국장이 끝난 가격으로 계산했어요. ${timing}`;
+      : `${timing} <small>${day(DATA.date)} 가격 기준</small>`;
     $("#todo").innerHTML = todos.map(({ todo, i }) => `<div class="todo">
       ${todos.length > 1 ? `<b>${esc(todo.head)}</b>` : ""}<p>${esc(todo.why)}</p>
       ${demo ? "" : `<div class="acts"><button type="button" data-act="${todo.act}" data-i="${i}" data-todo>${todo.label}</button>${todo.alt ? `<button type="button" class="ghost" data-act="${todo.alt[0]}" data-i="${i}">${todo.alt[1]}</button>` : ""}</div>`}</div>`).join("")
@@ -315,35 +315,29 @@
       fear: ["다들 겁먹은 날이에요", "무서워서 팔기엔 아까운 때예요", `공포지수가 ${commas(m.vix, 0)}까지 올랐어요. 이런 날 S&amp;P500을 샀다면 1년 뒤 ${n(M.fear.year)} 올라 있었어요. 평소에는 ${whole(M.any.year)}번이에요.`],
       fall: [`시장이 하루에 ${share(-m.day)} 빠졌어요`, "놀라서 팔 이유는 아니에요", `이렇게 빠진 날에 사도 한 달 뒤 ${n(M.fall.month)} 올랐어요. 평소(${whole(M.any.month)}번)와 비슷해요. 내 손절선만 지키세요.`],
       rise: [`시장이 하루에 ${share(m.day)} 올랐어요`, "급하게 따라 살 이유는 없어요", `이렇게 오른 날에 사면 한 달 뒤 ${n(M.rise.month)} 올랐어요. 평소(${whole(M.any.month)}번)와 비슷해요.`],
-      edge: ["시장이 갈림길에 있어요", "산다면 화면에 나온 수량까지만 사세요", `${share(-m.toRisk)} 더 빠지면 위험 구간, ${share(m.toCalm)} 오르면 양호 구간이에요.`],
-      below: ["아직은 조심할 때예요", "새로 산다면 평소보다 적게 사세요", `지금은 위험 구간이에요. ${share(m.toRisk)} 오르면 갈림길로 올라와요.`],
+      edge: ["시장이 갈림길에 있어요", "살 거면 아래에 나온 만큼만 사세요", `시장이 ${share(-m.toRisk)} 더 빠지면 '위험'으로 넘어가요.`],
+      below: ["아직은 조심할 때예요", "새로 산다면 평소보다 적게 사세요", `시장이 ${share(m.toRisk)} 오르면 '위험'에서 벗어나요.`],
       top: ["시장이 최고가 근처예요", "비싸 보여도 겁낼 이유는 아니에요", `최고가 근처에서 산 S&amp;P500은 1년 뒤 ${n(M.top.year)} 올라 있었어요. 아무 날이나 사면 ${whole(M.any.year)}번이에요.`],
-      above: ["시장 흐름은 좋은 편이에요", "서둘러 팔 이유는 없어요", `지금은 양호 구간이에요. ${share(-m.toCalm)} 빠지면 갈림길로 내려와요.`],
+      above: ["시장 흐름은 좋은 편이에요", "서둘러 팔 이유는 없어요", `시장이 ${share(-m.toCalm)} 빠지기 전까지는 '좋음'이에요.`],
     }[m.key];
   }
   // 시장 위치 막대와 근거. 막대는 200일 평균 대비 −10%에서 +15%까지
-  const ZONE = { risk: "위험", edge: "갈림길", calm: "양호" };
+  const ZONE = { risk: "위험", edge: "갈림길", calm: "좋음" };
   function gauge() {
     const m = E.mood(DATA.market), M = E.MOOD;
     if (!m) return "";
     const LO = -0.10, HI = 0.15, at = v => (Math.min(HI, Math.max(LO, v)) - LO) / (HI - LO) * 100, x = at(m.gap), w = [at(-M.edge), at(M.edge) - at(-M.edge), 100 - at(M.edge)];
-    const why = {
-      fear: `공포지수가 30을 넘은 706일을 봤어요. S&amp;P500이 1년 뒤 올라 있던 비율은 ${whole(M.fear.year)}%, 아무 날이나 사면 ${whole(M.any.year)}%였어요.`,
-      fall: `S&amp;P500이 하루에 2% 넘게 빠진 339일을 봤어요. 한 달 뒤 올라 있던 비율은 ${whole(M.fall.month)}%, 아무 날이나 사면 ${whole(M.any.month)}%였어요.`,
-      rise: `S&amp;P500이 하루에 2% 넘게 오른 275일을 봤어요. 한 달 뒤 올라 있던 비율은 ${whole(M.rise.month)}%, 아무 날이나 사면 ${whole(M.any.month)}%였어요.`,
-      top: `S&amp;P500이 최고가에서 1% 안에 있던 2,470일을 봤어요. 1년 뒤 올라 있던 비율은 ${whole(M.top.year)}%, 아무 날이나 사면 ${whole(M.any.year)}%였어요.`,
-    }[m.key];
+    const n = p => `100번 중 ${whole(p)}번`, when = { risk: "위험할 때 샀다면", edge: "갈림길에서 샀다면", calm: "좋을 때 샀다면" };
     return `<div class="where" style="--x:${x.toFixed(1)}%;--z:${w.map(v => v.toFixed(1) + "fr").join(" ")}">
-      <p class="sub">지금 시장 위치: 나스닥100이 최근 200일 평균보다</p>
-      <p class="now ${x < 20 ? "l" : x > 80 ? "r" : ""}"><b>지금 ${pct(m.gap)}</b></p>
+      <p class="now ${x < 12 ? "l" : x > 88 ? "r" : ""}"><b>지금 여기</b></p>
       <div class="track" aria-hidden="true">${E.ZONES.map(z => `<i class="${z.key}${z.key === m.zone ? " on" : ""}"></i>`).join("")}</div>
-      <div class="zones">${E.ZONES.map(z => `<span class="${z.key === m.zone ? "on" : ""}">${ZONE[z.key]}<b>${Math.round(1 / z.drop)}번에 1번</b></span>`).join("")}</div>
-      <p class="sub">거기서 샀을 때 한 달 안에 10% 넘게 빠진 횟수예요.</p></div>
-      ${more("mood", "근거 보기", `<div class="rows"><div><span>나스닥100 ETF 지금 가격</span><span><b>${usd(m.now)}</b></span></div><div><span>최근 200일 평균</span><span><b>${usd(m.line)}</b></span></div><div><span>평균과의 차이</span><span><b>${pct(m.gap)}</b></span></div></div>
-      <p><b>왜 200일 평균으로 보나요?</b> 평균보다 많이 내려가 있을 때 크게 빠지는 일이 훨씬 잦았어요. 평균에서 위아래 ${whole(M.edge)}% 안이면 갈림길로 봐요.</p>
-      <div class="rows"><div><span>한 달 안에 10% 넘게 빠진 비율</span><span><b>1999년부터</b> · 2010년부터</span></div>${E.ZONES.map(z => `<div><span>${ZONE[z.key]} <small>${commas(z.days, 0)}일</small></span><span><b>${whole(z.drop)}%</b> · ${whole(z.late)}%</span></div>`).join("")}</div>
-      ${why ? `<p><b>오늘 한마디의 근거.</b> ${why} 1993년부터의 기록이에요.</p>` : ""}
-      <p class="sub">구간마다 따로 잰 숫자라 더해도 100%가 되지 않아요. 위험 33%라면 나머지 67%는 그만큼 빠지지 않았다는 뜻이에요. 1999년부터의 숫자는 닷컴과 리먼 폭락이 들어 있어 더 커요. 지난 기록일 뿐, 이번에도 그렇다는 뜻은 아니에요.</p>
+      <div class="zones">${E.ZONES.map(z => `<span class="${z.key === m.zone ? "on" : ""}">${ZONE[z.key]}</span>`).join("")}</div></div>
+      ${more("mood", "왜 그렇게 봐요?", `<p><b>시장이 평소보다 내려앉아 있는지 봤어요.</b> 미국 대표 기술주 100개를 묶은 나스닥100으로 재요.</p>
+      <div class="rows"><div><span>지금 가격</span><span><b>${usd(m.now)}</b></span></div><div><span>지난 200일 평균 가격</span><span><b>${usd(m.line)}</b></span></div><div><span>평균보다</span><span><b>${share(Math.abs(m.gap))} ${m.gap < 0 ? "낮아요" : "높아요"}</b></span></div></div>
+      <p>평균보다 ${whole(M.edge)}% 넘게 낮으면 '위험', ${whole(M.edge)}% 넘게 높으면 '좋음', 그 사이가 '갈림길'이에요.</p>
+      <p><b>평균보다 낮을 때 사면 크게 잃는 일이 많았어요.</b> 나스닥100을 샀을 때 한 달 안에 10% 넘게 빠진 적은 이만큼이에요.</p>
+      <div class="rows">${E.ZONES.map(z => `<div><span>${when[z.key]}</span><span><b>${n(z.drop)}</b></span></div>`).join("")}</div>
+      <p class="sub">1999년부터의 기록이에요. 닷컴과 리먼 폭락을 빼고 2010년부터만 보면 차례로 ${E.ZONES.map(z => `${whole(z.late)}번`).join(", ")}이에요. 이번에도 꼭 그렇다는 뜻은 아니에요.</p>
       <div class="acts"><button type="button" data-find="QQQ">나스닥100 차트 보기</button></div>`)}`;
   }
   // 오늘 눈여겨볼 것: 내 주식 중 손절선에 가장 가까운 것, 시장 전체 분위기, 가장 크게 움직인 종목
