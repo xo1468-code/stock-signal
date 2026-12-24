@@ -251,3 +251,6 @@ label small { font-size: 13px }
 .where i.on { background: var(--sub) } .where i.risk.on { background: var(--warn) }
 .where .zones { margin: 6px 0 } .where .zones span { text-align: center; font-size: 14px; color: var(--sub); white-space: nowrap }
 .where .zones .on { color: var(--ink); font-weight: 700 }
+.goals { margin-top: 12px } .goals > div { display: grid; grid-template-columns: 1fr auto 52px; gap: 10px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums } .goals > p { text-align: right } .goals > div > b { text-align: right }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px } .chips span { font-size: 14px; font-weight: 600; padding: 4px 10px; border: 1px solid var(--line); border-radius: 99px }
+.plot .l-hope { stroke: var(--up) } .plot .hope { fill: var(--up); opacity: .1; stroke: none } .plot .cloud { fill: var(--sub); opacity: .16; stroke: none }

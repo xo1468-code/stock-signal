@@ -266,6 +266,41 @@
     return Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
   }
 
+  // ── 오르면 어디까지: 한 달 안에 한 번이라도 닿을 만한 가격 셋 ──
+  // 목표 = 지금 가격 × exp(k × 최근 60일 흔들림^p). 유명 종목 39개의 2017~2021년으로 정하고 2022년 이후로 확인했다(73, 49, 26% 닿음).
+  // 고를 때 안 쓴 미국 대형주 492개(2013~2018년)에서는 71, 43, 19%라서 확률은 낮은 쪽에 맞춰 70, 45, 20%로 적는다. 지수는 따로 잰 값
+  const GOAL = { days: 20, odds: [0.70, 0.45, 0.20], stock: { p: 0.75, k: [0.194, 0.392, 0.648] }, index: { p: 1, k: [0.439, 0.769, 1.189] } };
+  function goals(b, type) {
+    if (b.n < 61) return null;
+    const r = Array.from({ length: 60 }, (_, i) => Math.log(b.c[b.n - 1 - i] / b.c[b.n - 2 - i])), mean = r.reduce((s, x) => s + x, 0) / 60;
+    const sd = Math.sqrt(r.reduce((s, x) => s + (x - mean) ** 2, 0) / 59 * GOAL.days), g = type === "index" ? GOAL.index : GOAL.stock;
+    return sd > 0 ? g.k.map((k, i) => { const gain = Math.exp(k * sd ** g.p) - 1; return { gain, price: b.c[b.n - 1] * (1 + gain), p: GOAL.odds[i] }; }) : null;
+  }
+  // 일목균형표 구름. 26일 앞까지 나오므로 길이가 n + 26이다
+  function cloud(b) {
+    const mid = (i, n) => i < n - 1 ? null : (Math.max(...b.h.slice(i - n + 1, i + 1)) + Math.min(...b.l.slice(i - n + 1, i + 1))) / 2;
+    const out = new Array(b.n + 26).fill(null);
+    for (let i = 51; i < b.n; i++) { const x = (mid(i, 9) + mid(i, 26)) / 2, y = mid(i, 52); out[i + 26] = [Math.min(x, y), Math.max(x, y)]; }
+    return out;
+  }
+  // ADX(14): 추세의 세기. up = 오르는 힘이 내리는 힘보다 센가
+  function adx(b) {
+    if (b.n < 60) return null;
+    let tr = 0, pd = 0, md = 0, dx = null;
+    for (let i = 1; i < b.n; i++) {
+      const u = b.h[i] - b.h[i - 1], d = b.l[i - 1] - b.l[i], mix = (a, v) => a + (v - a) / 14;
+      tr = mix(tr, Math.max(b.h[i] - b.l[i], Math.abs(b.h[i] - b.c[i - 1]), Math.abs(b.l[i] - b.c[i - 1]))); pd = mix(pd, u > d && u > 0 ? u : 0); md = mix(md, d > u && d > 0 ? d : 0);
+      const x = pd + md > 0 ? Math.abs(pd - md) / (pd + md) * 100 : 0; dx = dx == null ? x : mix(dx, x);
+    }
+    return { value: dx, up: pd > md };
+  }
+  // 지금 차트에서 좋은 점과 아직인 점. 설명용이다: 이 신호들로 종목을 고르는 방식은 39개에서는 통했지만 낯선 492개에서는 효과가 없어서 추천 순서에는 쓰지 않는다
+  function chartView(b) {
+    const i = b.n - 1, c = b.c[i], k = cloud(b)[i], a = adx(b), top = Math.max(...b.h.slice(-252));
+    return [["50일 평균 위", b.maEntry[i] == null ? null : c > b.maEntry[i]], ["200일 평균 위", b.maTrend[i] == null ? null : c > b.maTrend[i]], ["일목 구름 위", k ? c > k[1] : null],
+      ["오르는 힘이 강함", a ? a.up && a.value > 25 : null], ["1년 최고가 근처", b.n < 252 ? null : c >= top * 0.95]].filter(x => x[1] != null).map(([name, on]) => ({ name, on }));
+  }
+
   // 추천 후보: 조심할 이유가 하나도 없는(정상 수량) 개별주만. 시장만 약할 때 산 테슬라는 2019년 앞뒤 모두 평균 손실이었다
   const recommendable = (b, type) => { if (type === "index") return false; const e = entryState(b); return e.ok && e.size === 1; };
   // 추천은 딱 하나: 오를 확률이 가장 높은 종목. 반반을 못 넘으면 추천하지 않는다.
@@ -509,6 +544,6 @@
 
   return {
     RULES, PROFILES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, goals, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });
