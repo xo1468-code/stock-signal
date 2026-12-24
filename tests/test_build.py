@@ -122,7 +122,7 @@ class Search(unittest.TestCase):
                 raise RuntimeError("Too Many Requests")
             return self.ROWS
         rows, files = self.run_search(fetch, lambda t: {})
-        self.assertEqual(([r[0] for r in rows], files), (["KO", "NKE", "SPY"], ["KO", "NKE", "SPY", "search"]))
+        self.assertEqual(([r[0] for r in rows], files), (["KO", "NKE", "SPY"], ["KO", "NKE", "SPY", "pulse", "search"]))
         self.assertEqual((asked.count("KO"), asked.count("NKE")), (1, 2))
 
     def test_3배_상품은_런던_시세를_받고_오늘의_시장에서는_뺀다(self):
