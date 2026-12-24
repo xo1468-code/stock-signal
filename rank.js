@@ -5,7 +5,7 @@ const fs = require("fs"), path = require("path"), E = require("./static/engine.j
 function rank(rows, market) {
   return rows.filter(x => x.type !== "index").map(x => {
     const b = E.prepare(x.bars, { ticker: x.ticker, market, events: x.events });
-    return { ticker: x.ticker, name: x.name, type: x.type, date: b.d[b.n - 1], odds: E.upOdds(b, x.type), drop: E.dropOdds(b), jump: E.jumpOdds(b), night: E.nightScore(b), next: b.earnings, goals: E.goals(b, x.type), ok: E.recommendable(b, x.type) };
+    return { ticker: x.ticker, name: x.name, type: x.type, date: b.d[b.n - 1], odds: E.upOdds(b, x.type), drop: E.dropOdds(b), jump: E.jumpOdds(b), night: E.nightScore(b), next: b.earnings, goals: E.goals(b, x.type), far: E.goals(b, x.type, 60), ok: E.recommendable(b, x.type) };
   });
 }
 

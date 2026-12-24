@@ -269,11 +269,13 @@
   // ── 오르면 어디까지: 한 달 안에 한 번이라도 닿을 만한 가격 셋 ──
   // 목표 = 지금 가격 × exp(k × 최근 60일 흔들림^p). 유명 종목 39개의 2017~2021년으로 정하고 2022년 이후로 확인했다(73, 49, 26% 닿음).
   // 고를 때 안 쓴 미국 대형주 492개(2013~2018년)에서는 71, 43, 19%라서 확률은 낮은 쪽에 맞춰 70, 45, 20%로 적는다. 지수는 따로 잰 값
-  const GOAL = { days: 20, odds: [0.70, 0.45, 0.20], stock: { p: 0.75, k: [0.194, 0.392, 0.648] }, index: { p: 1, k: [0.439, 0.769, 1.189] } };
-  function goals(b, type) {
+  // 석 달(60거래일)도 같은 방법: 2022년 이후 71, 47, 25%, 낯선 492개 70, 42, 17%
+  const GOAL = { odds: [0.70, 0.45, 0.20], 20: { stock: { p: 0.75, k: [0.194, 0.392, 0.648] }, index: { p: 1, k: [0.439, 0.769, 1.189] } },
+    60: { stock: { p: 0.75, k: [0.261, 0.508, 0.814] }, index: { p: 1, k: [0.532, 0.859, 1.328] } } };
+  function goals(b, type, days = 20) {
     if (b.n < 61) return null;
     const r = Array.from({ length: 60 }, (_, i) => Math.log(b.c[b.n - 1 - i] / b.c[b.n - 2 - i])), mean = r.reduce((s, x) => s + x, 0) / 60;
-    const sd = Math.sqrt(r.reduce((s, x) => s + (x - mean) ** 2, 0) / 59 * GOAL.days), g = type === "index" ? GOAL.index : GOAL.stock;
+    const sd = Math.sqrt(r.reduce((s, x) => s + (x - mean) ** 2, 0) / 59 * days), g = GOAL[days][type === "index" ? "index" : "stock"];
     return sd > 0 ? g.k.map((k, i) => { const gain = Math.exp(k * sd ** g.p) - 1; return { gain, price: b.c[b.n - 1] * (1 + gain), p: GOAL.odds[i] }; }) : null;
   }
   // 일목균형표 구름. 26일 앞까지 나오므로 길이가 n + 26이다
@@ -319,11 +321,13 @@
   // 큰 수익형: 최근 250밤 중 3% 넘게 오른 밤이 가장 많았던 종목. 2017년부터 2,260밤 동안 평균 +0.19%, 오른 날 53%,
   // 3% 넘게 오른 밤 10%, 3% 넘게 내린 밤 9%, 가장 나빴던 날 −21.4%. 최근 2년 반은 평균 +0.17%였다
   const NIGHT_BIG = { move: 0.03, min: 0.05, win: 0.53, gain: 0.0019, worst: 0.214, up: 0.10, down: 0.09 };
+  // 잘 풀리면 = 상위 20%에 드는 결과. 최근 250밤의 상위 20% 선은 다음 날에도 안정형 20%, 큰 수익형 19%가 넘었다
+  const BEST = 0.20;
   function nightScore(b) {
     if (b.n < NIGHT.days + 1) return null;
     const r = Array.from({ length: NIGHT.days }, (_, k) => b.o[b.n - 1 - k] / b.c[b.n - 2 - k] - 1), mean = r.reduce((s, x) => s + x, 0) / r.length;
     const sd = Math.sqrt(r.reduce((s, x) => s + (x - mean) ** 2, 0) / (r.length - 1));
-    return sd > 0 ? { score: mean / sd, gain: NIGHT.gain[mean > NIGHT.lively ? 1 : 0], up: r.filter(x => x >= NIGHT_BIG.move).length / r.length, down: r.filter(x => x <= -NIGHT_BIG.move).length / r.length } : null;
+    return sd > 0 ? { score: mean / sd, gain: NIGHT.gain[mean > NIGHT.lively ? 1 : 0], best: r.slice().sort((a, b) => b - a)[Math.floor(r.length * BEST)], up: r.filter(x => x >= NIGHT_BIG.move).length / r.length, down: r.filter(x => x <= -NIGHT_BIG.move).length / r.length } : null;
   }
   const pickNight = xs => xs.filter(x => x.free && x.night && x.night.score > 0).sort((a, b) => b.night.score - a.night.score)[0] || null;
   const pickNightBig = xs => xs.filter(x => x.free && x.night && x.night.up >= NIGHT_BIG.min).sort((a, b) => b.night.up - a.night.up)[0] || null;
@@ -343,8 +347,8 @@
 
   // 아무 날에나 사서 3년 둔 결과. 비교할 수 있게 둘 다 1999년 3월부터 잰다 (배당 포함). jump = 50% 넘게 오른 비율, drop = 30% 넘게 빠진 비율
   // 개별주는 지금까지 살아남은 회사만 남아 있어 3년 성적이 부풀려지므로 고르지 않는다
-  const YEARS3 = { win: 0.81, gain: 0.32, worst: 0.43, jump: 0.28, drop: 0.04 };          // 안정형: S&P500(SPY)
-  const YEARS3_BIG = { win: 0.84, gain: 0.44, worst: 0.79, jump: 0.53, drop: 0.08 };      // 큰 수익형: 나스닥100(QQQ)
+  const YEARS3 = { win: 0.81, gain: 0.32, best: 0.57, worst: 0.43, jump: 0.28, drop: 0.04 };          // 안정형: S&P500(SPY)
+  const YEARS3_BIG = { win: 0.84, gain: 0.44, best: 0.80, worst: 0.79, jump: 0.53, drop: 0.08 };      // 큰 수익형: 나스닥100(QQQ)
 
   // ── 오늘의 시장: 지금 상황에서 가장 중요한 한 가지 ──
   // 숫자는 S&P500을 1993년부터(공포, 급락, 급등, 최고가), 나스닥100을 1999년부터(200일 평균) 매일 그다음 날 산 결과.
@@ -544,6 +548,6 @@
 
   return {
     RULES, PROFILES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, goals, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, BEST, goals, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

@@ -372,8 +372,17 @@ test("하루짜리 시간표: 서머타임, 일찍 닫는 날, 연휴", () => {
   assert.deepEqual(kst("2027-07-01"), ["2027-07-03T05:00", "2027-07-06T22:30"]);
 });
 
+test("잘 풀리면: 석 달 목표는 한 달보다 멀고, 하룻밤 최상은 250밤 중 50번이 넘은 값이다", () => {
+  const b = flat(300, Array.from({ length: 80 }, (_, i) => [100 + i % 3, 104, 98, 101 + i % 4]));
+  const near = E.goals(b, "stock"), far = E.goals(b, "stock", 60);
+  near.forEach((x, i) => { assert.ok(far[i].price > x.price && x.price > b.c[b.n - 1]); assert.equal(far[i].p, x.p); });
+  const r = Array.from({ length: 250 }, (_, k) => b.o[b.n - 1 - k] / b.c[b.n - 2 - k] - 1), top = E.nightScore(b).best;
+  assert.ok(r.filter(x => x > top).length <= 50 && r.filter(x => x >= top).length > 50);
+  assert.ok(E.YEARS3.best > E.YEARS3.gain && E.YEARS3_BIG.best > E.YEARS3_BIG.gain);
+});
+
 test("추천 후보 요약은 화면과 같은 엔진으로 계산하고 지수는 뺀다", () => {
   const { rank } = require("../rank.js"), up = flat(300, [[100, 102, 100, 101]]);
   const got = rank([{ ticker: "NVDA", name: "엔비디아", type: "stock", bars: raw(up) }, { ticker: "QQQ", name: "나스닥100", type: "index", bars: raw(up) }], null);
-  assert.deepEqual(got, [{ ticker: "NVDA", name: "엔비디아", type: "stock", date: up.d[up.n - 1], odds: E.upOdds(up, "stock"), drop: E.dropOdds(up), jump: E.jumpOdds(up), night: E.nightScore(up), next: null, goals: E.goals(up, "stock"), ok: true }]);
+  assert.deepEqual(got, [{ ticker: "NVDA", name: "엔비디아", type: "stock", date: up.d[up.n - 1], odds: E.upOdds(up, "stock"), drop: E.dropOdds(up), jump: E.jumpOdds(up), night: E.nightScore(up), next: null, goals: E.goals(up, "stock"), far: E.goals(up, "stock", 60), ok: true }]);
 });
