@@ -1,7 +1,7 @@
 # 종목 찾기 목록. 한 줄에 하나:  티커  [지수]  # 한글 이름 | 영어 이름과 별명
 # 여기 있는 종목은 화면의 '종목 찾기'에서 검색돼요. 추천 한 종목을 고를 때는 쓰지 않아요 (그건 watchlist.txt의 '후보').
 # '지수'는 QQQ, SPY처럼 시장 전체를 담은 ETF에만 붙이세요. 2배, 3배 상품은 이 규칙이 맞지 않아 넣지 않았어요.
-# 예외는 TSL3 하나. '3배 TSLA'라고 적으면 런던 시세를 받고, 살지 팔지는 테슬라로 판단해요.
+# 예외는 런던의 TSL3와 ELON. '3배 TSLA'라고 적으면 런던 시세를 받고, 살지 팔지는 원래 주식(테슬라)으로 판단해요.
 
 A       # 애질런트 | Agilent Technologies
 AAL     # 아메리칸항공 | American Airlines
@@ -206,6 +206,7 @@ EG      # 에버레스트 | Everest Group
 EIX     # 에디슨인터내셔널 | Edison International
 EL      # 에스티로더 | Estée Lauder Companies 에스티 로더 맥 조말론
 ELF     # 엘프뷰티 | e.l.f. Beauty
+ELON 3배 SPCX  # 스페이스X 3배 | Leverage Shares 3x SpaceX 일론 일론머스크 영국 런던 레버리지
 ELV     # 엘리번스헬스 | Elevance Health
 EME     # 엠코그룹 | Emcor
 EMR     # 에머슨 | Emerson Electric
@@ -542,7 +543,7 @@ SOFI    # 소파이 | SoFi
 SOLV    # 솔벤텀 | Solventum
 SONY    # 소니 | Sony
 SOUN    # 사운드하운드 | SoundHound
-SPCX    # 스페이스X | SpaceX 스페이스엑스 스엑
+SPCX    # 스페이스X | SpaceX 스페이스엑스 스엑 일론머스크
 SPG     # 사이먼프로퍼티 | Simon Property Group
 SPGI    # S&P글로벌 | S&P Global
 SPOT    # 스포티파이 | Spotify
@@ -588,7 +589,7 @@ TRV     # 트래블러스 | Travelers Companies
 TSCO    # 트랙터서플라이 | Tractor Supply
 TSEM    # 타워세미컨덕터 | Tower Semiconductor 반도체
 TSL3 3배 TSLA  # 테슬라 3배 | 3TSL Leverage Shares 3x Tesla 영국 런던 레버리지
-TSLA    # 테슬라 | Tesla, Inc. 테슬라모터스
+TSLA    # 테슬라 | Tesla, Inc. 테슬라모터스 일론머스크
 TSM     # TSMC | Taiwan Semiconductor 대만반도체
 TSN     # 타이슨푸드 | Tyson Foods
 TT      # 트레인테크놀로지스 | Trane Technologies

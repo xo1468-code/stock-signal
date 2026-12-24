@@ -415,6 +415,7 @@ test("3배 환산: 제자리면 깎이고, 되돌려 계산하면 같은 값이 
   assert.ok(E.x3Move(b, 1, 20) < 1 && E.x3Move(b, 1.1, 1) > 1.29 && E.x3Move(b, 1.1, 1) < 1.331);
   near(E.x3Move(b, E.x3Need(b, 1.5, 20), 20), 1.5);
   const p = E.x3Odds(b); assert.ok(p > 0 && p < 1);
+  const y = flat(100, []); near(E.x3Odds(y, 20), 200 * 0.42 / ((y.n - 20) / 20 + 200));   // 갓 상장한 주식은 신규 상장주의 값에 가깝게
 });
 test("런던장 시간: 서머타임, 휴장일, 단축 거래일", () => {
   const at = s => E.london(new Date(s)), next = s => at(s).nextOpen.toISOString().slice(0, 16);

@@ -265,8 +265,9 @@ label { font-size: 15px; font-weight: 600; display: grid; gap: 6px } label small
 #lineup button { flex: 0 0 88px; flex-direction: column; gap: 6px; justify-content: flex-start; padding: 6px 4px; border-radius: 16px; background: none; font-size: 13px; font-weight: 500; line-height: 1.3 } #lineup .shot { width: 76px; height: 52px; margin: 0 }
 /* 종목 찾기 */
 #find { display: block; margin-top: 18px; scroll-margin-top: 0 } #q { font-size: 19px; min-height: 56px; border-radius: 18px; padding-inline: 18px; background: var(--tile) }
-#found > p { margin-top: 12px } #found .tick { grid-template-columns: 14px 1fr auto; align-items: center } #found .tick:first-child { border: 0; margin-top: 6px } #found .tick i { width: 14px; height: 14px; border-radius: 50%; background: var(--c) } #found .tick .r { color: var(--sub); font-size: 15px }
+:is(#found, .picks) > p { margin-top: 12px } :is(#found, .picks) .tick { grid-template-columns: 14px 1fr auto; align-items: center } :is(#found, .picks) .tick:first-child { border: 0; margin-top: 6px } :is(#found, .picks) .tick i { width: 14px; height: 14px; border-radius: 50%; background: var(--c) } :is(#found, .picks) .tick .r { color: var(--sub); font-size: 15px }
 
 #toast { position: fixed; z-index: 9; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 13px 20px; border-radius: 99px; font-size: 15px; font-weight: 600; width: max-content; max-width: calc(100vw - 40px); opacity: 0; pointer-events: none; transition: opacity .2s }
 #toast.on { opacity: 1 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important } }
+.picks > p { font-weight: 400 } .chosen { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; border-radius: 18px; background: var(--tile) } .chosen i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); flex: none } .chosen b { flex: 1; font-size: 19px; letter-spacing: -.02em }

@@ -116,11 +116,12 @@
     const [index, market, cands, names, lever, pulse] = await Promise.all([get("index"),
       soft("market", null),      // 없으면 가격만으로 판단한다
       soft("candidates", []),    // 없으면 관심종목 안에서만 추천한다
-      soft("search", []),        // 없으면 종목 찾기만 숨긴다
+      soft("search", []),        // 없으면 관심종목과 추천 후보만 찾을 수 있다
       soft("lever", []),         // 없으면 '하루'에서 개별주만 보여준다
       soft("pulse", null)]);     // 없으면 '오늘의 시장'에 분위기만 나온다
-    const search = names.map(([ticker, name, alias, type, of]) => ({ ticker, name, alias, type, of }));
     const list = await Promise.all(index.tickers.map(t => t.error ? t : read(t, market)));
+    const search = names.map(([ticker, name, alias, type, of]) => ({ ticker, name, alias, type, of }));
+    for (const t of [...list, ...cands]) if (!search.some(s => s.ticker === t.ticker)) search.push({ ticker: t.ticker, name: t.name, alias: "", type: t.type });
     DATA = { ...index, market, list, cands, search, pulse, lever, map: new Map(list.map(t => [t.ticker, t])), date: list.map(t => t.b ? t.b.d[t.b.n - 1] : "").sort().pop() };
     loadedAt = Date.now();
     await need(S.holdings.map(h => h.ticker));
@@ -586,10 +587,10 @@
     const g = (E.goals(b, u.type) || [])[2], best = g && v.px * E.x3Move(b, 1 + g.gain, MONTH), pl = best && v.pl + left * (best - v.px);
     const even = (v.cost - v.got) / left, need = v.pl < 0 && even > v.px ? E.x3Need(b, even / v.px, MONTH) : 0;
     const rows = [
-      row(`${un} ${usd(x.stop)} <small>아래 마감</small>`, "다음 런던장에서 전량 매도", `이때 ${esc(h.ticker)}는 약 ${usd(v.at(x.stop))}. ${un} 최고 종가 ${usd(x.top)}에서 10% 아래예요. 최고가가 오르면 같이 올라가요`),
+      row(`${un} ${usd(x.stop)} <small>아래 마감</small>`, "다음 런던장에서 전량 매도", `이때 ${esc(h.ticker)} 가격은 약 ${usd(v.at(x.stop))}. ${un} 최고 종가 ${usd(x.top)}에서 10% 아래예요. 최고가가 오르면 같이 올라가요`),
       row("파는 시간", "한국시간 오후 5시부터 새벽 1시 30분", "런던장이에요. 여름에는 한 시간씩 빨라요"),
-      row("더 사고 싶을 때", `${esc(h.ticker)} 말고 ${un}로`, `물타기는 하지 마세요. ${un}가 제자리로 와도 ${esc(h.ticker)}는 본전이 안 될 수 있어요`),
-      b.earnings && b.toEarnings[b.n - 1] <= 15 ? row(`${day(b.earnings)} <small>${un} 실적</small>`, "발표 전에 절반은 파는 게 안전해요", `실적 다음 날 테슬라는 평균 8% 움직였어요. 3배면 23%쯤이에요`) : "",
+      row("더 사고 싶을 때", `${esc(h.ticker)} 말고 ${un}로`, `물타기는 하지 마세요. ${un}가 제자리로 와도 이 상품은 본전이 안 될 수 있어요`),
+      b.earnings && b.toEarnings[b.n - 1] <= 15 ? row(`${day(b.earnings)} <small>${un} 실적</small>`, "발표 전에 절반은 파는 게 안전해요", `실적 다음 날 ${un}는 평균 ${share(b.profile.cushion, 0)} 움직였어요. 3배면 ${share(b.profile.cushion * 3, 0)}쯤이에요`) : "",
     ].join("");
     return pos(v, `${cardHead(v)}
       ${x.signal ? `<p class="warn">매도 신호가 나왔어요. '오늘' 탭 맨 위 안내를 확인하세요.</p>` : `<p class="hook">그대로 두세요</p>
@@ -602,10 +603,10 @@
       ${x.signal ? "" : `<dl class="next">${rows}</dl>`}${leverWhy(u)}`)}
       ${cardButtons(v)}${shotBox(`${v.name} 최근 반년 주가`)}`);
   }
-  const leverWhy = u => { const { hold, rule } = E.X3, r = (a, x, y) => `<div><span>${a}</span><span>${x}</span><b>${y}</b></div>`;
+  const leverWhy = u => { const young = u.b.n < 500, { hold, rule } = young ? E.X3.fresh : E.X3, r = (a, x, y) => `<div><span>${a}</span><span>${x}</span><b>${y}</b></div>`;
     return more("x3", "왜 10%에서 파나요?", `<p><b>오래 들수록 깎이는 상품이라서예요.</b> ${esc(u.name)}가 10% 빠졌다가 제자리로 와도 이 상품은 약 7% 손해예요.</p>
       <div class="goals">${r("1년 동안", "버티면", "규칙대로")}${r("반토막 넘게 날 확률", whole(hold.half) + "%", whole(rule.half) + "%")}${r("이익일 확률", whole(hold.win) + "%", whole(rule.win) + "%")}${r("잘 풀리면", pct(hold.best, 0), pct(rule.best, 0))}</div>
-      <p class="sub">이길 확률을 올려주는 규칙은 아니에요. 크게 잃는 걸 막아줘요. 2010년부터의 테슬라 시세로 3배 상품을 만들어 계산한 값이라(비용 연 12% 가정) 실제 TSL3 기록과는 조금 달라요.</p>`); };
+      <p class="sub">이길 확률을 올려주는 규칙은 아니에요. 크게 잃는 걸 막아줘요. ${young ? `${esc(u.name)}는 상장한 지 얼마 안 돼서, 에어비앤비·코인베이스 같은 신규 상장주 20개로` : "2010년부터의 테슬라 시세로"} 3배 상품을 만들어 계산한 값이에요(비용 연 12% 가정). 실제 상품 기록과는 조금 달라요.</p>`); };
 
   const soon = t => t.b.profile.cushion > 0 && t.b.toEarnings[t.b.n - 1] > 0 && t.b.toEarnings[t.b.n - 1] <= 15;   // 실적 발표가 3주 안쪽
   const fearText = t => t.b.profile.fear ? `VIX(지금 ${commas(t.b.vix[t.b.n - 1] || 0, 1)})가 ${t.b.profile.fear}을 넘으면 200일선 아래라도 전부 보유` : "";
@@ -785,13 +786,15 @@
     [/^(이더리움|도지|리플|솔라나|ibit|btc|eth|xrp)/, "코인은 다루지 않아요."],
     [/^(soxx|smh|xl[a-z]|jepi|jepq|qyld|arkk|vix)$/, "이 상품은 규칙이 맞는지 아직 확인하지 못해서 넣지 않았어요."],
   ];
-  function renderFound() {
-    const text = $("#q").value, q = plain(text), { xs, guess } = search(text), no = NOPE.find(([re]) => re.test(q));
-    $("#found").innerHTML = !q ? "" : xs.length
-      ? (guess ? `<p class="sub">혹시 이 종목인가요?</p>` : "") + xs.slice(0, 6).map(t => `<button type="button" class="tick" data-find="${esc(t.ticker)}" style="--c:${copyOf(t).color}"><i></i><b>${esc(t.name)} <small>${esc(t.ticker)}</small></b><span class="r">보기</span></button>`).join("")
-      : LEVERAGE.test(q) ? `<p>2배, 3배 ETF는 하루만 사고팔 때 써요. '오늘' 탭의 '하루'에 있어요.</p><div class="acts"><button type="button" data-go="ch-day">'하루'로 가기</button></div>`
+  // act: 눌렀을 때 할 일 (find 열어보기, pick 주식 추가에서 고르기)
+  function foundList(text, act, word) {
+    const q = plain(text), { xs, guess } = search(text), no = NOPE.find(([re]) => re.test(q));
+    return !q ? "" : xs.length
+      ? (guess ? `<p class="sub">혹시 이 종목인가요?</p>` : "") + xs.slice(0, 6).map(t => `<button type="button" class="tick" data-${act}="${esc(t.ticker)}" style="--c:${copyOf(t).color}"><i></i><b>${esc(t.name)} <small>${esc(t.ticker)}</small></b><span class="r">${word}</span></button>`).join("")
+      : LEVERAGE.test(q) ? `<p>2배, 3배 ETF는 하루만 사고팔 때 써요. '오늘' 탭의 '하루'에 있어요.</p>${act === "find" ? `<div class="acts"><button type="button" data-go="ch-day">'하루'로 가기</button></div>` : ""}`
       : `<p>${no ? no[1] : `못 찾았어요. 영어 이름이나 티커로도 쳐보세요. <span class="sub">미국 대형주와 인기 종목 ${DATA.search.length}개 안에서 찾아요.</span>`}</p>`;
   }
+  const renderFound = () => { $("#found").innerHTML = foundList($("#q").value, "find", "보기"); };
   $("#q").oninput = renderFound;
   $("#q").onfocus = () => setTimeout(() => $("#find").scrollIntoView(), 300);   // 키보드가 올라온 뒤에도 결과가 보이게 맨 위로
   $("#find").onsubmit = e => { e.preventDefault(); const b = $("#found [data-find]"); if (b) { $("#q").blur(); find(b.dataset.find); } };
@@ -1010,10 +1013,11 @@
 
   function editForm(i = -1, init = {}) {
     const h = i < 0 ? { date: lastSession(), ...init } : S.holdings[i];
-    const known = new Map([...DATA.list, ...DATA.cands, ...DATA.search.filter(t => t.ticker === h.ticker || t.type === "lever")].map(t => [t.ticker, t.name])), options = [...new Set([...(h.ticker ? [h.ticker] : []), ...known.keys()])];
+    const of = id => DATA.search.find(t => t.ticker === id) || { ticker: id, name: id, alias: "" };
+    const chosen = id => { const t = of(id); return `<div class="chosen" style="--c:${copyOf(t).color}"><i></i><b>${esc(t.name)} <small>${esc(id)}</small></b><button type="button" class="link" data-again>바꾸기</button></div>`; };
     let asked = "";
     const f = openForm(i < 0 ? "주식 추가" : "주식 수정", `
-      <label class="full" for="f-ticker">종목<select id="f-ticker" name="ticker">${options.map(o => `<option value="${esc(o)}"${o === h.ticker ? " selected" : ""}>${esc(known.has(o) ? `${known.get(o)} (${o})` : o)}</option>`).join("")}</select>${DATA.search.length && i < 0 ? "<small>여기 없는 종목은 '종목' 탭에서 찾은 다음 추가하세요</small>" : ""}</label>
+<div class="full stockpick"><input type="hidden" id="f-ticker" name="ticker" value="${esc(h.ticker || "")}"><label for="f-q"${h.ticker ? " hidden" : ""}>종목<input id="f-q" type="search" placeholder="이름이나 티커로 검색" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></label><div class="picks" aria-live="polite">${h.ticker ? chosen(h.ticker) : ""}</div></div>
       ${field("entry", "매수가 ($)", h.entry || "")}${field("qty", "수량 (주)", h.qty || "", "소수점 가능")}
       ${dateField("매수일", h.date || "")}
       <details${h.stop || h.target ? " open" : ""}><summary>손절가·목표가 직접 정하기</summary><p class="sub">비워두면 종목의 흔들림에 맞춰 자동으로 정해요. 개별주에만 적용돼요.</p>
@@ -1021,6 +1025,7 @@
     "저장", v => {
       const n = clean({ ...h, ...v });
       if (n.ticker !== h.ticker || n.entry !== h.entry || n.date !== h.date) n.restart = "";   // 매수 정보를 고치면 처음부터 다시 계산
+      if (!n.ticker) return "종목 이름을 치고, 나온 종목을 눌러 골라주세요.";
       if (!(n.entry > 0) || !(n.qty > 0)) return "매수가와 수량을 숫자로 넣어주세요.";
       if (!n.date) return "매수일을 골라주세요.";
       if (n.date > market().date) return "아직 오지 않은 날짜예요.";
@@ -1036,7 +1041,16 @@
       if (i < 0) S.holdings.push(n); else S.holdings[i] = n;
       save("저장했어요");
     });
-    f.elements.ticker.onchange = e => need([e.target.value]);   // 저장할 때 그날 가격 범위와 맞는지 보려고 미리 받는다
+    const q = f.querySelector("#f-q"), picks = f.querySelector(".picks"), ticker = f.elements.ticker;
+    const pick = id => { ticker.value = id; q.parentNode.hidden = true; picks.innerHTML = chosen(id); need([id]); };   // 저장할 때 그날 가격 범위와 맞는지 보려고 시세를 미리 받는다
+    q.oninput = () => { picks.innerHTML = foundList(q.value, "pick", "선택"); };
+    q.onkeydown = e => { if (e.key !== "Enter" || e.isComposing) return; e.preventDefault(); const b = picks.querySelector("[data-pick]"); if (b) { pick(b.dataset.pick); f.elements.entry.focus(); } };
+    picks.onclick = e => {
+      const b = e.target.closest("[data-pick],[data-again]");
+      if (!b) return;
+      if (b.dataset.pick) { pick(b.dataset.pick); f.elements.entry.focus(); }
+      else { ticker.value = ""; q.value = ""; picks.innerHTML = ""; q.parentNode.hidden = false; q.focus(); }
+    };
     if (i >= 0) confirmButton(f, "이 기록 삭제", "한 번 더 누르면 삭제돼요", () => { S.holdings.splice(i, 1); save("삭제했어요"); });
   }
 
