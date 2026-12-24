@@ -213,7 +213,7 @@ h1 { font-size: 17px; font-weight: 700; letter-spacing: -.02em }
 #crises small { display: block } #crises span:last-child { text-align: right }
 .tick { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; width: 100%; text-align: left; background: none; border-radius: 0; border-top: 1px solid var(--line); padding: 14px 0; font-weight: 400; align-items: baseline }
 .tick b { font-size: 19px; letter-spacing: -.02em } .tick .r { text-align: right; font-variant-numeric: tabular-nums } .tick small.r { justify-self: end }
-.goals { margin-top: 12px } .goals > div { display: grid; grid-template-columns: 1fr auto 52px; gap: 10px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums } .goals > p { text-align: right } .goals > div > b { text-align: right } .goals > div + p { margin-top: 14px }
+.goals { margin-top: 12px } .goals > div { display: grid; grid-template-columns: 1fr auto 52px; gap: 10px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums } .goals.x3 > div { grid-template-columns: 1fr auto 64px } .goals > p { text-align: right } .goals > div > b { text-align: right } .goals > div + p { margin-top: 14px }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px } .chips span { font-size: 14px; font-weight: 600; padding: 5px 12px; background: var(--tile); border-radius: 99px }
 .spans { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 0 } .spans div { border-top: 1px solid var(--line); padding-top: 8px } .spans dt { font-size: 14px; color: var(--sub) } .spans dd { font-size: 21px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums }
 

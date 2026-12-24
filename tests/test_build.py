@@ -135,6 +135,43 @@ class Search(unittest.TestCase):
         self.assertEqual((sorted(asked), pulse["n"], [c.args[0] for c in no.call_args_list]), (["KO", "TSL3.L"], 1, ["KO"]))
 
 
+class Join(unittest.TestCase):
+    """2026-12-23 야후 시세: 코인베이스 3배(CON3.L)가 병합된 날 0.02075 → 41.96, 분할 표시는 비어 있었다"""
+    def rows(self, *closes):
+        return [(f"2026-12-{i + 1:02d}", c, c, c, c) for i, c in enumerate(closes)]
+
+    def test_병합_앞의_시세를_지금_단위로_맞춘다(self):
+        for after in ([40.0], [40.0, 36.0, 44.0]):   # 병합한 날에도, 며칠 뒤에도
+            got = build.join(self.rows(0.03, 0.02, *after))
+            self.assertEqual([r[4] for r in got], [60.0, 40.0, *after])
+            self.assertEqual([r[0] for r in got], [r[0] for r in self.rows(0.03, 0.02, *after)])
+
+    def test_보통_움직임과_하루만_튄_값은_그대로(self):
+        for closes in ([5.0, 8.4, 4.1, 6.0], [5.0, 500.0, 5.1, 5.2], [40.0, 0.4, 41.0]):
+            self.assertEqual(build.join(self.rows(*closes)), self.rows(*closes))
+
+
+class Market(unittest.TestCase):
+    ROWS = [("2026-12-21", 1, 1, 1, 100.0), ("2026-12-22", 1, 1, 1, 101.0)]
+
+    def run_market(self, krw):
+        def fetch(t, tries=1):
+            if t == "KRW=X" and krw is None:
+                raise RuntimeError("막힘")
+            return krw if t == "KRW=X" else self.ROWS
+        with tempfile.TemporaryDirectory() as d, mock.patch.multiple(build, OUT=Path(d), fetch=fetch), contextlib.redirect_stdout(io.StringIO()):
+            build.build_market(utc(2026, 12, 23, 2))
+            return json.loads((Path(d) / "market.json").read_text(encoding="utf-8"))
+
+    def test_날짜마다_환율을_붙이고_빈_날은_앞의_값을_쓴다(self):
+        self.assertEqual(self.run_market([("2026-12-21", 1, 1, 1, 1336.44)])["krw"], [1336.4, 1336.4])
+
+    def test_환율을_못_받아도_나머지는_그대로(self):
+        got = self.run_market(None)
+        self.assertNotIn("krw", got)
+        self.assertEqual((got["qqq"], got["spy"]), ([100.0, 101.0], [100.0, 101.0]))
+
+
 class Pulse(unittest.TestCase):
     def test_시세가_늦은_종목은_빼고_센다(self):
         b = lambda c, d="2026-12-23": {"d": ["2026-12-22", d], "c": c}  # noqa: E731

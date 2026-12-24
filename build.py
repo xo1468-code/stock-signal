@@ -104,6 +104,20 @@ def fill_gaps(rows, meta, hourly):
     return sorted(rows)
 
 
+def join(rows):
+    """3배 상품은 값이 너무 떨어지면 여러 주를 한 주로 합친다(병합). 야후는 지난 시세를 고쳐주지 않아서, 그 앞을 지금 단위로 맞춘다.
+
+    앞 닷새보다 뒤 닷새가 전부 4배 넘게 높은 곳을 병합으로 본다. 진짜로 하루에 그만큼 오르려면 원래 주식이 두 배가 돼야 한다.
+    하루만 튀었다가 돌아온 값은 잘못 들어온 시세라 건드리지 않는다
+    """
+    out, k = [], 1
+    for i in range(len(rows) - 1, -1, -1):
+        out.append((rows[i][0], *(round(v * k, 4) for v in rows[i][1:])))
+        if i and min(r[4] for r in rows[i:i + 5]) > max(r[4] for r in rows[max(0, i - 5):i]) * 4:
+            k *= rows[i][4] / rows[i - 1][4]
+    return out[::-1]
+
+
 def carry(days, values):
     """days에 맞춘 값 목록. 야후가 비워 보낸 날은 직전 거래일 값을 쓴다 (빈칸이면 화면이 VIX를 0으로 읽는다)"""
     out = []
@@ -210,6 +224,10 @@ def build_market(now):
             data["spy"] = [spy.get(d) for d in data["d"]]
         except Exception as e:  # noqa: BLE001
             print(f"  △ S&P500: {e} → 위기 알림 없이 진행")
+        try:   # 산 날의 환율. 없으면 '환율까지 넣으면' 줄만 안 나온다
+            data["krw"] = carry(data["d"], {r[0]: round(r[4], 1) for r in fetch("KRW=X", tries=2)})
+        except Exception as e:  # noqa: BLE001
+            print(f"  △ 지난 환율: {e} → 원화 손익은 지금 환율로만")
         print(f"  ✓ 시장   VIX {data['vix'][-1]}")
     except Exception as e:  # noqa: BLE001
         data = previous("market")
@@ -287,7 +305,7 @@ def build_search(items, done, now):
         if fails[0] >= 15 and not lever:   # 3배 상품은 실제로 갖고 있는 종목이라 꼭 받아본다
             return
         try:
-            bars, live = split_live(fetch(ticker + ".L", tries=3) if lever else fetch(ticker, tries=1), now)
+            bars, live = split_live(join(fetch(ticker + ".L", tries=3)) if lever else fetch(ticker, tries=1), now)
             d, o, h, l, c = (list(x) for x in zip(*bars))
             got[ticker], fails[0] = {**{k: item[k] for k in ("ticker", "name", "type")}, "live": live, "events": None if item["type"] != "stock" else next_earnings(ticker, now), "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}, 0
         except Exception as e:  # noqa: BLE001

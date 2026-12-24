@@ -594,6 +594,18 @@
     // 기록이 짧으면 몇 달의 흐름이 전부라, 신규 상장주의 값을 섞는다
     return b.n < FRESH_DAYS ? (up / days + MIX * X3.fresh.up) / (n / days + MIX) : up / n;
   }
+  // 하루에 가장 크게 빠진 날
+  const worstDay = b => b.c.reduce((w, c, i) => i && c / b.c[i - 1] - 1 < w.r ? { r: c / b.c[i - 1] - 1, d: b.d[i] } : w, { r: 0, d: "" });
+
+  // ── 분할·병합: 1주가 몇 주가 됐나 ─────────────────────────────
+  // x = 저장할 때 적어둔 그날 종가 ÷ 지금 받은 같은 날 종가. 주식이 나뉘면 야후가 지난 시세까지 고쳐서 두 값이 달라진다.
+  // 그대로면 1, 10주로 나뉘면 10, 20주가 1주로 합쳐지면 0.05. 딱 떨어지지 않으면(회사가 갈라지는 분사 등) 0 = 알 수 없음
+  function splitOf(x) {
+    if (!(x > 0) || Math.abs(Math.log(x)) < 0.2) return 1;   // 가장 작은 분할이 5대 4(1.25배)다
+    const big = Math.max(x, 1 / x), r = [1, 2, 3, 4].map(k => Math.round(big * k) / k).find(v => Math.abs(v / big - 1) < 0.004);
+    return !r ? 0 : x > 1 ? r : 1 / r;
+  }
+
   // 런던증시 휴장일 (평일만). 해마다 이어 적으면 된다
   const LONDON_OFF = new Set(["2026-12-25", "2026-12-28", "2027-01-01", "2027-03-26", "2027-03-29", "2027-05-03", "2027-05-31", "2027-08-30", "2027-12-27", "2027-12-28",
     "2028-01-03", "2028-04-14", "2028-04-17", "2028-05-01", "2028-05-29", "2028-08-28", "2028-12-25", "2028-12-26"]);
@@ -617,7 +629,7 @@
   }
 
   return {
-    RULES, PROFILES, prepare, shape, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
+    RULES, PROFILES, splitOf, worstDay, prepare, shape, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
     upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, BEST, LEVER, lever, goals, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, X3, x3Hold, x3Move, x3Need, x3Odds, isLondon, london, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

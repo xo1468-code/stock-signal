@@ -417,6 +417,17 @@ test("3배 환산: 제자리면 깎이고, 되돌려 계산하면 같은 값이 
   const p = E.x3Odds(b); assert.ok(p > 0 && p < 1);
   const y = flat(100, []); near(E.x3Odds(y, 20), 200 * 0.42 / ((y.n - 20) / 20 + 200));   // 갓 상장한 주식은 신규 상장주의 값에 가깝게
 });
+test("분할·병합: 산 날의 종가가 몇 배로 바뀌었는지로 1주가 몇 주가 됐는지 알아낸다", () => {
+  for (const x of [1, 0.97, 1.12, 0, NaN]) assert.equal(E.splitOf(x), 1);         // 시세가 조금 고쳐진 정도는 그대로
+  assert.equal(E.splitOf(391.54 / 39.15), 10); assert.equal(E.splitOf(900.12 / 300.04), 3); assert.equal(E.splitOf(1.5), 1.5);
+  near(E.splitOf(0.05), 1 / 20); near(E.splitOf(1 / 1.5), 1 / 1.5);
+  assert.equal(E.splitOf(1.281), 0); assert.equal(E.splitOf(0.78), 0);             // 회사가 갈라지는 분사처럼 딱 떨어지지 않는 값
+});
+test("가장 나빴던 하루: 종가 기준으로 가장 많이 빠진 날", () => {
+  const b = flat(3, [[100, 100, 70, 90], [90, 90, 60, 72], [72, 80, 72, 80]]), w = E.worstDay(b);
+  near(w.r, -0.2); assert.equal(w.d, b.d[4]);
+  assert.deepEqual(E.worstDay(flat(3, [])), { r: 0, d: "" });
+});
 test("런던장 시간: 서머타임, 휴장일, 단축 거래일", () => {
   const at = s => E.london(new Date(s)), next = s => at(s).nextOpen.toISOString().slice(0, 16);
   assert.equal(at("2026-12-23T09:00:00Z").open, true);
