@@ -92,9 +92,9 @@ class Watchlist(unittest.TestCase):
 class Search(unittest.TestCase):
     ROWS = [("2026-%02d-%02d" % (m, d), 10.0, 11.0, 9.0, 10.5) for m in (10, 11, 12) for d in range(1, 23)]
 
-    def run_search(self, fetch, previous, done=None):
+    def run_search(self, fetch, previous, done=None, earnings=lambda t, now: None):
         items = build.read_search("KO # 코카콜라 | Coca-Cola 코크\nNKE # 나이키 | Nike\nSPY 지수 # S&P500 | SPDR\n")
-        with tempfile.TemporaryDirectory() as d, mock.patch.multiple(build, OUT=Path(d), fetch=fetch, previous=previous), contextlib.redirect_stdout(io.StringIO()):
+        with tempfile.TemporaryDirectory() as d, mock.patch.multiple(build, OUT=Path(d), fetch=fetch, previous=previous, next_earnings=earnings), contextlib.redirect_stdout(io.StringIO()):
             build.build_search(items, done or {}, build.datetime(2026, 12, 23, tzinfo=build.timezone.utc))
             return json.loads((Path(d) / "search.json").read_text(encoding="utf-8")), sorted(p.stem for p in Path(d).iterdir())
 
@@ -123,6 +123,32 @@ class SearchFile(unittest.TestCase):
         kinds = {r["ticker"]: (r["name"], r["type"]) for r in rows}
         for w in build.read_watchlist((build.BASE / "watchlist.txt").read_text(encoding="utf-8")):
             self.assertEqual(kinds.get(w["ticker"]), (w["name"], w["type"]))
+
+
+class NextEarnings(unittest.TestCase):
+    def ask(self, calendar, old=None):
+        now = build.datetime(2026, 12, 23, 20, tzinfo=build.timezone.utc)
+        class Ticker:
+            def __init__(self, t): pass
+            @property
+            def calendar(self):
+                if isinstance(calendar, Exception):
+                    raise calendar
+                return calendar
+        with mock.patch.dict("sys.modules", yfinance=mock.Mock(Ticker=Ticker)), mock.patch.object(build, "previous", lambda t: {"events": old}), contextlib.redirect_stdout(io.StringIO()):
+            return build.next_earnings("KO", now)
+
+    def test_지난_날짜는_버리고_예상일인지_알려준다(self):
+        d = build.date
+        self.assertEqual(self.ask({"Earnings Date": [d(2026, 10, 20), d(2027, 2, 9)], "Is Earnings Date Estimate": False}), {"past": [], "next": "2027-02-09", "guess": False})
+        self.assertTrue(self.ask({"Earnings Date": [d(2026, 12, 23)]})["guess"])
+        self.assertIsNone(self.ask({"Earnings Date": [d(2026, 10, 20)]}))
+        self.assertIsNone(self.ask({}))
+
+    def test_못_받으면_지난번_날짜를_쓴다(self):
+        old = {"past": [], "next": "2027-02-09", "guess": True}
+        self.assertEqual(self.ask(RuntimeError("막힘"), old), old)
+        self.assertIsNone(self.ask(RuntimeError("막힘"), {"past": [], "next": "2026-12-01"}))
 
 
 class Events(unittest.TestCase):

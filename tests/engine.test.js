@@ -342,5 +342,5 @@ test("하루짜리 시간표: 서머타임, 일찍 닫는 날, 연휴", () => {
 test("추천 후보 요약은 화면과 같은 엔진으로 계산하고 지수는 뺀다", () => {
   const { rank } = require("../rank.js"), up = flat(300, [[100, 102, 100, 101]]);
   const got = rank([{ ticker: "NVDA", name: "엔비디아", type: "stock", bars: raw(up) }, { ticker: "QQQ", name: "나스닥100", type: "index", bars: raw(up) }], null);
-  assert.deepEqual(got, [{ ticker: "NVDA", name: "엔비디아", type: "stock", date: up.d[up.n - 1], odds: E.upOdds(up, "stock"), drop: E.dropOdds(up), jump: E.jumpOdds(up), night: E.nightScore(up), ok: true }]);
+  assert.deepEqual(got, [{ ticker: "NVDA", name: "엔비디아", type: "stock", date: up.d[up.n - 1], odds: E.upOdds(up, "stock"), drop: E.dropOdds(up), jump: E.jumpOdds(up), night: E.nightScore(up), next: null, ok: true }]);
 });

@@ -168,10 +168,28 @@ def fetch_earnings(ticker):
     return [i.strftime("%Y-%m-%d") for i in yf.Ticker(ticker).get_earnings_dates(limit=12).index]
 
 
+def next_earnings(ticker, now):
+    """다음 실적 발표일 하나만. guess가 True면 회사가 아직 날짜를 확정하지 않은 예상일이다"""
+    import yfinance as yf
+
+    today = now.astimezone(NEW_YORK).strftime("%Y-%m-%d")
+    try:
+        c = yf.Ticker(ticker).calendar or {}
+        days = sorted(d.isoformat() for d in c.get("Earnings Date") or [])
+        day = next((d for d in days if d >= today), None)
+        if day:
+            return {"past": [], "next": day, "guess": c.get("Is Earnings Date Estimate") is not False}
+        return None
+    except Exception as e:  # noqa: BLE001 - 날짜를 못 받아도 시세는 보여준다
+        print(f"  {ticker} 실적 일정: {e}")
+    old = previous(ticker).get("events")
+    return old if old and (old.get("next") or "") >= today else None
+
+
 def events_of(ticker, now):
     saved = json.loads((BASE / "events.json").read_text(encoding="utf-8")).get(ticker)
-    if not saved:
-        return None
+    if not saved:   # 지난 발표일까지 필요한 건 실적 규칙이 있는 종목(events.json)뿐이다
+        return next_earnings(ticker, now)
     try:
         dates = fetch_earnings(ticker)
     except Exception as e:  # noqa: BLE001 - 못 받으면 events.json에 적어둔 날짜를 쓴다
@@ -203,7 +221,7 @@ def build_one(item, now, tries=4):
     try:
         bars, live = split_live(fetch(ticker, tries=tries), now)
         d, o, h, l, c = (list(x) for x in zip(*bars))
-        data = {**item, "live": live, "events": events_of(ticker, now), "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}
+        data = {**item, "live": live, "events": None if item["type"] == "index" else events_of(ticker, now), "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}
         print(f"  ✓ {ticker:6s} {len(d)}일치, 확정 종가 {d[-1]} ${c[-1]:.2f}" + (f", 장중 ${live['price']:.2f}" if live else ""))
     except Exception as e:  # noqa: BLE001
         data = previous(ticker)  # 날짜가 같이 있어 화면에 '지난 데이터'로 표시된다
@@ -245,7 +263,7 @@ def build_search(items, done, now):
             try:
                 bars, live = split_live(fetch(ticker, tries=1), now)
                 d, o, h, l, c = (list(x) for x in zip(*bars))
-                data, fails[0] = {**base, "live": live, "events": None, "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}, 0
+                data, fails[0] = {**base, "live": live, "events": None if item["type"] == "index" else next_earnings(ticker, now), "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}, 0
             except Exception as e:  # noqa: BLE001
                 fails[0] += 1
                 print(f"  △ 찾기 {ticker}: {e}")

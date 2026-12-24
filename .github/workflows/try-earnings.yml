@@ -13,50 +13,13 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
+      - run: python -m unittest discover tests
+      - run: time python build.py
       - run: |
-          cat > /tmp/t.py <<'P'
-          import sys,time,json,urllib.request,collections; sys.path.insert(0,".")
-          from datetime import date,timedelta
-          from concurrent.futures import ThreadPoolExecutor
-          import build, yfinance as yf
-          want=[r["ticker"] for r in build.read_search(open("search.txt",encoding="utf-8").read()) if r["type"]!="index"]
-          today=date.today(); show=["TSLA","SPCX","AAPL","NVDA","KO","NKE","CPNG","TSM","BRK-B","MU","COST","RACE","BABA","SONY","FDXF"]
-          t=time.time(); A={}
-          def nd(d):
-              try:
-                  q=urllib.request.Request(f"https://api.nasdaq.com/api/calendar/earnings?date={d}",headers={"User-Agent":"Mozilla/5.0","Accept":"application/json"})
-                  j=json.load(urllib.request.urlopen(q,timeout=15)); return d,[(r["symbol"],r.get("time")) for r in ((j.get("data") or {}).get("rows") or [])]
-              except Exception as e: return d,repr(e)[:80]
-          days=[(today+timedelta(i)).isoformat() for i in range(100) if (today+timedelta(i)).weekday()<5]
-          with ThreadPoolExecutor(4) as p:
-              for d,r in p.map(nd,days):
-                  if isinstance(r,str): print("A 오류",d,r); continue
-                  for s,h in r: A.setdefault(s.replace(".","-").replace("/","-"),(d,h))
-          print("A 나스닥",round(time.time()-t),"초",sum(x in A for x in want),"/",len(want),[(s,A.get(s)) for s in show])
-          t=time.time(); B={}; errs=collections.Counter()
-          def cal(x):
-              try: return x,[str(d) for d in (yf.Ticker(x).calendar or {}).get("Earnings Date",[])]
-              except Exception as e: errs[repr(e)[:60]]+=1; return x,None
-          with ThreadPoolExecutor(6) as p: B=dict(p.map(cal,want))
-          print("B 종목별",round(time.time()-t),"초",sum(bool(v) and v[0]>=str(today) for v in B.values()),"미래",sum(bool(v) for v in B.values()),"있음",errs,[(s,B.get(s)) for s in show])
-          t=time.time(); C={}
-          try:
-              import inspect; print(inspect.signature(yf.Calendars.get_earnings_calendar))
-              c=yf.Calendars(start=str(today),end=str(today+timedelta(100)))
-              for o in range(0,3000,100):
-                  df=c.get_earnings_calendar(market_cap=1e9,filter_most_active=False,limit=100,offset=o)
-                  if o==0: print(df.head(3).to_string())
-                  col=[k for k in df.columns if "Date" in k][0]
-                  for s,v in df[col].items(): C.setdefault(s,str(v))
-                  if len(df)<100: break
-          except Exception as e: print("C 오류",repr(e)[:300])
-          print("C 달력",round(time.time()-t),"초",len(C),sum(x in C for x in want),[(s,C.get(s)) for s in show])
-          def gap(x,y): return abs((date.fromisoformat(x[:10])-date.fromisoformat(y[:10])).days)
-          ab=[(x,A[x][0],B[x]) for x in want if x in A and B.get(x) and B[x][0]>=str(today)]
-          print("A-B 차이",collections.Counter(min(gap(a,b[0]),9) for _,a,b in ab)); print([z for z in ab if gap(z[1],z[2][0])>1][:25])
-          cb=[(x,C[x],B[x]) for x in want if x in C and B.get(x) and B[x][0]>=str(today)]
-          print("C-B 차이",collections.Counter(min(gap(a,b[0]),9) for _,a,b in cb))
-          print("B에 없음",[x for x in want if not B.get(x) or B[x][0]<str(today)][:60]); print("A에 없음",[x for x in want if x not in A][:60])
-          print("범위",sum(len(v or [])>1 for v in B.values()))
-          P
-          python /tmp/t.py
+          cat > /tmp/a.js <<'J'
+          const fs=require("fs"),R=f=>JSON.parse(fs.readFileSync("site/data/"+f+".json")),none=[],m={};let g=0,n=0,soon=[];
+          for(const [t,name,,k] of R("search")){if(k==="index")continue;const e=R(t).events;n++;if(!e||!e.next){none.push(t);continue}if(e.guess!==false)g++;m[e.next.slice(0,7)]=(m[e.next.slice(0,7)]||0)+1;if(e.next<="2027-01-08")soon.push(t+" "+e.next+(e.guess===false?" 확정":""))}
+          console.log("결과",n,"예상일",g,"없음",none.length,none.slice(0,20).join(),JSON.stringify(m),soon.join(", "));
+          console.log("결과",JSON.stringify(R("candidates").slice(0,2)));
+          J
+          node /tmp/a.js

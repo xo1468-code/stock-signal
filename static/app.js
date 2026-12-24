@@ -346,7 +346,7 @@
     return `<article class="pos" id="pos${v.i}">${cardHead(v)}
       ${m.signal ? "" : `<p class="hook">${m.stop >= m.entry ? "번 돈을 지키는 중이에요" : "그대로 두세요"}</p><p>${usd(m.stop)} 아래로 마감하면 그때 파세요.</p>`}
       ${(heldOdds(v) || { bar: "" }).bar}
-      ${m.signal ? `<p class="warn">매도 신호가 나왔어요. 맨 위 안내를 확인하세요.</p>` : ""}
+      ${m.signal ? `<p class="warn">매도 신호가 나왔어요. 맨 위 안내를 확인하세요.</p>` : near(t) ? `<p class="warn">${nearText(t)}</p>` : ""}
       ${more("pos" + h.ticker + h.date, "그래프와 파는 계획 보기", `<ol class="stages" aria-label="진행 단계">${stages}</ol>
       <div data-chart></div>
       <p class="line">${m.signal ? "" : `지금 손절선에서 끝나면 <b class="${tone(v.end)}">${money(v.end, true)} (${pct(v.end / v.cost)})</b><br>`}<span class="sub">${facts}${old(t)}</span></p>
@@ -785,7 +785,7 @@
       <div class="verdict">${badge(word)}<p><b>${esc(why)}</b>${next ? `<small>${esc(next)}</small>` : ""}</p></div>
       ${rateBar(t, "한 달 뒤 오를 확률")}
       ${drop == null ? "" : `<p>한 달 안에 10% 넘게 빠질 확률은 <b>${whole(drop)}%</b>예요.</p>`}
-      ${isIndex || t.events ? "" : `<p class="sub">이 종목의 실적 발표일은 여기 안 나와요. 발표 앞뒤로 크게 움직이니, 사기 전에 증권사 앱에서 날짜를 확인하세요.</p>`}
+      ${isIndex ? "" : earningsLine(t)}
       <p class="big sheet-price">${usd(b.c[b.n - 1])} <small class="${tone(ch)}">${pct(ch)}</small></p>
       <p class="sub">${day(b.d[b.n - 1])} 종가${t.live ? `, ${clock(t.live.at)} 장중 참고가 ${usd(t.live.price)}` : ""}. ${isIndex ? "점은 월말 점검 결과(초록 = 200일선 위, 주황 = 아래)" : b.profile.gate ? "50일선 위에 있을 때만 새로 사요" : "50일선은 참고용이에요. 이 종목은 사는 조건으로 쓰지 않아요"}</p>
       <div data-chart></div>
@@ -821,9 +821,18 @@
       ["대신 버텨야 해요", "2000년대 초 같은 긴 하락장에서는 이 규칙도 58% 빠졌어요. 그래서 처음 비중을 계좌 설정에 맞춰 제한해요."],
     ]],
   };
+  // 다음 실적 발표일. 5거래일 안이면 눈에 띄게 알린다
+  const near = t => t.b.earnings && t.b.toEarnings[t.b.n - 1] > 0 && t.b.toEarnings[t.b.n - 1] <= E.RULES.quietDays;
+  const nearText = t => `${day(t.b.earnings)}에 실적 발표가 있어요. 위로도 아래로도 크게 튈 수 있어요.`;
+  function earningsLine(t) {
+    const d = t.b.earnings;
+    if (!d) return `<p class="sub">다음 실적 발표일을 받지 못했어요. 사기 전에 증권사 앱에서 확인하세요.</p>`;
+    return `<p>다음 실적 발표는 <b>${d.slice(0, 4) > DATA.date.slice(0, 4) ? d.slice(0, 4) + "년 " : ""}${day(d)}</b>이에요. <small>${t.events.guess === false ? "미국 날짜" : "예상일, 미국 날짜"}</small></p>
+      ${near(t) ? `<p class="warn">곧 실적 발표예요. 위로도 아래로도 크게 튈 수 있으니, 발표를 보고 사도 늦지 않아요.</p>` : ""}`;
+  }
   function character(t) {
     const x = CHARACTER[t.ticker], ev = t.events;
-    const dates = ev ? [ev.next && [ev.next, "실적 발표(예상일)"], ...(ev.other || []).map(e => [e.date, e.text])].filter(Boolean) : [];
+    const dates = ev ? (ev.other || []).map(e => [e.date, e.text]) : [];
     return (dates.length ? `<h3>다가오는 일정</h3><div class="rows">${dates.map(([d, s]) => `<div><span>${esc(s)}</span><span>${d.slice(0, 4) > DATA.date.slice(0, 4) ? d.slice(0, 4) + "년 " : ""}${day(d)}</span></div>`).join("")}</div>` : "")
       + (x ? `<h3>${x[0]}</h3>${x[1].map(([a, b]) => `<p class="line"><b>${a}.</b> ${b}</p>`).join("")}` : "");
   }
@@ -868,7 +877,7 @@
   const nowPrice = t => t.live ? t.live.price : t.b.c[t.b.n - 1];
   // 관심종목의 개별주와 후보 전부. 확률과 살 수 있는지(ok)만 있으면 되니 후보는 시세를 받지 않고도 비교한다
   function candidates() {
-    const mine = DATA.list.filter(t => t.b && t.type !== "index").map(t => ({ ticker: t.ticker, date: t.b.d[t.b.n - 1], odds: E.upOdds(t.b, t.type), drop: E.dropOdds(t.b), jump: E.jumpOdds(t.b), night: E.nightScore(t.b), ok: E.recommendable(t.b, t.type) }));
+    const mine = DATA.list.filter(t => t.b && t.type !== "index").map(t => ({ ticker: t.ticker, date: t.b.d[t.b.n - 1], odds: E.upOdds(t.b, t.type), drop: E.dropOdds(t.b), jump: E.jumpOdds(t.b), night: E.nightScore(t.b), next: t.b.earnings, ok: E.recommendable(t.b, t.type) }));
     const has = new Set(DATA.list.map(t => t.ticker));
     return [...mine, ...DATA.cands.filter(c => !has.has(c.ticker))].map(c => {
       const t = DATA.map.get(c.ticker);
@@ -927,7 +936,7 @@
   const CHEAP = 0.07, FULL = 0.25;   // 사고팔 때 각각 떼는 수수료(%). 우대 계좌와 기본 계좌
   const won = v => `${v < 0 ? "−" : "+"}${commas(Math.abs(Math.round(v / 100) * 100), 0)}원`;
   function renderNight(xs, none) {
-    const w = E.nightPlan(DATA.date), N = E.NIGHT, x = E.pickNight(xs.map(c => { const e = DATA.map.get(c.ticker)?.events?.next; return { ...c, free: c.free && !(e && e >= w.buyDay && e <= w.sellDay) }; }));
+    const w = E.nightPlan(DATA.date), N = E.NIGHT, x = E.pickNight(xs.map(c => { const e = c.next; return { ...c, free: c.free && !(e && e >= w.buyDay && e <= w.sellDay) }; }));
     if (Date.now() >= w.buy) return none("하루짜리는 다음 계산을 기다리는 중이에요.", "살 시간이 지났어요. 새 종가가 반영되면 다음 종목이 나와요.");
     if (!x) return none("오늘은 하루짜리로 고를 종목이 없어요.", "이런 날은 쉬어도 돼요.");
     const t = DATA.map.get(x.ticker);
@@ -945,7 +954,7 @@
       <p>100만원이면 평균 ${won(gain * 1e6)}인데, 수수료를 빼면 이래요.</p>
       <div class="rows">${row("수수료 싼 계좌", CHEAP)}${row("보통 계좌", FULL)}</div>
       <p>산다면 <b>${qty ? `${shares(qty)}까지</b> (계좌의 ${share(cap, 0)})` : `계좌의 ${share(cap, 0)}까지</b>`}. 가장 나빴던 날은 하룻밤에 ${share(N.worst, 0)} 빠졌어요.${days > 1 ? ` 이번에는 휴일이 끼어 ${days}일을 들고 있어야 해요.` : ""}</p>
-      <p class="sub">2017년부터 매일 이 방식으로 골랐을 때의 기록이고, 최근 2년 반은 이보다 나빴어요. 그사이 실적 발표가 있으면 크게 움직이니 증권사 앱에서 발표일을 보고, 겹치면 쉬세요. 한 달 두고 볼 때의 평가와는 별개예요.</p>`)}</div>`);
+      <p class="sub">2017년부터 매일 이 방식으로 골랐을 때의 기록이고, 최근 2년 반은 이보다 나빴어요. ${x.next ? `그사이 실적 발표가 있는 종목은 빼고 골랐어요. 이 종목의 다음 발표는 ${day(x.next)}이에요.` : "그사이 실적 발표가 있으면 크게 움직이니 증권사 앱에서 발표일을 보고, 겹치면 쉬세요."} 한 달 두고 볼 때의 평가와는 별개예요.</p>`)}</div>`);
   }
   function renderYears() {
     const Y = E.YEARS3, s = E.crisisState(DATA.market);
@@ -985,7 +994,7 @@
       <p class="hook">${hook}</p>
       ${big ? `<dl class="spans two"><div><dt>한 달 안에 20% 넘게 오를 확률</dt><dd class="up">${whole(x.jump)}%</dd></div><div><dt>한 달 안에 10% 넘게 빠질 확률</dt><dd class="down">${whole(x.drop)}%</dd></div></dl>`
       : oddsBar(x.odds, "한 달 뒤 오를 확률", "내릴 확률", "main")}
-      <p>${amount}</p>
+      <p>${amount}</p>${near(t) ? `<p class="warn">${nearText(t)}${held ? "" : " 발표를 보고 사도 늦지 않아요."}</p>` : ""}
       <div class="acts"><button type="button" class="primary" data-detail="${esc(t.ticker)}">자세히 보기</button></div></div>`);
   }
 
