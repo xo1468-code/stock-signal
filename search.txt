@@ -34,13 +34,14 @@ ALLE    # 알레지온 | Allegion
 AMAT    # 어플라이드머티리얼즈 | Applied Materials
 AMC     # AMC | AMC Entertainment
 AMCR    # 앰코 | Amcor
-AMD     # AMD | Advanced Micro Devices 에이엠디
+AMD     # AMD | Advanced Micro Devices 에이엠디 반도체
 AME     # 아메텍 | Ametek
 AMGN    # 암젠 | Amgen
 AMP     # 아메리프라이즈 | Ameriprise Financial
 AMT     # 아메리칸타워 | American Tower
 AMZN    # 아마존 | Amazon
 ANET    # 아리스타네트웍스 | Arista Networks
+ANT     # 앤트로픽 | Anthropic 앤스로픽 엔트로픽 클로드 claude
 AON     # 에이온 | Aon plc
 AOS     # AO스미스 | A. O. Smith
 APA     # APA | APA Corporation
@@ -55,7 +56,8 @@ ARM     # ARM | Arm Holdings 암
 ASML    # ASML | ASML
 ASTS    # AST스페이스모바일 | AST SpaceMobile
 ATO     # 앳모스에너지 | Atmos Energy
-AVGO    # 브로드컴 | Broadcom
+AVAV    # 에어로바이런먼트 | AeroVironment 드론
+AVGO    # 브로드컴 | Broadcom 반도체
 AVY     # 에이버리데니슨 | Avery Dennison
 AWK     # 아메리칸워터웍스 | American Water Works
 AXON    # 액손 | Axon Enterprise
@@ -81,12 +83,13 @@ BIRK    # 버켄스탁 | Birkenstock
 BKNG    # 부킹홀딩스 | Booking Holdings 부킹닷컴
 BKR     # 베이커휴즈 | Baker Hughes
 BLK     # 블랙록 | BlackRock
+BLSH    # 불리시 | Bullish
 BMNR    # 비트마인 | BitMine
 BMY     # 브리스톨마이어스스큅 | Bristol Myers Squibb
 BNY     # BNY멜론 | BNY Mellon
 BP      # BP | BP
 BR      # 브로드리지 | Broadridge Financial Solutions
-BRK-B   # 버크셔해서웨이 | Berkshire Hathaway 워런버핏
+BRK-B   # 버크셔해서웨이 | Berkshire Hathaway 워런버핏 워런버핏 버핏
 BRO     # 브라운앤브라운 | Brown & Brown
 BROS    # 더치브로스 | Dutch Bros
 BSX     # 보스턴사이언티픽 | Boston Scientific
@@ -103,6 +106,7 @@ CAVA    # 카바 | Cava
 CB      # 처브 | Chubb Limited
 CBOE    # 시카고옵션거래소 | Cboe Global Markets
 CBRE    # CBRE | CBRE Group
+CBRS    # 세레브라스 | Cerebras 세레브라 반도체
 CCI     # 크라운캐슬 | Crown Castle
 CCJ     # 카메코 | Cameco
 CCL     # 카니발 | Carnival Corporation
@@ -116,8 +120,10 @@ CHD     # 처치앤드와이트 | Church & Dwight
 CHRW    # CH로빈슨 | C.H. Robinson
 CHTR    # 차터커뮤니케이션스 | Charter Communications
 CHWY    # 츄이 | Chewy
+CHYM    # 차임 | Chime
 CI      # 시그나 | Cigna
 CIEN    # 시에나 | Ciena
+CIFR    # 사이퍼 | Cipher 비트코인채굴
 CINF    # 신시내티파이낸셜 | Cincinnati Financial
 CL      # 콜게이트 | Colgate-Palmolive
 CLSK    # 클린스파크 | CleanSpark
@@ -131,7 +137,7 @@ CNC     # 센틴 | Centene Corporation
 CNP     # 센터포인트에너지 | CenterPoint Energy
 COF     # 캐피털원 | Capital One
 COHR    # 코히런트 | Coherent Corp.
-COIN    # 코인베이스 | Coinbase
+COIN    # 코인베이스 | Coinbase 비트코인 코베
 COO     # 쿠퍼컴퍼니스 | Cooper Companies
 COP     # 코노코필립스 | ConocoPhillips
 COR     # 센코라 | Cencora
@@ -147,6 +153,7 @@ CRDO    # 크레도 | Credo
 CRH     # CRH | CRH plc
 CRL     # 찰스리버 | Charles River Laboratories
 CRM     # 세일즈포스 | Salesforce 세일즈포스
+CRML    # 크리티컬메탈스 | Critical Metals 희토류
 CROX    # 크록스 | Crocs
 CRSP    # 크리스퍼 | CRISPR
 CRWD    # 크라우드스트라이크 | CrowdStrike
@@ -158,7 +165,7 @@ CTAS    # 신타스 | Cintas
 CTSH    # 코그니전트 | Cognizant
 CVNA    # 카바나 | Carvana
 CVS     # CVS헬스 | CVS Health
-CVX     # 셰브론 | Chevron Corporation
+CVX     # 셰브론 | Chevron Corporation 쉐브론
 D       # 도미니언에너지 | Dominion Energy
 DAL     # 델타항공 | Delta Air Lines
 DASH    # 도어대시 | DoorDash
@@ -172,8 +179,9 @@ DG      # 달러제너럴 | Dollar General
 DGX     # 퀘스트다이아그노스틱스 | Quest Diagnostics
 DHI     # DR호튼 | D. R. Horton
 DHR     # 다나허 | Danaher Corporation
-DIA    지수  # 다우 (DIA) | Dow Jones 지수
+DIA    지수  # 다우 (DIA) | Dow Jones 지수 다우존스
 DIS     # 디즈니 | Walt Disney Company
+DJT     # 트럼프미디어 | Trump Media 트루스소셜
 DKNG    # 드래프트킹스 | DraftKings
 DLR     # 디지털리얼티 | Digital Realty
 DLTR    # 달러트리 | Dollar Tree
@@ -185,6 +193,7 @@ DPZ     # 도미노피자 | Domino's
 DRI     # 다든레스토랑 | Darden Restaurants
 DTE     # DTE에너지 | DTE Energy
 DUK     # 듀크에너지 | Duke Energy
+DUOL    # 듀오링고 | Duolingo
 DVA     # 다비타 | DaVita
 DVN     # 데본에너지 | Devon Energy
 DXCM    # 덱스콤 | Dexcom
@@ -220,6 +229,7 @@ EXR     # 엑스트라스페이스 | Extra Space Storage
 F       # 포드 | Ford Motor Company
 FANG    # 다이아몬드백에너지 | Diamondback Energy
 FAST    # 패스널 | Fastenal
+FCEL    # 퓨얼셀에너지 | FuelCell Energy 수소
 FCX     # 프리포트맥모란 | Freeport-McMoRan
 FDS     # 팩트셋 | FactSet
 FDX     # 페덱스 | FedEx
@@ -229,6 +239,7 @@ FERG    # 퍼거슨 | Ferguson Enterprises
 FFIV    # F5 | F5, Inc.
 FICO    # 페어아이작 | Fair Isaac
 FIG     # 피그마 | Figma
+FIGR    # 피겨테크놀로지 | Figure Technology
 FIS     # 피델리티내셔널 | Fidelity National Information Services
 FISV    # 파이서브 | Fiserv
 FITB    # 피프스서드 | Fifth Third Bancorp
@@ -244,6 +255,7 @@ GD      # 제너럴다이내믹스 | General Dynamics
 GDDY    # 고대디 | GoDaddy
 GE      # GE에어로스페이스 | GE Aerospace 제너럴일렉트릭
 GEHC    # GE헬스케어 | GE HealthCare
+GEMI    # 제미니 | Gemini Space Station
 GEN     # 젠디지털 | Gen Digital
 GEV     # GE버노바 | GE Vernova
 GILD    # 길리어드 | Gilead Sciences
@@ -270,6 +282,7 @@ HIG     # 하트퍼드 | Hartford
 HII     # 헌팅턴잉걸스 | Huntington Ingalls Industries
 HIMS    # 힘스앤허스 | Hims & Hers
 HLT     # 힐튼 | Hilton Worldwide
+HMC     # 혼다 | Honda
 HON     # 하니웰 | Honeywell Technologies
 HONA    # 하니웰에어로스페이스 | Honeywell Aerospace
 HOOD    # 로빈후드 | Robinhood Markets
@@ -283,6 +296,7 @@ HSY     # 허쉬 | Hershey Company
 HUBB    # 허벨 | Hubbell Incorporated
 HUBS    # 허브스팟 | HubSpot
 HUM     # 휴매나 | Humana
+HUT     # 헛8 | Hut 8 비트코인채굴
 HWM     # 하우멧 | Howmet Aerospace
 IBKR    # 인터랙티브브로커스 | Interactive Brokers
 IBM     # IBM | IBM 아이비엠
@@ -295,7 +309,7 @@ INCY    # 인사이트 | Incyte
 INTC    # 인텔 | Intel
 INTU    # 인튜이트 | Intuit
 INVH    # 인비테이션홈즈 | Invitation Homes
-IONQ    # 아이온큐 | IonQ
+IONQ    # 아이온큐 | IonQ 양자컴퓨터
 IP      # 인터내셔널페이퍼 | International Paper
 IQV     # 아이큐비아 | IQVIA
 IR      # 잉거솔랜드 | Ingersoll Rand
@@ -304,7 +318,7 @@ IRM     # 아이언마운틴 | Iron Mountain
 ISRG    # 인튜이티브서지컬 | Intuitive Surgical
 IT      # 가트너 | Gartner
 ITW     # 일리노이툴웍스 | Illinois Tool Works
-IVV    지수  # S&P500 (IVV) | iShares 에스앤피 지수
+IVV    지수  # S&P500 (IVV) | iShares 에스앤피 지수 snp500 sp500 에스엔피
 IVZ     # 인베스코 | Invesco
 J       # 제이콥스 | Jacobs Solutions
 JBHT    # JB헌트 | J.B. Hunt
@@ -322,21 +336,24 @@ KHC     # 크래프트하인즈 | Kraft Heinz
 KIM     # 킴코 | Kimco Realty
 KKR     # KKR | KKR & Co.
 KLAC    # KLA | KLA Corporation
+KLAR    # 클라르나 | Klarna
 KMB     # 킴벌리클라크 | Kimberly-Clark
 KMI     # 킨더모건 | Kinder Morgan
 KO      # 코카콜라 | Coca-Cola Company 코크
 KR      # 크로거 | Kroger
+KTOS    # 크라토스 | Kratos 드론
 L       # 로우스 | Loews Corporation
 LCID    # 루시드 | Lucid
 LDOS    # 레이도스 | Leidos
 LEN     # 레나 | Lennar
+LEU     # 센트러스에너지 | Centrus Energy 우라늄
 LH      # 랩코프 | Labcorp
 LHX     # L3해리스 | L3Harris
 LI      # 리오토 | Li Auto
 LII     # 레녹스 | Lennox International
 LIN     # 린데 | Linde plc
 LITE    # 루멘텀 | Lumentum
-LLY     # 일라이릴리 | Lilly (Eli) 릴리 마운자로
+LLY     # 일라이릴리 | Lilly (Eli) 릴리 마운자로 비만약
 LMT     # 록히드마틴 | Lockheed Martin
 LNG     # 셰니어에너지 | Cheniere Energy
 LNT     # 얼라이언트에너지 | Alliant Energy
@@ -359,6 +376,7 @@ MCHP    # 마이크로칩 | Microchip Technology
 MCK     # 매케슨 | McKesson
 MCO     # 무디스 | Moody's Corporation
 MDB     # 몽고DB | MongoDB
+MDLN    # 메드라인 | Medline
 MDLZ    # 몬델리즈 | Mondelez International
 MDT     # 메드트로닉 | Medtronic
 MELI    # 메르카도리브레 | MercadoLibre
@@ -379,12 +397,12 @@ MRSH    # 마시 | Marsh McLennan
 MRVL    # 마벨 | Marvell Technology
 MS      # 모건스탠리 | Morgan Stanley
 MSCI    # MSCI | MSCI
-MSFT    # 마이크로소프트 | Microsoft
+MSFT    # 마이크로소프트 | Microsoft 마소 엠에스
 MSI     # 모토로라솔루션스 | Motorola Solutions
-MSTR    # 스트래티지 | Strategy MicroStrategy 마이크로스트래티지
+MSTR    # 스트래티지 | Strategy MicroStrategy 마이크로스트래티지 비트코인
 MTB     # M&T은행 | M&T Bank
 MTD     # 메틀러토레도 | Mettler Toledo
-MU      # 마이크론 | Micron Technology
+MU      # 마이크론 | Micron Technology 반도체
 NBIS    # 네비우스 | Nebius
 NCLH    # 노르웨지안크루즈 | Norwegian Cruise Line Holdings
 NDAQ    # 나스닥 회사 | Nasdaq, Inc.
@@ -396,6 +414,7 @@ NFLX    # 넷플릭스 | Netflix
 NI      # 나이소스 | NiSource
 NIO     # 니오 | NIO
 NKE     # 나이키 | Nike, Inc.
+NNE     # 나노뉴클리어 | NANO Nuclear 원전
 NOC     # 노스럽그러먼 | Northrop Grumman
 NOK     # 노키아 | Nokia
 NOW     # 서비스나우 | ServiceNow
@@ -403,11 +422,13 @@ NRG     # NRG에너지 | NRG Energy
 NSC     # 노퍽서던 | Norfolk Southern
 NTAP    # 넷앱 | NetApp
 NTRS    # 노던트러스트 | Northern Trust
+NTSK    # 넷스코프 | Netskope
 NU      # 누홀딩스 | Nu Holdings
 NUE     # 뉴코 | Nucor
-NVDA    # 엔비디아 | Nvidia
-NVO     # 노보노디스크 | Novo Nordisk
+NVDA    # 엔비디아 | Nvidia 반도체
+NVO     # 노보노디스크 | Novo Nordisk 비만약 위고비 오젬픽
 NVR     # NVR | NVR, Inc.
+NVTS    # 나비타스 | Navitas 반도체
 NWS     # 뉴스코프 B주 | News Corp (Class B)
 NWSA    # 뉴스코프 | News Corp (Class A)
 NXPI    # NXP | NXP Semiconductors
@@ -418,6 +439,7 @@ OKLO    # 오클로 | Oklo
 OKTA    # 옥타 | Okta, Inc.
 OMC     # 옴니콤 | Omnicom Group
 ON      # 온세미 | ON Semiconductor
+ONDS    # 온다스 | Ondas 드론
 ONON    # 온러닝 | On Holding
 ORCL    # 오라클 | Oracle Corporation
 ORLY    # 오라일리 | O'Reilly Automotive
@@ -432,7 +454,7 @@ PCG     # PG&E | PG&E Corporation
 PDD     # 테무 | PDD Holdings 핀둬둬
 PEG     # PSEG | Public Service Enterprise Group
 PEP     # 펩시코 | PepsiCo
-PFE     # 화이자 | Pfizer
+PFE     # 화이자 | Pfizer 파이저
 PFG     # 프린시펄파이낸셜 | Principal Financial Group
 PG      # P&G | Procter & Gamble 피앤지 프록터앤갬블
 PGR     # 프로그레시브 | Progressive Corporation
@@ -448,6 +470,7 @@ PNC     # PNC파이낸셜 | PNC Financial Services
 PNR     # 펜테어 | Pentair
 PNW     # 피너클웨스트 | Pinnacle West Capital
 PODD    # 인슐렛 | Insulet Corporation
+PONY    # 포니AI | Pony AI 자율주행
 PPG     # PPG | PPG Industries
 PPL     # PPL | PPL Corporation
 PRU     # 푸르덴셜 | Prudential Financial
@@ -458,20 +481,22 @@ PTON    # 펠로톤 | Peloton
 PWR     # 콴타서비스 | Quanta Services
 PYPL    # 페이팔 | PayPal
 Q       # 큐니티 | Qnity Electronics
-QBTS    # 디웨이브퀀텀 | D-Wave
+QBTS    # 디웨이브퀀텀 | D-Wave 양자컴퓨터
 QCOM    # 퀄컴 | Qualcomm
-QQQ    지수  # 나스닥100 | Invesco QQQ 지수
+QQQ    지수  # 나스닥100 | Invesco QQQ 지수 나스닥지수 큐큐큐
 QQQM   지수  # 나스닥100 (QQQM) | Invesco 지수
 QS      # 퀀텀스케이프 | QuantumScape
 QUBT    # 퀀텀컴퓨팅 | Quantum Computing
 RACE    # 페라리 | Ferrari
 RBLX    # 로블록스 | Roblox
+RBRK    # 루브릭 | Rubrik
+RCAT    # 레드캣 | Red Cat 드론
 RCL     # 로열캐리비안 | Royal Caribbean Group
 RDDT    # 레딧 | Reddit
 REG     # 리전시센터스 | Regency Centers
 REGN    # 리제네론 | Regeneron Pharmaceuticals
 RF      # 리전스파이낸셜 | Regions Financial Corporation
-RGTI    # 리게티 | Rigetti
+RGTI    # 리게티 | Rigetti 양자컴퓨터
 RIOT    # 라이엇플랫폼스 | Riot Platforms
 RIVN    # 리비안 | Rivian
 RJF     # 레이먼드제임스 | Raymond James Financial
@@ -481,6 +506,7 @@ RL      # 랄프로렌 | Ralph Lauren Corporation
 RMD     # 레즈메드 | ResMed
 ROIV    # 로이반트 | Roivant Sciences
 ROK     # 로크웰오토메이션 | Rockwell Automation
+ROKU    # 로쿠 | Roku
 ROL     # 롤린스 | Rollins, Inc.
 ROP     # 로퍼 | Roper Technologies
 ROST    # 로스스토어스 | Ross Stores
@@ -491,7 +517,9 @@ RXRX    # 리커전 | Recursion
 S       # 센티넬원 | SentinelOne
 SAP     # SAP | SAP
 SBAC    # SBA커뮤니케이션스 | SBA Communications
+SBET    # 샤프링크 | SharpLink 이더리움
 SBUX    # 스타벅스 | Starbucks 스벅
+SCHD   지수  # 미국 배당 (SCHD) | Schwab 슈왑 슈드 배당주 지수
 SCHW    # 찰스슈왑 | Charles Schwab Corporation
 SE      # 씨그룹 | Sea Limited 쇼피
 SHEL    # 쉘 | Shell
@@ -499,6 +527,7 @@ SHOP    # 쇼피파이 | Shopify
 SHW     # 셔윈윌리엄스 | Sherwin-Williams
 SIG     # 시그넷주얼러스 | Signet Jewelers
 SJM     # JM스머커 | J.M. Smucker Company
+SKHY    # SK하이닉스 | SK hynix 하이닉스 반도체
 SKYD    # 스카이댄스 | Skydance
 SLB     # SLB | Schlumberger 슐럼버거
 SMCI    # 슈퍼마이크로 | Supermicro 슈마컴
@@ -514,15 +543,17 @@ SOFI    # 소파이 | SoFi
 SOLV    # 솔벤텀 | Solventum
 SONY    # 소니 | Sony
 SOUN    # 사운드하운드 | SoundHound
-SPCX    # 스페이스X | SpaceX
+SPCX    # 스페이스X | SpaceX 스페이스엑스 스엑
 SPG     # 사이먼프로퍼티 | Simon Property Group
 SPGI    # S&P글로벌 | S&P Global
 SPOT    # 스포티파이 | Spotify
-SPY    지수  # S&P500 (SPY) | State Street SPDR 에스앤피 지수
+SPY    지수  # S&P500 (SPY) | State Street SPDR 에스앤피 지수 snp500 sp500 에스엔피 미국지수
 SRE     # 셈프라 | Sempra
 STE     # 스테리스 | Steris
+STLA    # 스텔란티스 | Stellantis 지프
 STLD    # 스틸다이내믹스 | Steel Dynamics
 STT     # 스테이트스트리트 | State Street Corporation
+STUB    # 스텁허브 | StubHub
 STX     # 씨게이트 | Seagate Technology
 STZ     # 컨스텔레이션브랜즈 | Constellation Brands
 SW      # 스머핏웨스트록 | Smurfit Westrock
@@ -543,7 +574,10 @@ TFC     # 트루이스트 | Truist Financial
 TGT     # 타겟 | Target Corporation
 TJX     # TJX | TJX Companies
 TKO     # TKO그룹 | TKO Group Holdings
+TLN     # 탈렌에너지 | Talen Energy
 TM      # 도요타 | Toyota 토요타
+TMC     # TMC | TMC the metals company 더메탈스컴퍼니
+TME     # 텐센트뮤직 | Tencent Music
 TMO     # 써모피셔 | Thermo Fisher Scientific
 TMUS    # T모바일 | T-Mobile US
 TPL     # 텍사스퍼시픽랜드 | Texas Pacific Land Corporation
@@ -553,11 +587,14 @@ TRMB    # 트림블 | Trimble Inc.
 TROW    # 티로프라이스 | T. Rowe Price
 TRV     # 트래블러스 | Travelers Companies
 TSCO    # 트랙터서플라이 | Tractor Supply
+TSEM    # 타워세미컨덕터 | Tower Semiconductor 반도체
 TSL3 3배 TSLA  # 테슬라 3배 | 3TSL Leverage Shares 3x Tesla 영국 런던 레버리지
-TSLA    # 테슬라 | Tesla, Inc.
+TSLA    # 테슬라 | Tesla, Inc. 테슬라모터스
 TSM     # TSMC | Taiwan Semiconductor 대만반도체
 TSN     # 타이슨푸드 | Tyson Foods
 TT      # 트레인테크놀로지스 | Trane Technologies
+TTAN    # 서비스타이탄 | ServiceTitan
+TTD     # 트레이드데스크 | The Trade Desk 더트레이드데스크
 TTWO    # 테이크투 | Take-Two Interactive
 TWLO    # 트윌리오 | Twilio
 TXN     # 텍사스인스트루먼트 | Texas Instruments
@@ -568,6 +605,7 @@ UAA     # 언더아머 | Under Armour
 UAL     # 유나이티드항공 | United Airlines Holdings
 UBER    # 우버 | Uber
 UDR     # UDR | UDR, Inc.
+UEC     # 우라늄에너지 | Uranium Energy
 UHS     # 유니버설헬스 | Universal Health Services
 UL      # 유니레버 | Unilever
 ULTA    # 울타뷰티 | Ulta Beauty
@@ -576,18 +614,21 @@ UNP     # 유니언퍼시픽 | Union Pacific Corporation
 UPS     # UPS | United Parcel Service
 UPST    # 업스타트 | Upstart
 URI     # 유나이티드렌탈스 | United Rentals
+USAR    # USA희토류 | USA Rare Earth
 USB     # US뱅코프 | U.S. Bancorp
+UUUU    # 에너지퓨얼스 | Energy Fuels 우라늄
 V       # 비자 | Visa Inc. 비자카드
 VALE    # 발레 | Vale
 VEEV    # 비바시스템즈 | Veeva Systems
 VFC     # VF코퍼레이션 | VF Corp 노스페이스 반스
+VG      # 벤처글로벌 | Venture Global
 VICI    # 비치프로퍼티스 | Vici Properties
 VKTX    # 바이킹테라퓨틱스 | Viking
 VLO     # 발레로 | Valero Energy
 VLTO    # 베랄토 | Veralto
 VMC     # 벌컨머티리얼즈 | Vulcan Materials Company
 VMRK    # 비브마크 | Vivmark Residential
-VOO    지수  # S&P500 (VOO) | Vanguard 뱅가드 에스앤피 지수
+VOO    지수  # S&P500 (VOO) | Vanguard 뱅가드 에스앤피 지수 snp500 sp500 에스엔피
 VRSK    # 베리스크 | Verisk Analytics
 VRSN    # 베리사인 | Verisign
 VRT     # 버티브 | Vertiv
@@ -611,9 +652,11 @@ WMB     # 윌리엄스컴퍼니스 | Williams Companies
 WMT     # 월마트 | Walmart 월마트
 WOLF    # 울프스피드 | Wolfspeed
 WRB     # WR버클리 | W. R. Berkley Corporation
+WRD     # 위라이드 | WeRide 자율주행
 WSM     # 윌리엄스소노마 | Williams-Sonoma, Inc.
 WST     # 웨스트파마슈티컬 | West Pharmaceutical Services
 WTW     # 윌리스타워스왓슨 | Willis Towers Watson
+WULF    # 테라울프 | TeraWulf 비트코인채굴
 WY      # 와이어하우저 | Weyerhaeuser
 WYNN    # 윈리조트 | Wynn Resorts
 XEL     # 엑셀에너지 | Xcel Energy
@@ -624,6 +667,7 @@ XYZ     # 블록 | Block, Inc. 스퀘어
 YUM     # 얌브랜즈 | Yum! Brands
 ZBH     # 짐머바이오메트 | Zimmer Biomet
 ZBRA    # 지브라 | Zebra Technologies
+ZETA    # 제타글로벌 | Zeta Global
 ZM      # 줌 | Zoom
 ZS      # 지스케일러 | Zscaler
 ZTS     # 조에티스 | Zoetis

@@ -301,7 +301,7 @@ def build_search(items, done, now):
         data = data or previous(ticker)
         days = data.get("bars", {}).get("d", [])
         # 갓 상장했거나 거래가 끊긴 종목은 규칙으로 볼 수 없다
-        if len(days) < 30 or last and (date.fromisoformat(last) - date.fromisoformat(days[-1])).days > 7:
+        if len(days) < 15 or last and (date.fromisoformat(last) - date.fromisoformat(days[-1])).days > 7:
             print(f"  ✗ 찾기 {ticker}: 시세 {len(days)}일치" + (f", 마지막 {days[-1]}" if days else ""))
             return None
         (OUT / f"{ticker}.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

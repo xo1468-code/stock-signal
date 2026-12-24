@@ -746,23 +746,51 @@
   }
 
   // ── 종목 찾기 ─────────────────────────────────────────
-  const plain = s => s.toLowerCase().replace(/[^a-z0-9가-힣&]/g, "");   // 띄어쓰기, 점, 치는 중인 낱자(ㅇ, ㅏ)는 무시한다
-  function search(text) {
-    const q = plain(text);
-    if (!q) return [];
-    const score = t => {
-      const k = plain(t.ticker), n = plain(t.name), a = plain(t.alias), words = t.alias.split(" ").map(plain);
-      return k === q || n === q ? 0 : n.startsWith(q) ? 1 : k.startsWith(q) ? 2 : words.some(w => w.startsWith(q)) || a.startsWith(q) ? 3 : q.length > 1 && (n.includes(q) || a.includes(q)) ? 4 : 9;
-    };
-    return DATA.search.map(t => [score(t), t]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].name.length - b[1].name.length).map(x => x[1]);
+  // 한글은 자음과 모음으로 풀어서 비교한다. 치는 중인 글자('엔빋')도, 헷갈리는 모음('에플', '앤비디아')도 같은 종목으로 찾는다
+  const plain = s => s.toLowerCase().replace(/[^a-z0-9가-힣ㄱ-ㅣ&]/g, "");
+  const FIRST = [..."ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"], MID = "ㅏ ㅐ ㅑ ㅒ ㅓ ㅔ ㅕ ㅖ ㅗ ㅗㅏ ㅗㅐ ㅗㅣ ㅛ ㅜ ㅜㅓ ㅜㅔ ㅜㅣ ㅠ ㅡ ㅡㅣ ㅣ".split(" "), LAST = " ㄱ ㄲ ㄱㅅ ㄴ ㄴㅈ ㄴㅎ ㄷ ㄹ ㄹㄱ ㄹㅁ ㄹㅂ ㄹㅅ ㄹㅌ ㄹㅍ ㄹㅎ ㅁ ㅂ ㅂㅅ ㅅ ㅆ ㅇ ㅈ ㅊ ㅋ ㅌ ㅍ ㅎ".split(" ");
+  const LIKE = { ㅔ: "ㅐ", ㅖ: "ㅒ", ㄲ: "ㄱ", ㄸ: "ㄷ", ㅃ: "ㅂ", ㅆ: "ㅅ", ㅉ: "ㅈ" };
+  const jamo = s => [...s].map(ch => { const k = ch.charCodeAt(0) - 0xac00; return k < 0 || k > 11171 ? ch : FIRST[k / 588 | 0] + MID[(k % 588) / 28 | 0] + LAST[k % 28]; }).join("").replace(/[ㅔㅖㄲㄸㅃㅆㅉ]/g, c => LIKE[c]);
+  const initials = s => [...s].map(ch => { const k = ch.charCodeAt(0) - 0xac00; return k < 0 || k > 11171 ? ch : FIRST[k / 588 | 0]; }).join("");
+  const keysOf = t => t.keys ??= (() => { const words = [...t.name.split(" "), ...t.alias.split(" ")].map(plain).filter(Boolean), name = plain(t.name); return { id: plain(t.ticker), name, alias: plain(t.alias), words, first: initials(name), jamo: [name, ...words].map(jamo) }; })();
+  // q가 w의 앞부분과 몇 글자나 다른가 (빠짐, 더 침, 바꿔 침, 앞뒤 뒤바뀜)
+  function typos(q, w) {
+    let old = [], row = Array.from({ length: w.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= q.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= w.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (q[i - 1] !== w[j - 1]), i > 1 && j > 1 && q[i - 1] === w[j - 2] && q[i - 2] === w[j - 1] ? old[j - 2] + 1 : 99);
+      old = row; row = next;
+    }
+    return Math.min(...row);
   }
+  // { xs: 찾은 종목, guess: 비슷한 이름으로 짐작한 것이면 true }
+  function search(text) {
+    const q = plain(text.trim().replace(/\.l$/i, "")), z = jamo(q), sort = (f, max) => DATA.search.map(t => [f(keysOf(t)), t]).filter(x => x[0] < max).sort((a, b) => a[0] - b[0] || a[1].name.length - b[1].name.length).map(x => x[1]);
+    if (!q) return { xs: [] };
+    if (/^[ㄱ-ㅎ]+$/.test(q)) return { xs: sort(k => k.first === q ? 0 : k.first.startsWith(q) ? 1 : 9, 9) };
+    const xs = LEVERAGE.test(q) ? [] : sort(k => k.id === q || k.name === q ? 0 : k.words.includes(q) ? 1 : k.name.startsWith(q) ? 2 : k.id.startsWith(q) ? 3 : k.words.some(w => w.startsWith(q)) || k.alias.startsWith(q) ? 4
+      : k.jamo.some(w => w.startsWith(z)) ? 5 : q.length > 1 && (k.name.includes(q) || k.alias.includes(q)) ? 6 : 9, 9);
+    if (xs.length || LEVERAGE.test(q) || NOPE.some(([re]) => re.test(q))) return { xs };
+    // '애플 주가', '엔비디아 살까'처럼 이름 뒤에 말이 더 붙은 경우
+    const more = sort(k => { const n = Math.max(0, ...k.jamo.filter(w => w.length > 3 && /[ㄱ-ㅣ]/.test(w) && z.startsWith(w)).map(w => w.length)); return n ? 50 - n : 99; }, 99);
+    if (more.length) return { xs: more.slice(0, 3) };
+    const max = z.length >= 10 ? 2 : z.length >= 5 ? 1 : 0;
+    return { xs: max ? sort(k => Math.min(...k.jamo.filter(w => w.length > 3).map(w => typos(z, w))), max + 1).slice(0, 3) : [], guess: true };
+  }
+  // 목록에 없는 게 당연한 것들은 이유를 말해준다
+  const LEVERAGE = /^(soxl|tqqq|upro|tsll|nvdl|속슬|티큐|레버리지)/;
+  const NOPE = [
+    [/^(삼성|lg|현대|카카오|네이버|기아|셀트리온|한화|포스코|에코프로|두산|코스피|코스닥|\d{6}$)/, "한국 주식은 아직 없어요. 미국에 상장된 주식만 볼 수 있어요."],
+    [/^(금|금값|골드|gld|iau|은|slv|채권|국채|tlt|달러|환율|원유|석유|유가|uso)$/, "금, 채권, 원유는 주식과 다르게 움직여서 이 규칙으로 볼 수 없어요."],
+    [/^(이더리움|도지|리플|솔라나|ibit|btc|eth|xrp)/, "코인은 다루지 않아요."],
+    [/^(soxx|smh|xl[a-z]|jepi|jepq|qyld|arkk|vix)$/, "이 상품은 규칙이 맞는지 아직 확인하지 못해서 넣지 않았어요."],
+  ];
   function renderFound() {
-    const text = $("#q").value, q = plain(text);
-    let xs = search(text);
-    if (!xs.length && /[가-힣]$/.test(q) && q.length > 1) xs = search(q.slice(0, -1));   // '엔비디'를 치는 중에는 잠깐 '엔빋'이 된다
+    const text = $("#q").value, q = plain(text), { xs, guess } = search(text), no = NOPE.find(([re]) => re.test(q));
     $("#found").innerHTML = !q ? "" : xs.length
-      ? xs.slice(0, 6).map(t => `<button type="button" class="tick" data-find="${esc(t.ticker)}" style="--c:${copyOf(t).color}"><i></i><b>${esc(t.name)} <small>${esc(t.ticker)}</small></b><span class="r">보기</span></button>`).join("")
-      : `<p>못 찾았어요. 미국 대형주와 인기 종목 ${DATA.search.length}개 안에서 찾아요. <span class="sub">한국 주식은 없고, 2배·3배 ETF는 '오늘' 탭의 '하루'에 있어요.</span></p>`;
+      ? (guess ? `<p class="sub">혹시 이 종목인가요?</p>` : "") + xs.slice(0, 6).map(t => `<button type="button" class="tick" data-find="${esc(t.ticker)}" style="--c:${copyOf(t).color}"><i></i><b>${esc(t.name)} <small>${esc(t.ticker)}</small></b><span class="r">보기</span></button>`).join("")
+      : LEVERAGE.test(q) ? `<p>2배, 3배 ETF는 하루만 사고팔 때 써요. '오늘' 탭의 '하루'에 있어요.</p><div class="acts"><button type="button" data-go="ch-day">'하루'로 가기</button></div>`
+      : `<p>${no ? no[1] : `못 찾았어요. 영어 이름이나 티커로도 쳐보세요. <span class="sub">미국 대형주와 인기 종목 ${DATA.search.length}개 안에서 찾아요.</span>`}</p>`;
   }
   $("#q").oninput = renderFound;
   $("#q").onfocus = () => setTimeout(() => $("#find").scrollIntoView(), 300);   // 키보드가 올라온 뒤에도 결과가 보이게 맨 위로
