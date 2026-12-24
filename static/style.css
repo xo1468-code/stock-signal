@@ -175,7 +175,7 @@ h3 { font-size: 16px; line-height: 1.4 }
 .gauge { position: relative; height: 10px; border-radius: 5px; background: var(--soft); margin: 14px 0 30px } .gauge > i { display: block; height: 100%; min-width: 4px; border-radius: 5px; background: var(--down) }
 .gauge span { position: absolute; top: -3px; padding-top: 20px; transform: translateX(-50%); font-size: 13px; color: var(--sub) } .gauge span::before { content: ""; position: absolute; top: 0; left: 50%; width: 2px; height: 16px; background: var(--ink) }
 #crises small { display: block } #crises span:last-child { text-align: right }
-.spans.two, .choice.two { grid-template-columns: 1fr 1fr } #horizon, #pickStyle { margin: 8px 0 } #horizon small { display: block; font-size: 13px; color: var(--sub) } #horizon label:has(:checked) small { color: inherit }
+.spans.two, .choice.two { grid-template-columns: 1fr 1fr } #horizon, #pickStyle, #dayKind { margin: 8px 0 } #horizon small { display: block; font-size: 13px; color: var(--sub) } #horizon label:has(:checked) small { color: inherit }
 #pickStyle label { padding: 8px 6px; background: none; border: 1px solid var(--line) } #pickStyle label:has(:checked) { background: none; color: var(--ink); border-color: var(--ink); font-weight: 700 }
 .spans.two dd { font-size: 34px; line-height: 1.2 }
 .spans dt { font-size: 14px; color: var(--sub) } .spans dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums }
@@ -256,3 +256,4 @@ label small { font-size: 13px }
 .plot .l-hope { stroke: var(--up) } .plot .hope { fill: var(--up); opacity: .1; stroke: none } .plot .cloud { fill: var(--sub); opacity: .16; stroke: none }
 .best { margin-top: 12px } .best p { margin: 0 } .best + .odds { margin-top: 14px } .best b { font-size: 27px; line-height: 1.35; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap }
 .num.avg > b { font-size: 20px } .goals > div + p { margin-top: 14px }
+.choice[hidden] { display: none } .open { display: block; margin-top: 14px; font-size: 14px } .open input { margin-top: 6px; background: var(--bg); border-color: var(--line) } .etfs { margin-top: 18px } .etfs > p { margin: 0 0 6px }

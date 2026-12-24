@@ -9,10 +9,14 @@ function rank(rows, market) {
   });
 }
 
-module.exports = { rank };
+// 레버리지 ETF: 종목마다 하루 매매 기록과 다음 거래일에 쓸 값만 남긴다
+const levers = rows => rows.filter(x => x.bars).map(x => ({ ticker: x.ticker, name: x.name, live: x.live || null, ...E.lever(E.prepare(x.bars, { ticker: x.ticker })) })).filter(x => x.n);
+
+module.exports = { rank, levers };
 if (require.main === module) {
   const dir = path.join(process.argv[2] || path.join(__dirname, "site"), "data"), read = f => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
-  const skip = ["index.json", "market.json", "candidates.json", "search.json", "pulse.json"], market = fs.existsSync(path.join(dir, "market.json")) ? read("market.json") : null;
+  const skip = ["index.json", "market.json", "candidates.json", "search.json", "pulse.json", "lever.json"], market = fs.existsSync(path.join(dir, "market.json")) ? read("market.json") : null;
+  if (process.argv[3] === "lever") { const x = levers(read("lever.json")); fs.writeFileSync(path.join(dir, "lever.json"), JSON.stringify(x)); console.log(`레버리지 ${x.map(v => `${v.ticker} ${(v.avg * 100).toFixed(2)}%`).join(", ")}`); return; }
   const out = rank(fs.readdirSync(dir).filter(f => f.endsWith(".json") && !skip.includes(f)).map(read), market);
   fs.writeFileSync(path.join(dir, "candidates.json"), JSON.stringify(out));
   const best = E.pick(out), big = E.pickBig(out), show = (x, k) => x ? `${x.ticker} ${Math.round(x[k] * 100)}%` : "없음";

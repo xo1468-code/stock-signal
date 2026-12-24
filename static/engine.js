@@ -331,6 +331,21 @@
   }
   const pickNight = xs => xs.filter(x => x.free && x.night && x.night.score > 0).sort((a, b) => b.night.score - a.night.score)[0] || null;
   const pickNightBig = xs => xs.filter(x => x.free && x.night && x.night.up >= NIGHT_BIG.min).sort((a, b) => b.night.up - a.night.up)[0] || null;
+  // 레버리지 ETF 하루 매매(변동성 돌파): 그날 시가 + 전날 폭(고가-저가)의 절반에 닿으면 사서 그날 종가에 판다.
+  // 수수료 0.14%를 뺀 한 번 평균: SOXL 2010년~ +0.22%(1,729번), 반도체 지수 3배로 계산한 2001년~ +0.29%(2,662번).
+  // 5년 안팎으로 나눈 다섯 기간 중 넷은 이익, 2016~20년은 본전. 나스닥 3배는 본전, S&P500 3배는 거의 늘 손해.
+  // 시가에 그냥 사서 종가에 파는 방식은 SOXL, TQQQ, UPRO, TSLL, NVDL 모두 평균 손해였다
+  const LEVER = { k: 0.5, min: 200 };
+  function lever(b) {
+    const r = [];
+    for (let i = 1; i < b.n; i++) {
+      const line = b.o[i] + LEVER.k * (b.h[i - 1] - b.l[i - 1]);
+      if (b.h[i] >= line) r.push(b.c[i] / line - 1);
+    }
+    if (r.length < LEVER.min) return null;
+    const s = r.slice().sort((x, y) => y - x);
+    return { n: r.length, often: r.length / (b.n - 1), since: b.d[0], avg: r.reduce((a, x) => a + x, 0) / r.length, win: r.filter(x => x > 0).length / r.length, best: s[Math.floor(r.length * BEST)], worst: -s[r.length - 1], step: LEVER.k * (b.h[b.n - 1] - b.l[b.n - 1]), close: b.c[b.n - 1], date: b.d[b.n - 1] };
+  }
   // 13시에 일찍 닫는 날
   const EARLY = new Set(["2026-11-27", "2026-12-24", "2027-11-26", "2028-07-03", "2028-11-24"]);
   // 뉴욕 시각을 실제 시점(ms)으로. 서머타임은 날짜에 맞춰 바뀐다
@@ -342,7 +357,7 @@
   // 확정된 마지막 종가 날짜 → 다음 장 마감에 사고, 그다음 장 시작에 판다
   function nightPlan(d) {
     const buyDay = shiftSession(d, 1), sellDay = shiftSession(buyDay, 1);
-    return { buyDay, sellDay, buy: nyTime(buyDay, EARLY.has(buyDay) ? 13 : 16), sell: nyTime(sellDay, 9, 30) };
+    return { buyDay, sellDay, open: nyTime(buyDay, 9, 30), buy: nyTime(buyDay, EARLY.has(buyDay) ? 13 : 16), sell: nyTime(sellDay, 9, 30) };
   }
 
   // 아무 날에나 사서 3년 둔 결과. 비교할 수 있게 둘 다 1999년 3월부터 잰다 (배당 포함). jump = 50% 넘게 오른 비율, drop = 30% 넘게 빠진 비율
@@ -548,6 +563,6 @@
 
   return {
     RULES, PROFILES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, BEST, goals, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, BEST, LEVER, lever, goals, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

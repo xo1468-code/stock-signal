@@ -38,6 +38,7 @@ def read_watchlist(text):
             "ticker": ticker,
             "name": name.strip() or ticker,
             "type": "index" if "지수" in words[1:] else "stock",
+            **({"lever": True} if "레버리지" in words[1:] else {}),   # '하루' 칸의 레버리지 ETF에만 쓴다
             **({"candidate": True} if "후보" in words[1:] else {}),   # 화면 목록에는 없고 추천 후보로만 쓴다
         }
     return list(rows.values())
@@ -63,7 +64,7 @@ def split_live(rows, now):
     unfinished = rows and rows[-1][0] >= ny.strftime("%Y-%m-%d") and (ny.hour, ny.minute) < CLOSE_CONFIRMED
     if not unfinished:
         return rows, None
-    return rows[:-1], {"price": rows[-1][4], "at": now.isoformat(timespec="minutes")}
+    return rows[:-1], {"price": rows[-1][4], "open": rows[-1][1], "at": now.isoformat(timespec="minutes")}
 
 
 def whole(rows):
@@ -244,6 +245,26 @@ def build_candidates(items, now):
     return rows
 
 
+def build_lever(items, now):
+    """레버리지 ETF의 하루 매매 기록을 lever.json에 남긴다. 받지 못하면 지난 값을 쓰고, 화면은 날짜를 보고 지난 값이면 추천하지 않는다."""
+    rows = []
+    for i in items:
+        try:
+            bars, live = split_live(fetch(i["ticker"], tries=2), now)
+            rows.append({"ticker": i["ticker"], "name": i["name"], "live": live, "bars": dict(zip("dohlc", (list(x) for x in zip(*bars))))})
+        except Exception as e:  # noqa: BLE001 - 하나가 빠져도 나머지는 보여준다
+            print(f"  ✗ {i['ticker']}: {e}")
+    try:
+        if not rows:
+            raise ValueError("시세 없음")
+        (OUT / "lever.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        subprocess.run(["node", str(BASE / "rank.js"), str(SITE), "lever"], check=True)
+    except (OSError, ValueError, subprocess.CalledProcessError) as e:
+        old = previous("lever")
+        (OUT / "lever.json").write_text(json.dumps(old if isinstance(old, list) else [], ensure_ascii=False), encoding="utf-8")
+        print(f"  △ 레버리지: {e} → 지난 값")
+
+
 def pulse(stocks):
     """개별주 전체에서 하루에 오른 종목 수와 가장 크게 움직인 종목. stocks: [(티커, 이름, bars)]"""
     day = max(b["d"][-1] for _, _, b in stocks)
@@ -315,6 +336,8 @@ def main():
 
     now = datetime.now(timezone.utc)
     items = read_watchlist((BASE / "watchlist.txt").read_text(encoding="utf-8"))
+    levers = [i for i in items if "lever" in i]
+    items = [i for i in items if "lever" not in i]
     watch = [i for i in items if "candidate" not in i]
     print(f"관심종목 {len(watch)}개, 추천 후보 {len(items) - len(watch)}개 받는 중…")
     rows = [build_one(i, now) for i in watch]
@@ -322,6 +345,7 @@ def main():
     if not any("date" in r for r in rows):
         sys.exit("한 종목도 받지 못해 배포하지 않습니다. 기존 화면이 그대로 유지돼요.")
     cands = build_candidates([i for i in items if "candidate" in i], now)
+    build_lever(levers, now)
     # 추천 계산(rank.js)은 data 폴더의 종목을 모두 후보로 보므로, 찾기용 시세는 반드시 그 뒤에 받는다
     build_search(read_search((BASE / "search.txt").read_text(encoding="utf-8")), {r["ticker"]: r["date"] for r in rows + cands if "date" in r}, now)
 

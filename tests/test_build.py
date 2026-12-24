@@ -129,6 +129,9 @@ class SearchFile(unittest.TestCase):
         self.assertEqual(len(rows), sum(1 for x in text.splitlines() if x and not x.startswith("#")))
         kinds = {r["ticker"]: (r["name"], r["type"]) for r in rows}
         for w in build.read_watchlist((build.BASE / "watchlist.txt").read_text(encoding="utf-8")):
+            if "lever" in w:   # 레버리지 ETF는 '하루' 칸에만 나온다
+                self.assertNotIn(w["ticker"], kinds)
+                continue
             self.assertEqual(kinds.get(w["ticker"]), (w["name"], w["type"]))
 
 

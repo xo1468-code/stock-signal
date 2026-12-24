@@ -105,7 +105,7 @@
 
   // ── 데이터 ────────────────────────────────────────────
   // list = 화면에 늘 보이는 관심종목, cands = 추천 후보의 확률만 담은 요약, map = 시세까지 받은 종목
-  let DATA = { list: [], cands: [], search: [], map: new Map(), usdkrw: null }, loadedAt = 0;
+  let DATA = { list: [], cands: [], search: [], lever: [], map: new Map(), usdkrw: null }, loadedAt = 0;
   const get = async f => { const r = await fetch(`data/${encodeURIComponent(f)}.json`, { cache: "no-cache" }); if (!r.ok) throw new Error(r.status); return r.json(); };
   async function read(t, market) {
     try { const d = await get(t.ticker); return { ...t, live: d.live, events: d.events, b: E.prepare(d.bars, { ticker: t.ticker, market, events: d.events }) }; }
@@ -116,9 +116,10 @@
     const market = await get("market").catch(() => null);   // 없으면 가격만으로 판단한다
     const cands = await get("candidates").catch(() => []);   // 없으면 관심종목 안에서만 추천한다
     const search = (await get("search").catch(() => [])).map(([ticker, name, alias, type]) => ({ ticker, name, alias, type }));   // 없으면 종목 찾기만 숨긴다
+    const lever = await get("lever").catch(() => []);   // 없으면 '하루'에서 개별주만 보여준다
     const pulse = await get("pulse").catch(() => null);   // 없으면 '눈여겨볼 것'만 줄어든다
     const list = await Promise.all(index.tickers.map(t => t.error ? t : read(t, market)));
-    DATA = { ...index, market, list, cands, search, pulse, map: new Map(list.map(t => [t.ticker, t])), date: list.map(t => t.b ? t.b.d[t.b.n - 1] : "").sort().pop() };
+    DATA = { ...index, market, list, cands, search, pulse, lever, map: new Map(list.map(t => [t.ticker, t])), date: list.map(t => t.b ? t.b.d[t.b.n - 1] : "").sort().pop() };
     loadedAt = Date.now();
     await need(S.holdings.map(h => h.ticker));
   }
@@ -293,7 +294,7 @@
         + (hope && say ? more("market", `시장 분위기: ${ZONE[E.mood(DATA.market).zone]}`, `<p><b>${say[0]}.</b> ${say[2]}</p>${gauge()}`) : "") : "")
       + more("when", "언제 보면 돼요?", `<div class="rows"><div><span>오전 10시 이후</span><span>새 안내가 나와 있어요</span></div><div><span>저녁부터 밤 ${open.time} 전</span><span><b>보고 주문하기</b></span></div><div><span>장이 열려 있는 밤</span><span>안내는 그대로예요</span></div></div>
       <p>미국장이 끝난 가격으로 하루 한 번 계산해요. 장중 가격은 계속 흔들려서, 거기에 맞추면 괜히 사고팔게 되거든요.</p>
-      <p class="sub">'하루' 추천만 달라요. 새벽 마감 직전에 사는 방식이라 화면에 나온 시간을 따르세요.</p>`));
+      <p class="sub">'하루' 추천만 달라요. 그날 안에, 또는 하룻밤 만에 사고파는 방식이라 화면에 나온 시간을 따르세요.</p>`));
     $("#hero").classList.toggle("act", todos.length > 0);
     $("#headline").textContent = todos.length > 1 ? `오늘 할 일 ${todos.length}가지` : todos.length ? todos[0].todo.head : risk.over ? "계좌 위험이 한도를 넘었어요" : hope ? hope[0] : say ? say[0] : "오늘 급하게 할 일은 없어요";
     const timing = k.open ? `지금 미국장이 열려 있어요. 이대로 바로 하면 돼요.`
@@ -585,7 +586,7 @@
     if (!xs.length && /[가-힣]$/.test(q) && q.length > 1) xs = search(q.slice(0, -1));   // '엔비디'를 치는 중에는 잠깐 '엔빋'이 된다
     $("#found").innerHTML = !q ? "" : xs.length
       ? xs.slice(0, 6).map(t => `<button type="button" class="tick" data-find="${esc(t.ticker)}"><b>${esc(t.name)} <small>${esc(t.ticker)}</small></b><span class="r">보기</span></button>`).join("")
-      : `<p>못 찾았어요. 미국 대형주와 인기 종목 ${DATA.search.length}개 안에서 찾아요. <span class="sub">한국 주식과 2배, 3배 상품은 없어요.</span></p>`;
+      : `<p>못 찾았어요. 미국 대형주와 인기 종목 ${DATA.search.length}개 안에서 찾아요. <span class="sub">한국 주식은 없고, 2배·3배 ETF는 '하루' 추천에 있어요.</span></p>`;
   }
   $("#q").oninput = renderFound;
   $("#q").onfocus = () => setTimeout(() => $("#find").scrollIntoView(), 300);   // 키보드가 올라온 뒤에도 결과가 보이게 맨 위로
@@ -1044,6 +1045,9 @@
   // 돈을 둘 기간도 기억한다. 이것만 고르면 답이 하나 나온다
   let horizon = "month";
   try { const h = localStorage.getItem("horizon"); if (h === "day" || h === "years") horizon = h; } catch { /* 저장소가 막히면 한 달 */ }
+  // 하루 매매: 레버리지 ETF가 기본이고, 개별주 하룻밤은 골라서 본다
+  let dayStock = false, etf = "", opens = {};
+  $("#dayKind").onchange = e => { dayStock = e.target.value === "stock"; if (DATA.list.length) { renderPick(); renderHero(); } };
   $("#horizon").onchange = e => {
     horizon = e.target.value;
     try { localStorage.setItem("horizon", horizon); } catch { /* 이번에만 적용 */ }
@@ -1056,6 +1060,40 @@
   }
   const CHEAP = 0.07, FULL = 0.25;   // 사고팔 때 각각 떼는 수수료(%). 우대 계좌와 기본 계좌
   const won = v => `${v < 0 ? "−" : "+"}${commas(Math.abs(Math.round(v / 100) * 100), 0)}원`;
+  const feeRows = gain => { const row = (name, fee) => `<div><span>${name} <small>사고팔 때 ${fee}%씩</small></span><span><b class="${gain - fee / 50 > 0 ? "up" : "down"}">${won((gain - fee / 50) * 1e6)}</b></span></div>`; return `<div class="rows">${row("수수료 싼 계좌", CHEAP)}${row("보통 계좌", FULL)}</div>`; };
+  function renderLever(none) {
+    const w = E.nightPlan(DATA.date), xs = DATA.lever.filter(x => x.date === DATA.date), x = xs.find(v => v.ticker === etf) || xs[0];
+    if (!x) return none("레버리지 시세를 아직 받지 못했어요.", "다음 갱신 때 다시 나와요.");
+    if (Date.now() >= w.buy) return none("오늘 장은 끝났어요.", "새 종가가 반영되면 다음 매수 가격이 나와요.");
+    const mine = S.settings.account > 0, c = mine ? cfg() : SAMPLE, cap = Math.min(1, c.risk / x.worst), account = mine ? inUsd(c) : 0;
+    const net = x.avg - CHEAP / 50, good = net > 0.0005, key = x.ticker + w.buyDay;
+    const today = x.live && x.live.open > 0 && Date.parse(x.live.at) >= w.open ? x.live.open : 0;   // 장중에 갱신됐으면 시작가를 채워둔다
+    const list = xs.filter(v => v !== x).map(v => { const g = v.avg - CHEAP / 50; return `<button type="button" class="tick" data-etf="${esc(v.ticker)}"><b>${esc(v.name)} <small>${esc(v.ticker)}</small></b><span class="r ${g > 0 ? "up" : "down"}">평균 ${won(g * 1e6)}</span></button>`; }).join("");
+    $("#pick").innerHTML = glue(`<div class="pick day lever"><header><h3>${esc(x.name)} <small>${esc(x.ticker)}</small></h3>${good ? "" : badge(HOLD)}</header>
+      <p class="hook">${good ? `시작가보다 ${usd(x.step)} 오르면 사세요` : "벌어도 수수료로 거의 다 나가요"}</p>
+      <div class="best"><p class="sub">잘 풀리는 날이면</p><p><b>100만원에 <span class="up">${won((x.best - CHEAP / 50) * 1e6)}</span></b></p><p class="sub">샀을 때 하루에 이만큼 넘게 벌 확률 ${whole(E.BEST)}%, 수수료 빼고</p></div>
+      <label class="open">오늘 밤 시작가를 넣으면 매수 가격이 나와요<input id="etfOpen" type="number" inputmode="decimal" min="0" step="0.01" placeholder="예: ${x.close.toFixed(2)}" value="${opens[key] || today || ""}"></label>
+      <div id="etfLine" aria-live="polite"></div>
+      <div class="rows"><div><span>시작가 확인</span><span><b>${seoul(w.open)}</b></span></div><div><span>사기</span><span><b>시작가 + ${usd(x.step)}</b> <small>닿을 때만</small></span></div><div><span>팔기</span><span><b>${seoul(w.buy)}</b> <small>마감 직전, 무조건</small></span></div></div>
+      <p class="sub">안 닿으면 안 사요. 10번 중 ${10 - Math.round(x.often * 10)}번은 쉬는 날이에요.</p>
+      <p><b>계좌의 ${share(cap, 0)}까지만</b> 사세요. <span class="sub">가장 나빴던 날은 하루에 ${share(x.worst, 0)} 빠졌어요.</span></p>
+      ${net > 0 && x.avg <= FULL / 50 ? `<p class="warn">수수료 싼 계좌에서만 하세요. 보통 계좌면 한 번에 평균 ${won((x.avg - FULL / 50) * 1e6)}이에요.</p>` : ""}
+      ${more("lever", "왜 이렇게 사나요?", `${oddsBar(x.win, "팔 때 올라 있을 확률", "내릴 확률")}
+      <p>100만원으로 한 번 사고팔 때 평균이에요. ${x.since.slice(0, 4)}년부터 ${commas(x.n, 0)}번 샀을 때 기록이에요.</p>${feeRows(x.avg)}
+      <p><b>시작하자마자 사면 손해였어요.</b> 장 시작에 사서 마감에 파는 방식은 SOXL, TQQQ, UPRO, TSLL, NVDL 모두 평균 손해였어요. 전날 움직인 폭의 절반을 넘게 오른 날만 사면 힘이 붙은 날을 고를 수 있어요. '변동성 돌파'라고 불러요.</p>
+      <p><b>반도체가 가장 나았어요.</b> 2001년부터 반도체 지수로 확인하니 다섯 기간 중 넷은 이익, 하나는 본전이었어요. 나스닥은 본전, S&amp;P500은 손해였어요.</p>
+      <p class="sub">사는 가격이 0.1%만 밀려도 이익이 절반 가까이 줄어요. 증권사 앱의 조건 주문(가격이 닿으면 매수)과 장 마감 주문을 미리 걸어두면 새벽에 안 깨도 돼요. 2배·3배 상품은 오래 들고 있으면 원금이 깎이기 쉬우니 꼭 그날 파세요.</p>`)}
+      ${list ? `<div class="etfs"><p class="sub">다른 레버리지, 100만원으로 한 번에</p>${list}</div>` : ""}</div>`);
+    const box = $("#etfOpen"), show = () => {
+      const o = +box.value; opens[key] = box.value;
+      if (!(o > 0)) { $("#etfLine").innerHTML = ""; return; }
+      if (Math.abs(o / x.close - 1) > 0.5) { $("#etfLine").innerHTML = `<p class="warn">어제 끝난 가격(${usd(x.close)})과 너무 달라요. 다시 확인해 주세요.</p>`; return; }
+      const line = o + x.step, qty = account ? Math.floor(account * cap / line) : 0;
+      $("#etfLine").innerHTML = glue(`<p class="num"><b>${usd(line)}</b><small>여기 닿으면 사세요${qty ? `. ${shares(qty)}까지` : ""}</small></p><p>잘 풀리는 날은 <b class="up">${usd(line * (1 + x.best))}</b> 위에서 끝나요. <span class="sub">이미 훌쩍 넘었으면 따라 사지 마세요.</span></p>`);
+    };
+    box.oninput = show; show();
+    $("#pick").querySelectorAll("[data-etf]").forEach(b => { b.onclick = () => { etf = b.dataset.etf; renderPick(); $("#h-pick").scrollIntoView(); }; });
+  }
   function renderNight(xs, none) {
     const w = E.nightPlan(DATA.date), N = big ? E.NIGHT_BIG : E.NIGHT, x = (big ? E.pickNightBig : E.pickNight)(xs.map(c => { const e = c.next; return { ...c, free: c.free && !(e && e >= w.buyDay && e <= w.sellDay) }; }));
     if (Date.now() >= w.buy) return none("하루짜리는 다음 계산을 기다리는 중이에요.", "살 시간이 지났어요. 새 종가가 반영되면 다음 종목이 나와요.");
@@ -1064,7 +1102,7 @@
     if (!t) { none("추천 종목을 불러오고 있어요.", ""); need([x.ticker]).then(more => { if (more) { renderPick(); renderHero(); } }); return; }
     const mine = S.settings.account > 0, c = mine ? cfg() : SAMPLE, cap = Math.min(1, c.risk / N.worst), account = mine ? inUsd(c) : 0, qty = account ? Math.floor(account * cap / nowPrice(t)) : 0;
     const gain = big ? N.gain : x.night.gain, skip = gain <= CHEAP / 50, days = Math.round((Date.parse(w.sellDay) - Date.parse(w.buyDay)) / 864e5);
-    const row = (name, fee) => `<div><span>${name} <small>사고팔 때 ${fee}%씩</small></span><span><b class="${gain - fee / 50 > 0 ? "up" : "down"}">${won((gain - fee / 50) * 1e6)}</b></span></div>`, best = gain - CHEAP / 50;
+    const best = gain - CHEAP / 50;
     const times = `<div class="rows"><div><span>사기</span><span><b>${seoul(w.buy)}</b> <small>마감 직전</small></span></div><div><span>팔기</span><span><b>${seoul(w.sell)}</b> <small>시작하자마자</small></span></div></div>`;
     $("#pick").innerHTML = glue(`<div class="pick day"><header><h3>${esc(t.name)} <small>${esc(t.ticker)}</small></h3>${skip ? badge(HOLD) : ""}</header>
       <p class="hook">${skip ? "오늘은 쉬는 게 돈 버는 거예요" : big ? "하룻밤에 크게 노려보기" : "새벽에 사서 밤에 팔기"}</p>
@@ -1075,7 +1113,7 @@
       ${more("day", "자세히 보기", `${skip ? `<p>그래도 해보고 싶다면 이 시간에 해요.</p>${times}` : ""}
       ${oddsBar(N.win, "팔 때 올라 있을 확률", "내릴 확률")}
       <p>100만원이면 평균 ${won(gain * 1e6)}인데, 수수료를 빼면 이래요.</p>
-      <div class="rows">${row("수수료 싼 계좌", CHEAP)}${row("보통 계좌", FULL)}</div>
+      ${feeRows(gain)}
       <p>산다면 <b>${qty ? `${shares(qty)}까지</b> (계좌의 ${share(cap, 0)})` : `계좌의 ${share(cap, 0)}까지</b>`}. 가장 나빴던 날은 하룻밤에 ${share(N.worst, 0)} 빠졌어요.${days > 1 ? ` 이번에는 휴일이 끼어 ${days}일을 들고 있어야 해요.` : ""}</p>
       <p class="sub">${big ? `지난 1년 동안 하룻밤에 3% 넘게 오른 밤이 가장 많았던 종목이에요. 2017년부터 매일 이렇게 골랐더니 3% 넘게 오른 밤이 ${whole(N.up)}%, 내린 밤이 ${whole(N.down)}%였어요. 평균 이익은 안정형과 비슷한데 훨씬 크게 출렁여요.` : "2017년부터 매일 이 방식으로 골랐을 때의 기록이고, 최근 2년 반은 이보다 나빴어요."} ${x.next ? `그사이 실적 발표가 있는 종목은 빼고 골랐어요. (이 종목의 다음 발표일 ${day(x.next)})` : "그사이 실적 발표가 있으면 크게 움직이니 증권사 앱에서 발표일을 보고, 겹치면 쉬세요."} 한 달 두고 볼 때의 평가와는 별개예요.</p>`)}</div>`);
   }
@@ -1105,12 +1143,13 @@
   function renderPick() {
     $("#horizon").querySelector(`[value=${horizon}]`).checked = true;
     $("#pickStyle").querySelector(`[value=${big ? "big" : "safe"}]`).checked = true;
-    const xs = candidates(), m = (big ? E.pickBig : E.pick)(xs);
-    $("#hz-day").textContent = `오를 확률 ${whole((big ? E.NIGHT_BIG : E.NIGHT).win)}%`; $("#hz-month").textContent = m ? `오를 확률 ${whole(m.odds)}%` : "추천 없음"; $("#hz-years").textContent = `오를 확률 ${whole((big ? E.YEARS3_BIG : E.YEARS3).win)}%`;
+    const xs = candidates(), m = (big ? E.pickBig : E.pick)(xs), lev = DATA.lever.length && !dayStock ? DATA.lever[0] : null;
+    $("#dayKind").hidden = horizon !== "day" || !DATA.lever.length; $("#pickStyle").hidden = horizon === "day" && !!lev;
+    $("#hz-day").textContent = `오를 확률 ${whole(lev ? lev.win : (big ? E.NIGHT_BIG : E.NIGHT).win)}%`; $("#hz-month").textContent = m ? `오를 확률 ${whole(m.odds)}%` : "추천 없음"; $("#hz-years").textContent = `오를 확률 ${whole((big ? E.YEARS3_BIG : E.YEARS3).win)}%`;
     if (horizon === "years") return renderYears();
     const can = xs.filter(x => x.ok).length, x = m, none = (head, more) => { $("#pick").innerHTML = `<p><b>${head}</b> ${more}</p>`; };
     if (!demo && riskNow().over) return none("계좌 위험이 한도를 넘어서 오늘은 추천하지 않아요.", "새로 사기 전에 수량부터 줄이세요.");
-    if (horizon === "day") return renderNight(xs, none);
+    if (horizon === "day") return lev ? renderLever(none) : renderNight(xs, none);
     if (!x && big && can) return none("오늘은 크게 오를 만한 종목이 없어요.", "지금 '매수'인 종목은 모두 얌전한 편이에요. 안정형을 보거나 쉬어도 돼요.");
     if (!x) return none("오늘은 추천할 종목이 없어요.", `개별주 ${xs.length}개 중 지금 사도 되는 종목이 없어요. 이런 날은 새로 사지 않아도 돼요.`);
     const t = DATA.map.get(x.ticker);
