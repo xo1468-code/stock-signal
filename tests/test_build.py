@@ -114,6 +114,15 @@ class Search(unittest.TestCase):
         got = {"KO": self.ROWS[-5:], "NKE": self.ROWS[:44], "SPY": self.ROWS}
         self.assertEqual([r[0] for r in self.run_search(lambda t, tries: got[t], lambda t: {}, {"X": "2026-12-22"})[0]], ["SPY"])
 
+    def test_3배_상품은_런던_시세를_받고_오늘의_시장에서는_뺀다(self):
+        asked, items = [], build.read_search("KO # 코카콜라 | Coca-Cola\nTSL3 3배 TSLA # 테슬라 3배 | 3TSL\n")
+        no = mock.Mock(side_effect=lambda t, now: None)
+        with tempfile.TemporaryDirectory() as d, mock.patch.multiple(build, OUT=Path(d), fetch=lambda t, tries: asked.append(t) or self.ROWS, next_earnings=no), contextlib.redirect_stdout(io.StringIO()):
+            build.build_search(items, {}, build.datetime(2026, 12, 23, tzinfo=build.timezone.utc))
+            rows, pulse = (json.loads((Path(d) / f"{f}.json").read_text(encoding="utf-8")) for f in ("search", "pulse"))
+        self.assertEqual(rows[1], ["TSL3", "테슬라 3배", "3TSL", "lever", "TSLA"])
+        self.assertEqual((sorted(asked), pulse["n"], [c.args[0] for c in no.call_args_list]), (["KO", "TSL3.L"], 1, ["KO"]))
+
 
 class Pulse(unittest.TestCase):
     def test_시세가_늦은_종목은_빼고_센다(self):

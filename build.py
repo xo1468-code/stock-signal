@@ -39,6 +39,7 @@ def read_watchlist(text):
             "name": name.strip() or ticker,
             "type": "index" if "지수" in words[1:] else "stock",
             **({"lever": True} if "레버리지" in words[1:] else {}),   # '하루' 칸의 레버리지 ETF에만 쓴다
+            **({"type": "lever", "of": words[words.index("3배") + 1].upper()} if "3배" in words[1:-1] else {}),   # 런던의 3배 상품. of = 원래 주식
             **({"candidate": True} if "후보" in words[1:] else {}),   # 화면 목록에는 없고 추천 후보로만 쓴다
         }
     return list(rows.values())
@@ -283,16 +284,17 @@ def build_search(items, done, now):
 
     def one(item):
         ticker = item["ticker"]
-        row = [ticker, item["name"], item["alias"], item["type"]]
+        lever = item["type"] == "lever"
+        row = [ticker, item["name"], item["alias"], item["type"], *([item["of"]] if lever else [])]
         if ticker in done:
             return row
         base = {k: item[k] for k in ("ticker", "name", "type")}
         data = None
-        if fails[0] < 15:
+        if fails[0] < 15 or lever:   # 3배 상품은 실제로 갖고 있는 종목이라 꼭 받아본다
             try:
-                bars, live = split_live(fetch(ticker, tries=1), now)
+                bars, live = split_live(fetch(ticker + ".L", tries=3) if lever else fetch(ticker, tries=1), now)
                 d, o, h, l, c = (list(x) for x in zip(*bars))
-                data, fails[0] = {**base, "live": live, "events": None if item["type"] == "index" else next_earnings(ticker, now), "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}, 0
+                data, fails[0] = {**base, "live": live, "events": None if item["type"] != "stock" else next_earnings(ticker, now), "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}, 0
             except Exception as e:  # noqa: BLE001
                 fails[0] += 1
                 print(f"  △ 찾기 {ticker}: {e}")
@@ -310,7 +312,7 @@ def build_search(items, done, now):
     (OUT / "search.json").write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"종목 찾기 {len(rows)}/{len(items)}개")
     try:
-        p = pulse([(r[0], r[1], json.loads((OUT / f"{r[0]}.json").read_text(encoding="utf-8"))["bars"]) for r in rows if r[3] != "index"])
+        p = pulse([(r[0], r[1], json.loads((OUT / f"{r[0]}.json").read_text(encoding="utf-8"))["bars"]) for r in rows if r[3] == "stock"])
         (OUT / "pulse.json").write_text(json.dumps(p, ensure_ascii=False), encoding="utf-8")
         print(f"오늘의 시장 {p}")
     except Exception as e:  # noqa: BLE001 - 없어도 나머지 화면은 그대로 나온다

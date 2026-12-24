@@ -401,3 +401,28 @@ test("광고 사진용 주가 모양: 마지막 종가부터 5거래일씩 거�
   assert.equal(s.length, 24); assert.deepEqual(s.slice(-3), [190, 195, 200]); assert.equal(s[0], 200 - 23 * 5);
   assert.deepEqual(E.shape(flat(0, Array(11).fill([7, 7, 7, 7]))), [7, 7, 7]);
 });
+
+// ── 3배 상품 ──
+test("3배 상품은 원래 주식이 산 뒤 최고 종가에서 10% 내려와 마감하면 판다", () => {
+  const b = flat(30, [[100, 121, 99, 120], [120, 121, 105, 109], [109, 110, 100, 107], [107, 200, 107, 200]]), x = E.x3Hold(b, b.d[25]);
+  assert.equal(x.signal.date, b.d[32]); near(x.signal.line, 108); assert.equal(x.signal.close, 107);   // 109는 버티고 107에서 판다
+  const late = E.x3Hold(b, b.d[32]);           // 다시 관리하면 그날 종가가 새 고점
+  assert.equal(late.signal, null); near(late.stop, 180);
+  const today = E.x3Hold(b, "2099-01-01"); near(today.stop, 180); assert.equal(today.days, 0); assert.deepEqual(today.path, []);
+});
+test("3배 환산: 제자리면 깎이고, 되돌려 계산하면 같은 값이 나온다", () => {
+  const b = randomBars(7);
+  assert.ok(E.x3Move(b, 1, 20) < 1 && E.x3Move(b, 1.1, 1) > 1.29 && E.x3Move(b, 1.1, 1) < 1.331);
+  near(E.x3Move(b, E.x3Need(b, 1.5, 20), 20), 1.5);
+  const p = E.x3Odds(b); assert.ok(p > 0 && p < 1);
+});
+test("런던장 시간: 서머타임, 휴장일, 단축 거래일", () => {
+  const at = s => E.london(new Date(s)), next = s => at(s).nextOpen.toISOString().slice(0, 16);
+  assert.equal(at("2026-12-23T09:00:00Z").open, true);
+  assert.equal(at("2026-12-23T16:30:00Z").open, false);
+  assert.equal(at("2026-12-24T13:00:00Z").open, false);
+  assert.equal(next("2026-12-24T13:00:00Z"), "2026-12-29T08:00");
+  assert.equal(next("2026-12-23T07:00:00Z"), "2026-12-23T08:00");
+  assert.equal(next("2027-07-01T03:00:00Z"), "2027-07-01T07:00");
+  assert.equal(next("2027-03-26T12:00:00Z"), "2027-03-30T07:00");
+});

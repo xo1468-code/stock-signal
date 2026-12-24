@@ -558,6 +558,55 @@
     return x.length < 30 ? null : dot(x, mx, y, my) / Math.sqrt(dot(x, mx, x, mx) * dot(y, my, y, my));
   }
 
+  // ── 3배 상품(TSL3): 살지 팔지는 원래 주식으로 본다 ──────────────
+  // 산 뒤 원래 주식의 최고 종가에서 10% 내려와 마감하면 판다. 테슬라 2010~2026년 일봉으로 만든 3배 상품에 아무 날이나 사서 넣어보니(비용 연 12% 가정)
+  // 1년 들고 있을 때 이익 38%, 반토막 40%, 잘 풀리면(상위 20%) +170%. 이 규칙이면 이익 37%, 반토막 1%, +48%. 이길 확률은 못 올리고 큰 손실만 막는다.
+  // 고점 기준을 8~15%나 ATR 1~3배로 바꿔도, 2019년 이후만 봐도 결론은 같았다. 기한을 한 달로 끊으면 크게 오를 때를 놓쳐서 평균이 나빴다
+  const X3 = { times: 3, drop: 0.10, cost: 0.12 / 252, hold: { win: 0.38, half: 0.40, best: 1.70 }, rule: { win: 0.37, half: 0.01, best: 0.48 } };
+  function x3Hold(b, date) {   // b = 원래 주식
+    const k = b.d.findIndex(d => d >= date), from = k < 0 ? b.n : k, path = [];
+    let top = b.c[Math.min(from, b.n - 1)], signal = null;
+    const entry = top;
+    for (let i = from; i < b.n && !signal; i++) {
+      const line = top * (1 - X3.drop);
+      path.push({ stop: line });
+      if (i > from && b.c[i] < line) signal = { date: b.d[i], close: b.c[i], line };
+      else top = Math.max(top, b.c[i]);
+    }
+    return { from, entry, top, stop: signal ? signal.line : top * (1 - X3.drop), path, signal, days: Math.max(0, b.n - 1 - from) };
+  }
+  // 매일 3배로 다시 맞추기 때문에, 원래 주식이 오르내리는 만큼 조금씩 깎인다 (days일 동안의 비율)
+  function x3Drag(b, days) {
+    const r = Array.from({ length: Math.min(60, b.n - 1) }, (_, i) => Math.log(b.c[b.n - 1 - i] / b.c[b.n - 2 - i]));
+    return Math.exp(-(X3.times * (X3.times - 1) / 2 * r.reduce((s, x) => s + x * x, 0) / r.length + X3.cost) * days);
+  }
+  const x3Move = (b, ratio, days) => ratio ** X3.times * x3Drag(b, days);              // 원래 주식이 ratio배가 되면 3배 상품은 몇 배
+  const x3Need = (b, ratio, days) => (ratio / x3Drag(b, days)) ** (1 / X3.times);      // 3배 상품이 ratio배가 되려면 원래 주식은 몇 배
+  function x3Odds(b, days = MONTH) {   // 아무 날이나 사서 days일 뒤 올라 있던 비율
+    let up = 0, n = 0;
+    for (let i = 0; i + days < b.n; i++, n++) {
+      let v = 1;
+      for (let j = i + 1; j <= i + days; j++) v *= Math.max(0, 1 + X3.times * (b.c[j] / b.c[j - 1] - 1) - X3.cost);
+      if (v > 1) up++;
+    }
+    return n ? up / n : null;
+  }
+  // 런던증시 휴장일 (평일만). 해마다 이어 적으면 된다
+  const LONDON_OFF = new Set(["2026-12-25", "2026-12-28", "2027-01-01", "2027-03-26", "2027-03-29", "2027-05-03", "2027-05-31", "2027-08-30", "2027-12-27", "2027-12-28",
+    "2028-01-03", "2028-04-14", "2028-04-17", "2028-05-01", "2028-05-29", "2028-08-28", "2028-12-25", "2028-12-26"]);
+  const isLondon = d => new Date(d + "T00:00:00Z").getUTCDay() % 6 !== 0 && !LONDON_OFF.has(d);
+  // 런던장(현지 8시~16시 30분)이 열려 있는지, 아니면 다음에 언제 열리는지
+  function london(now) {
+    const f = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const at = t => { const p = Object.fromEntries(f.formatToParts(t).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, min: p.hour * 60 + +p.minute }; };
+    const n = at(now), half = /-12-(24|31)$/.test(n.date);
+    const open = isLondon(n.date) && n.min >= 480 && n.min < (half ? 750 : 990);
+    let d = n.date;
+    if (!(isLondon(d) && n.min < 480)) do { d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10); } while (!isLondon(d));
+    const t = new Date(d + "T08:00:00Z");
+    return { open, nextOpen: at(t).min === 480 ? t : new Date(+t - 36e5) };
+  }
+
   function summary(eq) {
     let peak = -Infinity, mdd = 0;
     for (const x of eq) { peak = Math.max(peak, x); mdd = Math.min(mdd, x / peak - 1); }
@@ -566,6 +615,6 @@
 
   return {
     RULES, PROFILES, prepare, shape, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, BEST, LEVER, lever, goals, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, BEST, LEVER, lever, goals, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, X3, x3Hold, x3Move, x3Need, x3Odds, isLondon, london, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });
