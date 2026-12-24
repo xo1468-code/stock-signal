@@ -316,9 +316,10 @@
   // 상황별 '한 달 뒤 오를 확률'은 평소와 거의 같다. 그래서 예측이 아니라 '놀라서 움직이지 않을 이유'로만 쓴다
   // 200일 평균 바로 아래(2% 안)는 15%, 바로 위는 12%라 선을 넘는다고 갑자기 안전해지지 않는다. deep = 2% 넘게 내려갔을 때
   const MOOD = { any: { month: 0.65, year: 0.82 }, fear: { year: 0.88 }, fall: { month: 0.67 }, rise: { month: 0.63 }, top: { year: 0.85 }, move: 0.02, edge: 0.02, vix: 30 };
-  // 시장 위치: 나스닥100이 200일 평균에서 떨어진 정도로 나눈 세 구간. drop = 그다음 날 사서 한 달 안에 10% 넘게 빠진 비율(1999년 12월부터 6,771일),
-  // late = 2010년부터만 잰 비율. 닷컴과 리먼 때문에 전체 숫자가 더 크다. 구간마다 1,475일, 637일, 4,659일
-  const ZONES = [{ key: "risk", drop: 0.33, late: 0.20 }, { key: "edge", drop: 0.13, late: 0.11 }, { key: "calm", drop: 0.07, late: 0.06 }];
+  // 시장 위치: 나스닥100이 200일 평균에서 떨어진 정도로 나눈 세 구간(1,475일, 637일, 4,659일). 1999년 12월부터 매일 그다음 날 샀을 때
+  // rise, drop = 한 달 안에 한 번이라도 10% 넘게 오른, 빠진 비율. up = 한 달 뒤 올라 있던 비율. late = 2010년부터만 잰 [rise, drop]
+  // '위험'은 내린다는 뜻이 아니라 양쪽으로 크게 움직인다는 뜻이다. 그래서 규칙도 '팔기'가 아니라 '적게 사기'다
+  const ZONES = [{ key: "risk", rise: 0.26, drop: 0.33, up: 0.52, late: [0.26, 0.20] }, { key: "edge", rise: 0.10, drop: 0.13, up: 0.65, late: [0.09, 0.11] }, { key: "calm", rise: 0.05, drop: 0.07, up: 0.65, late: [0.03, 0.06] }];
   function mood(market) {
     if (!market) return null;
     const last = k => { const xs = (market[k] || []).filter(v => v > 0); return { xs, now: xs[xs.length - 1], day: xs.length > 1 ? xs[xs.length - 1] / xs[xs.length - 2] - 1 : null }; };

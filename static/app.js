@@ -315,7 +315,7 @@
       fear: ["다들 겁먹은 날이에요", "무서워서 팔기엔 아까운 때예요", `공포지수가 ${commas(m.vix, 0)}까지 올랐어요. 이런 날 S&amp;P500을 샀다면 1년 뒤 ${n(M.fear.year)} 올라 있었어요. 평소에는 ${whole(M.any.year)}번이에요.`],
       fall: [`시장이 하루에 ${share(-m.day)} 빠졌어요`, "놀라서 팔 이유는 아니에요", `이렇게 빠진 날에 사도 한 달 뒤 ${n(M.fall.month)} 올랐어요. 평소(${whole(M.any.month)}번)와 비슷해요. 내 손절선만 지키세요.`],
       rise: [`시장이 하루에 ${share(m.day)} 올랐어요`, "급하게 따라 살 이유는 없어요", `이렇게 오른 날에 사면 한 달 뒤 ${n(M.rise.month)} 올랐어요. 평소(${whole(M.any.month)}번)와 비슷해요.`],
-      edge: ["시장이 갈림길에 있어요", "살 거면 아래에 나온 만큼만 사세요", `시장이 ${share(-m.toRisk)} 더 빠지면 '위험'으로 넘어가요.`],
+      edge: ["시장이 갈림길에 있어요", "살 거면 아래에 나온 만큼만 사세요", `시장이 ${share(-m.toRisk)} 빠지면 '위험', ${share(m.toCalm)} 오르면 '좋음'으로 넘어가요.`],
       below: ["아직은 조심할 때예요", "새로 산다면 평소보다 적게 사세요", `시장이 ${share(m.toRisk)} 오르면 '위험'에서 벗어나요.`],
       top: ["시장이 최고가 근처예요", "비싸 보여도 겁낼 이유는 아니에요", `최고가 근처에서 산 S&amp;P500은 1년 뒤 ${n(M.top.year)} 올라 있었어요. 아무 날이나 사면 ${whole(M.any.year)}번이에요.`],
       above: ["시장 흐름은 좋은 편이에요", "서둘러 팔 이유는 없어요", `시장이 ${share(-m.toCalm)} 빠지기 전까지는 '좋음'이에요.`],
@@ -326,18 +326,21 @@
   function gauge() {
     const m = E.mood(DATA.market), M = E.MOOD;
     if (!m) return "";
-    const LO = -0.10, HI = 0.15, at = v => (Math.min(HI, Math.max(LO, v)) - LO) / (HI - LO) * 100, x = at(m.gap), w = [at(-M.edge), at(M.edge) - at(-M.edge), 100 - at(M.edge)];
-    const n = p => `100번 중 ${whole(p)}번`, when = { risk: "위험할 때 샀다면", edge: "갈림길에서 샀다면", calm: "좋을 때 샀다면" };
-    return `<div class="where" style="--x:${x.toFixed(1)}%;--z:${w.map(v => v.toFixed(1) + "fr").join(" ")}">
+    // 세 칸은 같은 크기. 표시는 칸 안에서 옆 칸에 얼마나 가까운지만 나타낸다 (−10%와 +15%가 양 끝)
+    const [from, to, k] = { risk: [-0.10, -M.edge, 0], edge: [-M.edge, M.edge, 1], calm: [M.edge, 0.15, 2] }[m.zone], x = (k + Math.min(1, Math.max(0, (m.gap - from) / (to - from)))) / 3 * 100;
+    const n = p => whole(p) + "번", when = { risk: "위험할 때", edge: "갈림길에서", calm: "좋을 때" };
+    return `<div class="where" style="--x:${x.toFixed(1)}%">
       <p class="now ${x < 12 ? "l" : x > 88 ? "r" : ""}"><b>지금 여기</b></p>
       <div class="track" aria-hidden="true">${E.ZONES.map(z => `<i class="${z.key}${z.key === m.zone ? " on" : ""}"></i>`).join("")}</div>
       <div class="zones">${E.ZONES.map(z => `<span class="${z.key === m.zone ? "on" : ""}">${ZONE[z.key]}</span>`).join("")}</div></div>
       ${more("mood", "왜 그렇게 봐요?", `<p><b>시장이 평소보다 내려앉아 있는지 봤어요.</b> 미국 대표 기술주 100개를 묶은 나스닥100으로 재요.</p>
       <div class="rows"><div><span>지금 가격</span><span><b>${usd(m.now)}</b></span></div><div><span>지난 200일 평균 가격</span><span><b>${usd(m.line)}</b></span></div><div><span>평균보다</span><span><b>${share(Math.abs(m.gap))} ${m.gap < 0 ? "낮아요" : "높아요"}</b></span></div></div>
       <p>평균보다 ${whole(M.edge)}% 넘게 낮으면 '위험', ${whole(M.edge)}% 넘게 높으면 '좋음', 그 사이가 '갈림길'이에요.</p>
-      <p><b>평균보다 낮을 때 사면 크게 잃는 일이 많았어요.</b> 나스닥100을 샀을 때 한 달 안에 10% 넘게 빠진 적은 이만큼이에요.</p>
-      <div class="rows">${E.ZONES.map(z => `<div><span>${when[z.key]}</span><span><b>${n(z.drop)}</b></span></div>`).join("")}</div>
-      <p class="sub">1999년부터의 기록이에요. 닷컴과 리먼 폭락을 빼고 2010년부터만 보면 차례로 ${E.ZONES.map(z => `${whole(z.late)}번`).join(", ")}이에요. 이번에도 꼭 그렇다는 뜻은 아니에요.</p>
+      <p><b>'위험'은 내린다는 뜻이 아니라, 크게 출렁인다는 뜻이에요.</b> 크게 오르는 일도, 크게 빠지는 일도 많아요. 그래서 팔라는 게 아니라 적게 사라고 해요.</p>
+      <p>나스닥100을 100번 샀다면, 한 달 안에 10% 넘게 움직인 적은 이만큼이에요.</p>
+      <div class="rows"><div><span></span><span>오른 적 · 빠진 적</span></div>${E.ZONES.map(z => `<div><span>${when[z.key]}</span><span><b class="up">${n(z.rise)}</b> · <b class="down">${n(z.drop)}</b></span></div>`).join("")}</div>
+      <p>한 달 뒤에 올라 있던 적은 위험할 때 ${n(E.ZONES[0].up)}, 갈림길 ${n(E.ZONES[1].up)}, 좋을 때 ${n(E.ZONES[2].up)}이었어요.</p>
+      <p class="sub">1999년부터의 기록이에요. 닷컴과 리먼 폭락을 빼고 2010년부터만 보면, 위험할 때 크게 오른 적(${n(E.ZONES[0].late[0])})이 크게 빠진 적(${n(E.ZONES[0].late[1])})보다 많았어요. 이번에도 꼭 그렇다는 뜻은 아니에요.</p>
       <div class="acts"><button type="button" data-find="QQQ">나스닥100 차트 보기</button></div>`)}`;
   }
   // 오늘 눈여겨볼 것: 내 주식 중 손절선에 가장 가까운 것, 시장 전체 분위기, 가장 크게 움직인 종목
