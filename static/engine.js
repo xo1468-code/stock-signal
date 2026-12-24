@@ -315,7 +315,10 @@
   // 숫자는 S&P500을 1993년부터(공포, 급락, 급등, 최고가), 나스닥100을 1999년부터(200일 평균) 매일 그다음 날 산 결과.
   // 상황별 '한 달 뒤 오를 확률'은 평소와 거의 같다. 그래서 예측이 아니라 '놀라서 움직이지 않을 이유'로만 쓴다
   // 200일 평균 바로 아래(2% 안)는 15%, 바로 위는 12%라 선을 넘는다고 갑자기 안전해지지 않는다. deep = 2% 넘게 내려갔을 때
-  const MOOD = { any: { month: 0.65, year: 0.82 }, fear: { year: 0.88 }, fall: { month: 0.67 }, rise: { month: 0.63 }, top: { year: 0.85 }, above: 0.08, below: 0.30, deep: 0.33, move: 0.02, edge: 0.02, vix: 30 };
+  const MOOD = { any: { month: 0.65, year: 0.82 }, fear: { year: 0.88 }, fall: { month: 0.67 }, rise: { month: 0.63 }, top: { year: 0.85 }, move: 0.02, edge: 0.02, vix: 30 };
+  // 시장 위치: 나스닥100이 200일 평균에서 떨어진 정도로 나눈 세 구간. drop = 그다음 날 사서 한 달 안에 10% 넘게 빠진 비율(1999년 12월부터 6,771일),
+  // late = 2010년부터만 잰 비율. 닷컴과 리먼 때문에 전체 숫자가 더 크다. days = 그 구간에 있었던 날
+  const ZONES = [{ key: "risk", drop: 0.33, late: 0.20, days: 1475 }, { key: "edge", drop: 0.13, late: 0.11, days: 637 }, { key: "calm", drop: 0.07, late: 0.06, days: 4659 }];
   function mood(market) {
     if (!market) return null;
     const last = k => { const xs = (market[k] || []).filter(v => v > 0); return { xs, now: xs[xs.length - 1], day: xs.length > 1 ? xs[xs.length - 1] / xs[xs.length - 2] - 1 : null }; };
@@ -323,7 +326,9 @@
     if (qqq.xs.length < 200) return null;
     const line = qqq.xs.slice(-200).reduce((s, v) => s + v, 0) / 200, gap = qqq.now / line - 1, main = spy.now ? spy : qqq, down = 1 - main.now / Math.max(...main.xs);
     const key = vix >= MOOD.vix ? "fear" : main.day <= -MOOD.move ? "fall" : main.day >= MOOD.move ? "rise" : Math.abs(gap) < MOOD.edge ? "edge" : gap < 0 ? "below" : down <= 0.01 ? "top" : "above";
-    return { key, vix, gap, day: main.day, down };
+    // toRisk, toCalm = 평균이 그대로라고 볼 때 옆 구간까지 남은 등락
+    const to = edge => (1 + edge) / (1 + gap) - 1;
+    return { key, vix, gap, day: main.day, down, line, now: qqq.now, zone: ZONES[gap <= -MOOD.edge ? 0 : gap < MOOD.edge ? 1 : 2].key, toRisk: to(-MOOD.edge), toCalm: to(MOOD.edge) };
   }
 
   // ── 위기: S&P500이 고점에서 얼마나 빠졌나 ──
@@ -503,6 +508,6 @@
 
   return {
     RULES, PROFILES, prepare, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, MOOD, mood, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

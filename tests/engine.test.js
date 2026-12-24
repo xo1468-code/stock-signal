@@ -345,6 +345,8 @@ test("오늘의 시장: 가장 중요한 한 가지만", () => {
   assert.equal(m(130, calm, 31).key, "fear"); assert.equal(m(130, [120, 100, 97]).key, "fall"); assert.equal(m(90, [120, 100, 103]).key, "rise");
   assert.deepEqual([101, 99, 90, 130].map(q => m(q, calm).key), ["edge", "edge", "below", "above"]); assert.equal(m(130, [100, 100.5, null]).key, "top");
   const x = m(99, calm), line = (199 * 100 + 99) / 200; near(x.gap, 99 / line - 1, 1e-12);
+  near(99 * (1 + x.toRisk), line * 0.98, 1e-9); near(99 * (1 + x.toCalm), line * 1.02, 1e-9);
+  assert.deepEqual([90, 99, 130].map(q => m(q, calm).zone), ["risk", "edge", "calm"]); assert.equal(m(130, calm, 31).zone, "calm");   // 공포가 커도 위치는 따로 나온다
   assert.equal(E.mood(null), null); assert.equal(E.mood({ qqq: [1], vix: [] }), null); assert.equal(E.mood({ qqq: [...flat, 130], vix: [15] }).key, "rise");   // S&P500이 없으면 나스닥100의 등락으로
 });
 
