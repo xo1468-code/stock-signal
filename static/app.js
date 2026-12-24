@@ -827,7 +827,7 @@
   function earningsLine(t) {
     const d = t.b.earnings;
     if (!d) return `<p class="sub">다음 실적 발표일을 받지 못했어요. 사기 전에 증권사 앱에서 확인하세요.</p>`;
-    return `<p>다음 실적 발표는 <b>${d.slice(0, 4) > DATA.date.slice(0, 4) ? d.slice(0, 4) + "년 " : ""}${day(d)}</b>이에요. <small>${t.events.guess === false ? "미국 날짜" : "예상일, 미국 날짜"}</small></p>
+    return `<p>다음 실적 발표 <b>${d.slice(0, 4) > DATA.date.slice(0, 4) ? d.slice(0, 4) + "년 " : ""}${day(d)}</b> <small>${t.events.guess === false ? "미국 날짜" : "예상일, 미국 날짜"}</small></p>
       ${near(t) ? `<p class="warn">곧 실적 발표예요. 위로도 아래로도 크게 튈 수 있으니, 발표를 보고 사도 늦지 않아요.</p>` : ""}`;
   }
   function character(t) {
@@ -954,7 +954,7 @@
       <p>100만원이면 평균 ${won(gain * 1e6)}인데, 수수료를 빼면 이래요.</p>
       <div class="rows">${row("수수료 싼 계좌", CHEAP)}${row("보통 계좌", FULL)}</div>
       <p>산다면 <b>${qty ? `${shares(qty)}까지</b> (계좌의 ${share(cap, 0)})` : `계좌의 ${share(cap, 0)}까지</b>`}. 가장 나빴던 날은 하룻밤에 ${share(N.worst, 0)} 빠졌어요.${days > 1 ? ` 이번에는 휴일이 끼어 ${days}일을 들고 있어야 해요.` : ""}</p>
-      <p class="sub">2017년부터 매일 이 방식으로 골랐을 때의 기록이고, 최근 2년 반은 이보다 나빴어요. ${x.next ? `그사이 실적 발표가 있는 종목은 빼고 골랐어요. 이 종목의 다음 발표는 ${day(x.next)}이에요.` : "그사이 실적 발표가 있으면 크게 움직이니 증권사 앱에서 발표일을 보고, 겹치면 쉬세요."} 한 달 두고 볼 때의 평가와는 별개예요.</p>`)}</div>`);
+      <p class="sub">2017년부터 매일 이 방식으로 골랐을 때의 기록이고, 최근 2년 반은 이보다 나빴어요. ${x.next ? `그사이 실적 발표가 있는 종목은 빼고 골랐어요. (이 종목의 다음 발표일 ${day(x.next)})` : "그사이 실적 발표가 있으면 크게 움직이니 증권사 앱에서 발표일을 보고, 겹치면 쉬세요."} 한 달 두고 볼 때의 평가와는 별개예요.</p>`)}</div>`);
   }
   function renderYears() {
     const Y = E.YEARS3, s = E.crisisState(DATA.market);
