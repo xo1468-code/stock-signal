@@ -236,3 +236,5 @@ label small { font-size: 13px }
 #toast { position: fixed; left: 50%; bottom: calc(74px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-size: 15px; width: max-content; max-width: calc(100vw - 36px); opacity: 0; pointer-events: none; transition: opacity .2s }
 #toast.on { opacity: 1 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+#find { margin: 12px 0 0 } #find[hidden] { display: none } #q { width: 100%; font-size: 17px } #found:not(:empty) { margin-bottom: 18px } #found > p { margin-top: 10px }
+#found .tick .r { color: var(--sub) }

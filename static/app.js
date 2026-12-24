@@ -104,7 +104,7 @@
 
   // ── 데이터 ────────────────────────────────────────────
   // list = 화면에 늘 보이는 관심종목, cands = 추천 후보의 확률만 담은 요약, map = 시세까지 받은 종목
-  let DATA = { list: [], cands: [], map: new Map(), usdkrw: null }, loadedAt = 0;
+  let DATA = { list: [], cands: [], search: [], map: new Map(), usdkrw: null }, loadedAt = 0;
   const get = async f => { const r = await fetch(`data/${encodeURIComponent(f)}.json`, { cache: "no-cache" }); if (!r.ok) throw new Error(r.status); return r.json(); };
   async function read(t, market) {
     try { const d = await get(t.ticker); return { ...t, live: d.live, events: d.events, b: E.prepare(d.bars, { ticker: t.ticker, market, events: d.events }) }; }
@@ -114,14 +114,16 @@
     const index = await get("index");
     const market = await get("market").catch(() => null);   // 없으면 가격만으로 판단한다
     const cands = await get("candidates").catch(() => []);   // 없으면 관심종목 안에서만 추천한다
+    const search = (await get("search").catch(() => [])).map(([ticker, name, alias, type]) => ({ ticker, name, alias, type }));   // 없으면 종목 찾기만 숨긴다
     const list = await Promise.all(index.tickers.map(t => t.error ? t : read(t, market)));
-    DATA = { ...index, market, list, cands, map: new Map(list.map(t => [t.ticker, t])), date: list.map(t => t.b ? t.b.d[t.b.n - 1] : "").sort().pop() };
+    DATA = { ...index, market, list, cands, search, map: new Map(list.map(t => [t.ticker, t])), date: list.map(t => t.b ? t.b.d[t.b.n - 1] : "").sort().pop() };
     loadedAt = Date.now();
     await need(S.holdings.map(h => h.ticker));
   }
-  // 관심종목이 아닌 후보의 시세는 필요할 때(추천됐거나 갖고 있을 때)만 받는다. 새로 받은 게 있으면 true
+  // 관심종목이 아닌 종목의 시세는 필요할 때(추천됐거나 찾았거나 갖고 있을 때)만 받는다. 새로 받은 게 있으면 true
   async function need(tickers) {
-    const D = DATA, xs = D.cands.filter(c => tickers.includes(c.ticker) && !D.map.has(c.ticker));
+    const D = DATA, all = [...D.cands, ...D.search.filter(s => !D.cands.some(c => c.ticker === s.ticker))];
+    const xs = all.filter(c => tickers.includes(c.ticker) && !D.map.has(c.ticker));
     for (const t of await Promise.all(xs.map(({ ticker, name, type }) => read({ ticker, name, type }, D.market)))) D.map.set(t.ticker, t);
     return xs.length > 0 && D === DATA;
   }
@@ -270,6 +272,7 @@
     renderRisk();
     renderPick();
     renderCrisis();
+    $("#find").hidden = !DATA.search.length;
     $("#watch").innerHTML = DATA.list.map(watchRow).join("");
     renderClosed();
   }
@@ -467,6 +470,41 @@
       <span class="r">${usd(t.b.c[t.b.n - 1])} <span class="${tone(ch)}">${pct(ch)}</span></span></button>`;
   }
 
+  // ── 종목 찾기 ─────────────────────────────────────────
+  const plain = s => s.toLowerCase().replace(/[^a-z0-9가-힣&]/g, "");   // 띄어쓰기, 점, 치는 중인 낱자(ㅇ, ㅏ)는 무시한다
+  function search(text) {
+    const q = plain(text);
+    if (!q) return [];
+    const score = t => {
+      const k = plain(t.ticker), n = plain(t.name), a = plain(t.alias), words = t.alias.split(" ").map(plain);
+      return k === q || n === q ? 0 : n.startsWith(q) ? 1 : k.startsWith(q) ? 2 : words.some(w => w.startsWith(q)) || a.startsWith(q) ? 3 : q.length > 1 && (n.includes(q) || a.includes(q)) ? 4 : 9;
+    };
+    return DATA.search.map(t => [score(t), t]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].name.length - b[1].name.length).map(x => x[1]);
+  }
+  function renderFound() {
+    const text = $("#q").value, q = plain(text);
+    let xs = search(text);
+    if (!xs.length && /[가-힣]$/.test(q) && q.length > 1) xs = search(q.slice(0, -1));   // '엔비디'를 치는 중에는 잠깐 '엔빋'이 된다
+    $("#found").innerHTML = !q ? "" : xs.length
+      ? xs.slice(0, 6).map(t => `<button type="button" class="tick" data-find="${esc(t.ticker)}"><b>${esc(t.name)} <small>${esc(t.ticker)}</small></b><span class="r">보기</span></button>`).join("")
+      : `<p>못 찾았어요. 미국 대형주와 인기 종목 ${DATA.search.length}개 안에서 찾아요. <span class="sub">한국 주식과 2배, 3배 상품은 없어요.</span></p>`;
+  }
+  $("#q").oninput = renderFound;
+  $("#find").onsubmit = e => { e.preventDefault(); const b = $("#found [data-find]"); if (b) { $("#q").blur(); find(b.dataset.find); } };
+  let finding = "";
+  async function find(ticker) {
+    finding = ticker;
+    const label = $(`#found [data-find="${ticker}"] .r`);
+    if (label) label.textContent = "여는 중…";
+    await need([ticker]);
+    if (label) label.textContent = "보기";
+    if (finding !== ticker || sheet.open) return;   // 기다리는 사이 다른 종목을 눌렀다
+    const t = DATA.map.get(ticker);
+    if (t && t.b) return detail(ticker);
+    DATA.map.delete(ticker);   // 다시 누르면 새로 받는다
+    toast("시세를 받지 못했어요. 잠시 뒤 다시 눌러주세요");
+  }
+
   // ── 지난 거래 ──────────────────────────────────────────
   const result = x => { const cost = x.qty * x.entry, pl = sum(x.sold, s => s.qty * s.price) - cost; return { pl, r: pl / cost }; };
   function renderClosed() {
@@ -645,10 +683,10 @@
 
   function editForm(i = -1, init = {}) {
     const h = i < 0 ? { date: lastSession(), ...init } : S.holdings[i];
-    const known = new Map([...DATA.list, ...DATA.cands].map(t => [t.ticker, t.name])), options = [...new Set([...(h.ticker ? [h.ticker] : []), ...known.keys()])];
+    const known = new Map([...DATA.list, ...DATA.cands, ...DATA.search.filter(t => t.ticker === h.ticker)].map(t => [t.ticker, t.name])), options = [...new Set([...(h.ticker ? [h.ticker] : []), ...known.keys()])];
     let asked = "";
     const f = openForm(i < 0 ? "주식 추가" : "주식 수정", `
-      <label class="full" for="f-ticker">종목<select id="f-ticker" name="ticker">${options.map(o => `<option value="${esc(o)}"${o === h.ticker ? " selected" : ""}>${esc(known.has(o) ? `${known.get(o)} (${o})` : o)}</option>`).join("")}</select></label>
+      <label class="full" for="f-ticker">종목<select id="f-ticker" name="ticker">${options.map(o => `<option value="${esc(o)}"${o === h.ticker ? " selected" : ""}>${esc(known.has(o) ? `${known.get(o)} (${o})` : o)}</option>`).join("")}</select>${DATA.search.length && i < 0 ? "<small>여기 없는 종목은 '종목 찾기'에서 찾은 다음 추가하세요</small>" : ""}</label>
       ${field("entry", "매수가 ($)", h.entry || "")}${field("qty", "수량 (주)", h.qty || "", "소수점 가능")}
       ${dateField("매수일", h.date || "")}
       <details${h.stop || h.target ? " open" : ""}><summary>손절가·목표가 직접 정하기</summary><p class="sub">비워두면 종목의 흔들림에 맞춰 자동으로 정해요. 개별주에만 적용돼요.</p>
@@ -739,10 +777,14 @@
   function detail(ticker) {
     const t = DATA.map.get(ticker), b = t.b, ch = change(b), isIndex = t.type === "index";
     const start = t.live ? t.live.price : b.c[b.n - 1];
-    const [word, why, next] = rate(t);
+    const [word, why, next] = rate(t), drop = isIndex ? null : E.dropOdds(b);
+    const hook = { [BUY[0]]: "지금 사도 돼요", [HALF[0]]: "사도 되지만 절반만", [HOLD[0]]: "지금은 참으세요" }[word[0]];
     openSheet(`${t.name} ${t.ticker}`, glue(`
+      ${hook ? `<p class="hook">${hook}</p>` : ""}
       <div class="verdict">${badge(word)}<p><b>${esc(why)}</b>${next ? `<small>${esc(next)}</small>` : ""}</p></div>
       ${rateBar(t, "한 달 뒤 오를 확률")}
+      ${drop == null ? "" : `<p>한 달 안에 10% 넘게 빠질 확률은 <b>${whole(drop)}%</b>예요.</p>`}
+      ${isIndex || t.events ? "" : `<p class="sub">이 종목의 실적 발표일은 여기 안 나와요. 발표 앞뒤로 크게 움직이니, 사기 전에 증권사 앱에서 날짜를 확인하세요.</p>`}
       <p class="big">${usd(b.c[b.n - 1])} <small class="${tone(ch)}">${pct(ch)}</small></p>
       <p class="sub">${day(b.d[b.n - 1])} 종가${t.live ? `, ${clock(t.live.at)} 장중 참고가 ${usd(t.live.price)}` : ""}. ${isIndex ? "점은 월말 점검 결과(초록 = 200일선 위, 주황 = 아래)" : b.profile.gate ? "50일선 위에 있을 때만 새로 사요" : "50일선은 참고용이에요. 이 종목은 사는 조건으로 쓰지 않아요"}</p>
       <div data-chart></div>
@@ -750,9 +792,8 @@
       <form><label class="full" for="f-buy">살 가격 ($)<input id="f-buy" inputmode="decimal" autocomplete="off" value="${start.toFixed(2)}"></label></form>
       <div id="calc" aria-live="polite"></div>
       ${character(t)}
-      ${oddsNote(t)}
-      <h3>이 규칙, 과거엔 어땠나</h3>
-      <div id="proof"></div>`));
+      ${more("odds", "확률은 어떻게 나왔나", oddsNote(t))}
+      ${more("proof", "이 규칙, 과거엔 어땠나", `<div id="proof"></div>`)}`));
     trendChart(sheet.querySelector("[data-chart]"), t);
     const input = $("#f-buy"), draw = () => { $("#calc").innerHTML = calc(t, num(input.value)); };
     input.oninput = draw; draw();
@@ -800,13 +841,13 @@
       fresh: "신규 상장주는 57%로 예상했는데, 실제로 오른 비율은 49%였어요. 그래서 지금은 50%로 낮춰 봐요.",
     }[kind];
     const drop = t.type === "index" ? null : E.dropOdds(t.b), jump = drop == null ? null : E.jumpOdds(t.b);
-    return `<h3>확률은 어떻게 나왔나</h3><p class="sub">지금 사서 이만큼 지났을 때 올라 있을 확률</p>
+    return `<p class="sub">지금 사서 이만큼 지났을 때 올라 있을 확률</p>
       <dl class="spans">${rows.map(([a, d]) => `<div><dt>${a} 뒤</dt><dd>${whole(E.upOdds(t.b, t.type, d))}${PERCENT}</dd></div>`).join("")}</dl>
       <p class="line">${why}</p>
       ${drop == null ? "" : `<p class="line"><b>크게 빠질 확률은 ${whole(drop)}%예요.</b> 산 지 한 달 안에 한 번이라도 10% 넘게 빠질 확률이에요. 이 종목의 지난 10년과 최근 석 달의 흔들림을 반씩 섞었어요. 2005년부터 맞춰보니 평균 15%로 예상했을 때 실제로 15%, 38%로 예상했을 때 35%였어요.</p>
       <p class="line"><b>크게 오를 확률은 ${whole(jump)}%예요.</b> 산 지 한 달 안에 한 번이라도 20% 넘게 오를 확률이에요. 이 확률이 가장 높은 종목을 매달 골라보니, 평균 27%로 예상했고 실제로도 27%였어요.</p>`}
       <p class="line"><b>매일 거의 그대로인 게 정상이에요.</b> 이동평균선이나 공포지수로 상황을 나눠 한 달 뒤를 맞혀봤더니 오히려 조금 더 틀렸어요. 그래서 매일 출렁이는 확률은 보여주지 않아요.</p>
-      <p class="line"><b>맞춰본 결과.</b> 2004년부터 매달, 그때까지의 기록만으로 계산해봤어요. ${check}</p>`;
+      <p class="line"><b>맞춰본 결과.</b> 2004년부터 매달, 그때까지의 기록만으로 계산해봤어요. ${check}</p>${kind === "stock" ? `<p class="line"><b>처음 보는 종목에도 맞았어요.</b> 계산에 쓰지 않은 미국 대형주 486개의 2015~2018년 기록에 넣어보니, 오를 확률은 56%로 예상했고 실제로 55%였어요. 10% 넘게 빠질 확률은 12%로 예상했고 실제로 13%였어요. 다만 아주 얌전한 종목은 2%로 예상했는데 6%였으니, 낮은 숫자도 안심하지는 마세요.</p>` : ""}`;
   }
 
   // 이 가격에 산다면 몇 주까지인가. 계좌 금액을 넣기 전에는 예시 계좌로 계산한다
@@ -1074,9 +1115,10 @@
     const go = e.target.closest("[data-tab]");
     if (go) return showTab(go.dataset.tab);
     if (e.target === sheet || e.target.closest("[data-close]")) return sheet.close();
-    const b = e.target.closest("[data-open],[data-act],[data-detail],[data-add]");
+    const b = e.target.closest("[data-open],[data-act],[data-detail],[data-add],[data-find]");
     if (!b || !DATA.list.length) return;
     const d = b.dataset, i = +d.i;
+    if (d.find) return find(d.find);
     if (d.detail) return detail(d.detail);
     if (d.add) return editForm(-1, { ticker: d.add, entry: +d.price, qty: +d.qty });
     if (d.open) return { add: () => editForm(), settings: settingsForm, move: moveSheet }[d.open]();

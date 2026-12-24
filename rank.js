@@ -12,7 +12,7 @@ function rank(rows, market) {
 module.exports = { rank };
 if (require.main === module) {
   const dir = path.join(process.argv[2] || path.join(__dirname, "site"), "data"), read = f => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
-  const skip = ["index.json", "market.json", "candidates.json"], market = fs.existsSync(path.join(dir, "market.json")) ? read("market.json") : null;
+  const skip = ["index.json", "market.json", "candidates.json", "search.json"], market = fs.existsSync(path.join(dir, "market.json")) ? read("market.json") : null;
   const out = rank(fs.readdirSync(dir).filter(f => f.endsWith(".json") && !skip.includes(f)).map(read), market);
   fs.writeFileSync(path.join(dir, "candidates.json"), JSON.stringify(out));
   const best = E.pick(out), big = E.pickBig(out), show = (x, k) => x ? `${x.ticker} ${Math.round(x[k] * 100)}%` : "없음";

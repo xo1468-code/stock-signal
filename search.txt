@@ -1,0 +1,628 @@
+# 종목 찾기 목록. 한 줄에 하나:  티커  [지수]  # 한글 이름 | 영어 이름과 별명
+# 여기 있는 종목은 화면의 '종목 찾기'에서 검색돼요. 추천 한 종목을 고를 때는 쓰지 않아요 (그건 watchlist.txt의 '후보').
+# '지수'는 QQQ, SPY처럼 시장 전체를 담은 ETF에만 붙이세요. 2배, 3배 상품은 이 규칙이 맞지 않아 넣지 않았어요.
+
+A       # 애질런트 | Agilent Technologies
+AAL     # 아메리칸항공 | American Airlines
+AAPL    # 애플 | Apple Inc.
+ABBV    # 애브비 | AbbVie
+ABNB    # 에어비앤비 | Airbnb
+ABT     # 애보트 | Abbott Laboratories
+ACGL    # 아치캐피털 | Arch Capital Group
+ACHR    # 아처에비에이션 | Archer Aviation
+ACN     # 액센츄어 | Accenture
+ADBE    # 어도비 | Adobe Inc.
+ADI     # 아날로그디바이스 | Analog Devices
+ADM     # 아처대니얼스미들랜드 | Archer Daniels Midland
+ADP     # ADP | Automatic Data Processing
+ADSK    # 오토데스크 | Autodesk
+AEE     # 아메렌 | Ameren
+AEP     # 아메리칸일렉트릭파워 | American Electric Power
+AFL     # 애플락 | Aflac
+AFRM    # 어펌 | Affirm
+AI      # C3AI | C3.ai
+AIG     # AIG | American International Group
+AIZ     # 어슈어런트 | Assurant
+AJG     # 아서J갤러거 | Arthur J. Gallagher & Co.
+AKAM    # 아카마이 | Akamai Technologies
+ALAB    # 아스테라랩스 | Astera Labs
+ALB     # 앨버말 | Albemarle Corporation
+ALGN    # 얼라인테크놀로지 | Align Technology
+ALL     # 올스테이트 | Allstate
+ALLE    # 알레지온 | Allegion
+AMAT    # 어플라이드머티리얼즈 | Applied Materials
+AMC     # AMC | AMC Entertainment
+AMCR    # 앰코 | Amcor
+AMD     # AMD | Advanced Micro Devices 에이엠디
+AME     # 아메텍 | Ametek
+AMGN    # 암젠 | Amgen
+AMP     # 아메리프라이즈 | Ameriprise Financial
+AMT     # 아메리칸타워 | American Tower
+AMZN    # 아마존 | Amazon
+ANET    # 아리스타네트웍스 | Arista Networks
+AON     # 에이온 | Aon plc
+AOS     # AO스미스 | A. O. Smith
+APA     # APA | APA Corporation
+APD     # 에어프로덕츠 | Air Products
+APH     # 암페놀 | Amphenol
+APLD    # 어플라이드디지털 | Applied Digital
+APO     # 아폴로 | Apollo Global Management
+APP     # 앱러빈 | AppLovin
+APTV    # 앱티브 | Aptiv
+ARES    # 아레스 | Ares Management
+ARM     # ARM | Arm Holdings 암
+ASML    # ASML | ASML
+ASTS    # AST스페이스모바일 | AST SpaceMobile
+ATO     # 앳모스에너지 | Atmos Energy
+AVGO    # 브로드컴 | Broadcom
+AVY     # 에이버리데니슨 | Avery Dennison
+AWK     # 아메리칸워터웍스 | American Water Works
+AXON    # 액손 | Axon Enterprise
+AXP     # 아메리칸익스프레스 | American Express
+AZN     # 아스트라제네카 | AstraZeneca
+AZO     # 오토존 | AutoZone
+BA      # 보잉 | Boeing
+BABA    # 알리바바 | Alibaba
+BAC     # 뱅크오브아메리카 | Bank of America
+BALL    # 볼 | Ball Corporation
+BAX     # 박스터 | Baxter International
+BBAI    # 빅베어AI | BigBear.ai
+BBY     # 베스트바이 | Best Buy
+BDX     # 벡톤디킨슨 | Becton Dickinson
+BE      # 블룸에너지 | Bloom Energy
+BEN     # 프랭클린리소시스 | Franklin Resources
+BF-B    # 브라운포맨 | Brown–Forman
+BG      # 번지 | Bunge Global
+BIDU    # 바이두 | Baidu
+BIIB    # 바이오젠 | Biogen
+BILI    # 빌리빌리 | Bilibili
+BIRK    # 버켄스탁 | Birkenstock
+BKNG    # 부킹홀딩스 | Booking Holdings 부킹닷컴
+BKR     # 베이커휴즈 | Baker Hughes
+BLK     # 블랙록 | BlackRock
+BMNR    # 비트마인 | BitMine
+BMY     # 브리스톨마이어스스큅 | Bristol Myers Squibb
+BNY     # BNY멜론 | BNY Mellon
+BP      # BP | BP
+BR      # 브로드리지 | Broadridge Financial Solutions
+BRK-B   # 버크셔해서웨이 | Berkshire Hathaway 워런버핏
+BRO     # 브라운앤브라운 | Brown & Brown
+BROS    # 더치브로스 | Dutch Bros
+BSX     # 보스턴사이언티픽 | Boston Scientific
+BUD     # 버드와이저 | Anheuser-Busch InBev
+BX      # 블랙스톤 | Blackstone Inc.
+BXP     # BXP | BXP, Inc.
+C       # 씨티그룹 | Citigroup
+CAH     # 카디널헬스 | Cardinal Health
+CARR    # 캐리어 | Carrier Global
+CART    # 인스타카트 | Instacart Maplebear
+CASY    # 케이시스 | Casey's
+CAT     # 캐터필러 | Caterpillar Inc.
+CAVA    # 카바 | Cava
+CB      # 처브 | Chubb Limited
+CBOE    # 시카고옵션거래소 | Cboe Global Markets
+CBRE    # CBRE | CBRE Group
+CCI     # 크라운캐슬 | Crown Castle
+CCJ     # 카메코 | Cameco
+CCL     # 카니발 | Carnival Corporation
+CDNS    # 케이던스 | Cadence Design Systems
+CDW     # CDW | CDW Corporation
+CEG     # 컨스텔레이션에너지 | Constellation Energy
+CELH    # 셀시어스 | Celsius
+CF      # CF인더스트리스 | CF Industries
+CFG     # 시티즌스파이낸셜 | Citizens Financial Group
+CHD     # 처치앤드와이트 | Church & Dwight
+CHRW    # CH로빈슨 | C.H. Robinson
+CHTR    # 차터커뮤니케이션스 | Charter Communications
+CHWY    # 츄이 | Chewy
+CI      # 시그나 | Cigna
+CIEN    # 시에나 | Ciena
+CINF    # 신시내티파이낸셜 | Cincinnati Financial
+CL      # 콜게이트 | Colgate-Palmolive
+CLSK    # 클린스파크 | CleanSpark
+CLX     # 클로락스 | Clorox
+CMCSA   # 컴캐스트 | Comcast
+CME     # CME그룹 | CME Group
+CMG     # 치폴레 | Chipotle Mexican Grill 치폴레
+CMI     # 커민스 | Cummins
+CMS     # CMS에너지 | CMS Energy
+CNC     # 센틴 | Centene Corporation
+CNP     # 센터포인트에너지 | CenterPoint Energy
+COF     # 캐피털원 | Capital One
+COHR    # 코히런트 | Coherent Corp.
+COIN    # 코인베이스 | Coinbase
+COO     # 쿠퍼컴퍼니스 | Cooper Companies
+COP     # 코노코필립스 | ConocoPhillips
+COR     # 센코라 | Cencora
+COST    # 코스트코 | Costco 코스트코
+COTY    # 코티 | Coty
+CPAY    # 코페이 | Corpay
+CPNG    # 쿠팡 | Coupang
+CPRI    # 카프리홀딩스 | Capri 마이클코어스
+CPRT    # 코파트 | Copart
+CPT     # 캠든 | Camden Property Trust
+CRCL    # 서클 | Circle
+CRDO    # 크레도 | Credo
+CRH     # CRH | CRH plc
+CRL     # 찰스리버 | Charles River Laboratories
+CRM     # 세일즈포스 | Salesforce 세일즈포스
+CROX    # 크록스 | Crocs
+CRSP    # 크리스퍼 | CRISPR
+CRWD    # 크라우드스트라이크 | CrowdStrike
+CRWV    # 코어위브 | CoreWeave
+CSCO    # 시스코 | Cisco
+CSGP    # 코스타그룹 | CoStar Group
+CSX     # CSX | CSX Corporation
+CTAS    # 신타스 | Cintas
+CTSH    # 코그니전트 | Cognizant
+CVNA    # 카바나 | Carvana
+CVS     # CVS헬스 | CVS Health
+CVX     # 셰브론 | Chevron Corporation
+D       # 도미니언에너지 | Dominion Energy
+DAL     # 델타항공 | Delta Air Lines
+DASH    # 도어대시 | DoorDash
+DD      # 듀폰 | DuPont
+DDOG    # 데이터독 | Datadog
+DE      # 디어 | Deere & Company 존디어
+DECK    # 데커스 | Deckers Brands
+DELL    # 델 | Dell Technologies
+DEO     # 디아지오 | Diageo
+DG      # 달러제너럴 | Dollar General
+DGX     # 퀘스트다이아그노스틱스 | Quest Diagnostics
+DHI     # DR호튼 | D. R. Horton
+DHR     # 다나허 | Danaher Corporation
+DIA    지수  # 다우 (DIA) | Dow Jones 지수
+DIS     # 디즈니 | Walt Disney Company
+DKNG    # 드래프트킹스 | DraftKings
+DLR     # 디지털리얼티 | Digital Realty
+DLTR    # 달러트리 | Dollar Tree
+DOC     # 헬스피크 | Healthpeak Properties
+DOCU    # 도큐사인 | DocuSign
+DOV     # 도버 | Dover Corporation
+DOW     # 다우 | Dow Inc.
+DPZ     # 도미노피자 | Domino's
+DRI     # 다든레스토랑 | Darden Restaurants
+DTE     # DTE에너지 | DTE Energy
+DUK     # 듀크에너지 | Duke Energy
+DVA     # 다비타 | DaVita
+DVN     # 데본에너지 | Devon Energy
+DXCM    # 덱스콤 | Dexcom
+EBAY    # 이베이 | eBay Inc.
+ECHO    # 에코스타 | EchoStar
+ECL     # 에코랩 | Ecolab
+ED      # 콘에디슨 | Consolidated Edison
+EFX     # 에퀴팩스 | Equifax
+EG      # 에버레스트 | Everest Group
+EIX     # 에디슨인터내셔널 | Edison International
+EL      # 에스티로더 | Estée Lauder Companies 에스티 로더 맥 조말론
+ELF     # 엘프뷰티 | e.l.f. Beauty
+ELV     # 엘리번스헬스 | Elevance Health
+EME     # 엠코그룹 | Emcor
+EMR     # 에머슨 | Emerson Electric
+ENPH    # 엔페이즈 | Enphase
+EOG     # EOG리소시스 | EOG Resources
+EQIX    # 에퀴닉스 | Equinix
+EQT     # EQT | EQT Corporation
+ERIE    # 이리인뎀니티 | Erie Indemnity
+ES      # 에버소스 | Eversource Energy
+ESS     # 에식스 | Essex Property Trust
+ETN     # 이튼 | Eaton Corporation
+ETR     # 엔터지 | Entergy
+ETSY    # 엣시 | Etsy
+EVRG    # 에버지 | Evergy
+EW      # 에드워즈라이프사이언스 | Edwards Lifesciences
+EXC     # 엑셀론 | Exelon
+EXE     # 익스팬드에너지 | Expand Energy
+EXPD    # 익스피다이터스 | Expeditors International
+EXPE    # 익스피디아 | Expedia Group
+EXR     # 엑스트라스페이스 | Extra Space Storage
+F       # 포드 | Ford Motor Company
+FANG    # 다이아몬드백에너지 | Diamondback Energy
+FAST    # 패스널 | Fastenal
+FCX     # 프리포트맥모란 | Freeport-McMoRan
+FDS     # 팩트셋 | FactSet
+FDX     # 페덱스 | FedEx
+FDXF    # 페덱스프레이트 | FedEx Freight
+FE      # 퍼스트에너지 | FirstEnergy
+FERG    # 퍼거슨 | Ferguson Enterprises
+FFIV    # F5 | F5, Inc.
+FICO    # 페어아이작 | Fair Isaac
+FIG     # 피그마 | Figma
+FIS     # 피델리티내셔널 | Fidelity National Information Services
+FISV    # 파이서브 | Fiserv
+FITB    # 피프스서드 | Fifth Third Bancorp
+FIX     # 컴포트시스템즈 | Comfort Systems USA
+FLEX    # 플렉스 | Flex Ltd.
+FOX     # 폭스 B주 | Fox Corporation (Class B)
+FOXA    # 폭스 | Fox Corporation (Class A)
+FRT     # 페더럴리얼티 | Federal Realty Investment Trust
+FSLR    # 퍼스트솔라 | First Solar
+FTNT    # 포티넷 | Fortinet
+FTV     # 포티브 | Fortive
+GD      # 제너럴다이내믹스 | General Dynamics
+GDDY    # 고대디 | GoDaddy
+GE      # GE에어로스페이스 | GE Aerospace 제너럴일렉트릭
+GEHC    # GE헬스케어 | GE HealthCare
+GEN     # 젠디지털 | Gen Digital
+GEV     # GE버노바 | GE Vernova
+GILD    # 길리어드 | Gilead Sciences
+GIS     # 제너럴밀스 | General Mills
+GL      # 글로브라이프 | Globe Life
+GLW     # 코닝 | Corning Inc.
+GM      # GM | General Motors 제너럴모터스 지엠
+GME     # 게임스탑 | GameStop
+GNRC    # 제너락 | Generac
+GOOG    # 구글 C주 | Alphabet Inc. (Class C)
+GOOGL   # 구글 | Alphabet Inc. (Class A) 알파벳
+GPC     # 제뉴인파츠 | Genuine Parts Company
+GPN     # 글로벌페이먼츠 | Global Payments
+GRAB    # 그랩 | Grab
+GRMN    # 가민 | Garmin
+GS      # 골드만삭스 | Goldman Sachs
+GWW     # 그레인저 | W. W. Grainger
+HAL     # 할리버튼 | Halliburton
+HAS     # 해즈브로 | Hasbro
+HBAN    # 헌팅턴은행 | Huntington Bancshares
+HCA     # HCA헬스케어 | HCA Healthcare
+HD      # 홈디포 | Home Depot
+HIG     # 하트퍼드 | Hartford
+HII     # 헌팅턴잉걸스 | Huntington Ingalls Industries
+HIMS    # 힘스앤허스 | Hims & Hers
+HLT     # 힐튼 | Hilton Worldwide
+HON     # 하니웰 | Honeywell Technologies
+HONA    # 하니웰에어로스페이스 | Honeywell Aerospace
+HOOD    # 로빈후드 | Robinhood Markets
+HPE     # HPE | Hewlett Packard Enterprise 휴렛팩커드엔터프라이즈
+HPQ     # HP | HP Inc. 휴렛팩커드
+HRL     # 호멜푸드 | Hormel Foods
+HSBC    # HSBC | HSBC
+HSIC    # 헨리샤인 | Henry Schein
+HST     # 호스트호텔 | Host Hotels & Resorts
+HSY     # 허쉬 | Hershey Company
+HUBB    # 허벨 | Hubbell Incorporated
+HUBS    # 허브스팟 | HubSpot
+HUM     # 휴매나 | Humana
+HWM     # 하우멧 | Howmet Aerospace
+IBKR    # 인터랙티브브로커스 | Interactive Brokers
+IBM     # IBM | IBM 아이비엠
+ICE     # 인터컨티넨탈익스체인지 | Intercontinental Exchange
+IDXX    # 아이덱스래버러토리스 | Idexx Laboratories
+IEX     # 아이덱스 | IDEX Corporation
+IFF     # IFF | International Flavors & Fragrances
+ILMN    # 일루미나 | Illumina, Inc.
+INCY    # 인사이트 | Incyte
+INTC    # 인텔 | Intel
+INTU    # 인튜이트 | Intuit
+INVH    # 인비테이션홈즈 | Invitation Homes
+IONQ    # 아이온큐 | IonQ
+IP      # 인터내셔널페이퍼 | International Paper
+IQV     # 아이큐비아 | IQVIA
+IR      # 잉거솔랜드 | Ingersoll Rand
+IREN    # 아이렌 | IREN
+IRM     # 아이언마운틴 | Iron Mountain
+ISRG    # 인튜이티브서지컬 | Intuitive Surgical
+IT      # 가트너 | Gartner
+ITW     # 일리노이툴웍스 | Illinois Tool Works
+IVV    지수  # S&P500 (IVV) | iShares 에스앤피 지수
+IVZ     # 인베스코 | Invesco
+J       # 제이콥스 | Jacobs Solutions
+JBHT    # JB헌트 | J.B. Hunt
+JBL     # 자빌 | Jabil
+JCI     # 존슨콘트롤즈 | Johnson Controls
+JD      # 징둥닷컴 | JD.com
+JKHY    # 잭헨리 | Jack Henry & Associates
+JNJ     # 존슨앤드존슨 | Johnson & Johnson
+JOBY    # 조비에비에이션 | Joby
+JPM     # JP모건 | JPMorgan Chase 제이피모건
+KDP     # 큐리그닥터페퍼 | Keurig Dr Pepper
+KEY     # 키코프 | KeyCorp
+KEYS    # 키사이트 | Keysight Technologies
+KHC     # 크래프트하인즈 | Kraft Heinz
+KIM     # 킴코 | Kimco Realty
+KKR     # KKR | KKR & Co.
+KLAC    # KLA | KLA Corporation
+KMB     # 킴벌리클라크 | Kimberly-Clark
+KMI     # 킨더모건 | Kinder Morgan
+KO      # 코카콜라 | Coca-Cola Company 코크
+KR      # 크로거 | Kroger
+L       # 로우스 | Loews Corporation
+LCID    # 루시드 | Lucid
+LDOS    # 레이도스 | Leidos
+LEN     # 레나 | Lennar
+LH      # 랩코프 | Labcorp
+LHX     # L3해리스 | L3Harris
+LI      # 리오토 | Li Auto
+LII     # 레녹스 | Lennox International
+LIN     # 린데 | Linde plc
+LITE    # 루멘텀 | Lumentum
+LLY     # 일라이릴리 | Lilly (Eli) 릴리 마운자로
+LMT     # 록히드마틴 | Lockheed Martin
+LNG     # 셰니어에너지 | Cheniere Energy
+LNT     # 얼라이언트에너지 | Alliant Energy
+LOW     # 로우스홈센터 | Lowe's
+LRCX    # 램리서치 | Lam Research
+LULU    # 룰루레몬 | Lululemon Athletica
+LUNR    # 인튜이티브머신스 | Intuitive Machines
+LUV     # 사우스웨스트항공 | Southwest Airlines
+LVS     # 라스베이거스샌즈 | Las Vegas Sands
+LYB     # 라이온델바젤 | LyondellBasell
+LYFT    # 리프트 | Lyft
+LYV     # 라이브네이션 | Live Nation Entertainment
+MA      # 마스터카드 | Mastercard
+MAA     # 미드아메리카아파트 | Mid-America Apartment Communities
+MAR     # 메리어트 | Marriott International
+MARA    # 마라홀딩스 | MARA
+MAS     # 마스코 | Masco
+MCD     # 맥도날드 | McDonald's 맥날
+MCHP    # 마이크로칩 | Microchip Technology
+MCK     # 매케슨 | McKesson
+MCO     # 무디스 | Moody's Corporation
+MDB     # 몽고DB | MongoDB
+MDLZ    # 몬델리즈 | Mondelez International
+MDT     # 메드트로닉 | Medtronic
+MELI    # 메르카도리브레 | MercadoLibre
+MET     # 메트라이프 | MetLife
+META    # 메타 | Meta Platforms 페이스북 인스타그램
+MGM     # MGM리조트 | MGM Resorts
+MKC     # 매코믹 | McCormick & Company
+MLM     # 마틴마리에타 | Martin Marietta Materials
+MMM     # 쓰리엠 | 3M
+MNST    # 몬스터베버리지 | Monster Beverage
+MO      # 알트리아 | Altria 말보로
+MP      # MP머티리얼즈 | MP Materials 희토류
+MPC     # 마라톤페트롤리엄 | Marathon Petroleum
+MPWR    # 모놀리식파워 | Monolithic Power Systems
+MRK     # 머크 | Merck & Co.
+MRNA    # 모더나 | Moderna
+MRSH    # 마시 | Marsh McLennan
+MRVL    # 마벨 | Marvell Technology
+MS      # 모건스탠리 | Morgan Stanley
+MSCI    # MSCI | MSCI
+MSFT    # 마이크로소프트 | Microsoft
+MSI     # 모토로라솔루션스 | Motorola Solutions
+MSTR    # 스트래티지 | Strategy MicroStrategy 마이크로스트래티지
+MTB     # M&T은행 | M&T Bank
+MTD     # 메틀러토레도 | Mettler Toledo
+MU      # 마이크론 | Micron Technology
+NBIS    # 네비우스 | Nebius
+NCLH    # 노르웨지안크루즈 | Norwegian Cruise Line Holdings
+NDAQ    # 나스닥 회사 | Nasdaq, Inc.
+NDSN    # 노드슨 | Nordson Corporation
+NEE     # 넥스트에라에너지 | NextEra Energy
+NEM     # 뉴몬트 | Newmont
+NET     # 클라우드플레어 | Cloudflare
+NFLX    # 넷플릭스 | Netflix
+NI      # 나이소스 | NiSource
+NIO     # 니오 | NIO
+NKE     # 나이키 | Nike, Inc.
+NOC     # 노스럽그러먼 | Northrop Grumman
+NOK     # 노키아 | Nokia
+NOW     # 서비스나우 | ServiceNow
+NRG     # NRG에너지 | NRG Energy
+NSC     # 노퍽서던 | Norfolk Southern
+NTAP    # 넷앱 | NetApp
+NTRS    # 노던트러스트 | Northern Trust
+NU      # 누홀딩스 | Nu Holdings
+NUE     # 뉴코 | Nucor
+NVDA    # 엔비디아 | Nvidia
+NVO     # 노보노디스크 | Novo Nordisk
+NVR     # NVR | NVR, Inc.
+NWS     # 뉴스코프 B주 | News Corp (Class B)
+NWSA    # 뉴스코프 | News Corp (Class A)
+NXPI    # NXP | NXP Semiconductors
+O       # 리얼티인컴 | Realty Income
+ODFL    # 올드도미니언 | Old Dominion
+OKE     # 원오케이 | Oneok
+OKLO    # 오클로 | Oklo
+OKTA    # 옥타 | Okta, Inc.
+OMC     # 옴니콤 | Omnicom Group
+ON      # 온세미 | ON Semiconductor
+ONON    # 온러닝 | On Holding
+ORCL    # 오라클 | Oracle Corporation
+ORLY    # 오라일리 | O'Reilly Automotive
+OTIS    # 오티스 | Otis Worldwide
+OXY     # 옥시덴탈 | Occidental Petroleum
+P       # 에버퓨어 | Everpure
+PANW    # 팔로알토네트웍스 | Palo Alto Networks
+PATH    # 유아이패스 | UiPath
+PAYX    # 페이첵스 | Paychex
+PCAR    # 파카 | Paccar
+PCG     # PG&E | PG&E Corporation
+PDD     # 테무 | PDD Holdings 핀둬둬
+PEG     # PSEG | Public Service Enterprise Group
+PEP     # 펩시코 | PepsiCo
+PFE     # 화이자 | Pfizer
+PFG     # 프린시펄파이낸셜 | Principal Financial Group
+PG      # P&G | Procter & Gamble 피앤지 프록터앤갬블
+PGR     # 프로그레시브 | Progressive Corporation
+PH      # 파커하니핀 | Parker Hannifin
+PHM     # 풀티그룹 | PulteGroup
+PINS    # 핀터레스트 | Pinterest
+PKG     # 패키징코프 | Packaging Corporation of America
+PLD     # 프로로지스 | Prologis
+PLTR    # 팔란티어 | Palantir Technologies
+PLUG    # 플러그파워 | Plug Power
+PM      # 필립모리스 | Philip Morris International
+PNC     # PNC파이낸셜 | PNC Financial Services
+PNR     # 펜테어 | Pentair
+PNW     # 피너클웨스트 | Pinnacle West Capital
+PODD    # 인슐렛 | Insulet Corporation
+PPG     # PPG | PPG Industries
+PPL     # PPL | PPL Corporation
+PRU     # 푸르덴셜 | Prudential Financial
+PSA     # 퍼블릭스토리지 | Public Storage
+PSX     # 필립스66 | Phillips 66
+PTC     # PTC | PTC Inc.
+PTON    # 펠로톤 | Peloton
+PWR     # 콴타서비스 | Quanta Services
+PYPL    # 페이팔 | PayPal
+Q       # 큐니티 | Qnity Electronics
+QBTS    # 디웨이브퀀텀 | D-Wave
+QCOM    # 퀄컴 | Qualcomm
+QQQ    지수  # 나스닥100 | Invesco QQQ 지수
+QQQM   지수  # 나스닥100 (QQQM) | Invesco 지수
+QS      # 퀀텀스케이프 | QuantumScape
+QUBT    # 퀀텀컴퓨팅 | Quantum Computing
+RACE    # 페라리 | Ferrari
+RBLX    # 로블록스 | Roblox
+RCL     # 로열캐리비안 | Royal Caribbean Group
+RDDT    # 레딧 | Reddit
+REG     # 리전시센터스 | Regency Centers
+REGN    # 리제네론 | Regeneron Pharmaceuticals
+RF      # 리전스파이낸셜 | Regions Financial Corporation
+RGTI    # 리게티 | Rigetti
+RIOT    # 라이엇플랫폼스 | Riot Platforms
+RIVN    # 리비안 | Rivian
+RJF     # 레이먼드제임스 | Raymond James Financial
+RKLB    # 로켓랩 | Rocket Lab
+RKT     # 로켓컴퍼니스 | Rocket Companies
+RL      # 랄프로렌 | Ralph Lauren Corporation
+RMD     # 레즈메드 | ResMed
+ROIV    # 로이반트 | Roivant Sciences
+ROK     # 로크웰오토메이션 | Rockwell Automation
+ROKU    # 로쿠 | Roku
+ROL     # 롤린스 | Rollins, Inc.
+ROP     # 로퍼 | Roper Technologies
+ROST    # 로스스토어스 | Ross Stores
+RSG     # 리퍼블릭서비스 | Republic Services
+RTX     # RTX | RTX Corporation 레이시온
+RVTY    # 레비티 | Revvity
+RXRX    # 리커전 | Recursion
+S       # 센티넬원 | SentinelOne
+SAP     # SAP | SAP
+SBAC    # SBA커뮤니케이션스 | SBA Communications
+SBUX    # 스타벅스 | Starbucks 스벅
+SCHW    # 찰스슈왑 | Charles Schwab Corporation
+SE      # 씨그룹 | Sea Limited 쇼피
+SHEL    # 쉘 | Shell
+SHOP    # 쇼피파이 | Shopify
+SHW     # 셔윈윌리엄스 | Sherwin-Williams
+SIG     # 시그넷주얼러스 | Signet Jewelers
+SJM     # JM스머커 | J.M. Smucker Company
+SKYD    # 스카이댄스 | Skydance
+SLB     # SLB | Schlumberger 슐럼버거
+SMCI    # 슈퍼마이크로 | Supermicro 슈마컴
+SMR     # 뉴스케일파워 | NuScale
+SN      # 샤크닌자 | SharkNinja
+SNA     # 스냅온 | Snap-on
+SNAP    # 스냅챗 | Snap
+SNDK    # 샌디스크 | Sandisk
+SNOW    # 스노우플레이크 | Snowflake
+SNPS    # 시놉시스 | Synopsys
+SO      # 서던컴퍼니 | Southern Company
+SOFI    # 소파이 | SoFi
+SOLV    # 솔벤텀 | Solventum
+SONY    # 소니 | Sony
+SOUN    # 사운드하운드 | SoundHound
+SPCX    # 스페이스X | SpaceX
+SPG     # 사이먼프로퍼티 | Simon Property Group
+SPGI    # S&P글로벌 | S&P Global
+SPOT    # 스포티파이 | Spotify
+SPY    지수  # S&P500 (SPY) | State Street SPDR 에스앤피 지수
+SRE     # 셈프라 | Sempra
+STE     # 스테리스 | Steris
+STLD    # 스틸다이내믹스 | Steel Dynamics
+STT     # 스테이트스트리트 | State Street Corporation
+STX     # 씨게이트 | Seagate Technology
+STZ     # 컨스텔레이션브랜즈 | Constellation Brands
+SW      # 스머핏웨스트록 | Smurfit Westrock
+SWK     # 스탠리블랙앤데커 | Stanley Black & Decker
+SWKS    # 스카이웍스 | Skyworks Solutions
+SYF     # 싱크로니 | Synchrony Financial
+SYK     # 스트라이커 | Stryker Corporation
+SYY     # 시스코푸드 | Sysco
+T       # AT&T | AT&T 에이티앤티
+TCOM    # 트립닷컴 | Trip.com
+TDG     # 트랜스다임 | TransDigm Group
+TDY     # 텔레다인 | Teledyne Technologies
+TEAM    # 아틀라시안 | Atlassian
+TEL     # TE커넥티비티 | TE Connectivity
+TEM     # 템퍼스AI | Tempus AI
+TER     # 테라다인 | Teradyne
+TFC     # 트루이스트 | Truist Financial
+TGT     # 타겟 | Target Corporation
+TJX     # TJX | TJX Companies
+TKO     # TKO그룹 | TKO Group Holdings
+TM      # 도요타 | Toyota 토요타
+TMO     # 써모피셔 | Thermo Fisher Scientific
+TMUS    # T모바일 | T-Mobile US
+TPL     # 텍사스퍼시픽랜드 | Texas Pacific Land Corporation
+TPR     # 태피스트리 | Tapestry, Inc. 코치 케이트스페이드
+TRGP    # 타르가 | Targa Resources
+TRMB    # 트림블 | Trimble Inc.
+TROW    # 티로프라이스 | T. Rowe Price
+TRV     # 트래블러스 | Travelers Companies
+TSCO    # 트랙터서플라이 | Tractor Supply
+TSLA    # 테슬라 | Tesla, Inc.
+TSM     # TSMC | Taiwan Semiconductor 대만반도체
+TSN     # 타이슨푸드 | Tyson Foods
+TT      # 트레인테크놀로지스 | Trane Technologies
+TTWO    # 테이크투 | Take-Two Interactive
+TWLO    # 트윌리오 | Twilio
+TXN     # 텍사스인스트루먼트 | Texas Instruments
+TXT     # 텍스트론 | Textron
+TYL     # 타일러테크놀로지스 | Tyler Technologies
+U       # 유니티 | Unity
+UAA     # 언더아머 | Under Armour
+UAL     # 유나이티드항공 | United Airlines Holdings
+UBER    # 우버 | Uber
+UDR     # UDR | UDR, Inc.
+UHS     # 유니버설헬스 | Universal Health Services
+UL      # 유니레버 | Unilever
+ULTA    # 울타뷰티 | Ulta Beauty
+UNH     # 유나이티드헬스 | UnitedHealth Group
+UNP     # 유니언퍼시픽 | Union Pacific Corporation
+UPS     # UPS | United Parcel Service
+UPST    # 업스타트 | Upstart
+URI     # 유나이티드렌탈스 | United Rentals
+USB     # US뱅코프 | U.S. Bancorp
+V       # 비자 | Visa Inc. 비자카드
+VALE    # 발레 | Vale
+VEEV    # 비바시스템즈 | Veeva Systems
+VFC     # VF코퍼레이션 | VF Corp 노스페이스 반스
+VICI    # 비치프로퍼티스 | Vici Properties
+VKTX    # 바이킹테라퓨틱스 | Viking
+VLO     # 발레로 | Valero Energy
+VLTO    # 베랄토 | Veralto
+VMC     # 벌컨머티리얼즈 | Vulcan Materials Company
+VMRK    # 비브마크 | Vivmark Residential
+VOO    지수  # S&P500 (VOO) | Vanguard 뱅가드 에스앤피 지수
+VRSK    # 베리스크 | Verisk Analytics
+VRSN    # 베리사인 | Verisign
+VRT     # 버티브 | Vertiv
+VRTX    # 버텍스파마 | Vertex Pharmaceuticals
+VST     # 비스트라 | Vistra Corp.
+VTI    지수  # 미국 전체 (VTI) | Vanguard 뱅가드 지수
+VTR     # 벤타스 | Ventas
+VTRS    # 비아트리스 | Viatris
+VYLR    # 바일러 | Vylor
+VZ      # 버라이즌 | Verizon
+W       # 웨이페어 | Wayfair
+WAB     # 웹텍 | Wabtec
+WAT     # 워터스 | Waters Corporation
+WDAY    # 워크데이 | Workday, Inc.
+WDC     # 웨스턴디지털 | Western Digital
+WEC     # WEC에너지 | WEC Energy Group
+WELL    # 웰타워 | Welltower
+WFC     # 웰스파고 | Wells Fargo
+WM      # 웨이스트매니지먼트 | Waste Management
+WMB     # 윌리엄스컴퍼니스 | Williams Companies
+WMT     # 월마트 | Walmart 월마트
+WOLF    # 울프스피드 | Wolfspeed
+WRB     # WR버클리 | W. R. Berkley Corporation
+WSM     # 윌리엄스소노마 | Williams-Sonoma, Inc.
+WST     # 웨스트파마슈티컬 | West Pharmaceutical Services
+WTW     # 윌리스타워스왓슨 | Willis Towers Watson
+WY      # 와이어하우저 | Weyerhaeuser
+WYNN    # 윈리조트 | Wynn Resorts
+XEL     # 엑셀에너지 | Xcel Energy
+XOM     # 엑슨모빌 | ExxonMobil 엑손모빌
+XPEV    # 샤오펑 | XPeng
+XYL     # 자일럼 | Xylem Inc.
+XYZ     # 블록 | Block, Inc. 스퀘어
+YUM     # 얌브랜즈 | Yum! Brands
+ZBH     # 짐머바이오메트 | Zimmer Biomet
+ZBRA    # 지브라 | Zebra Technologies
+ZM      # 줌 | Zoom
+ZS      # 지스케일러 | Zscaler
+ZTS     # 조에티스 | Zoetis

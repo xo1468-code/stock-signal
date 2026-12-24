@@ -43,6 +43,15 @@ def read_watchlist(text):
     return list(rows.values())
 
 
+def read_search(text):
+    """'KO # 코카콜라 | Coca-Cola' → {"ticker": "KO", "name": "코카콜라", "type": "stock", "alias": "Coca-Cola"}"""
+    rows = []
+    for x in read_watchlist(text):
+        name, _, alias = (s.strip() for s in x["name"].partition("|"))
+        rows.append({**x, "name": name, "alias": alias})
+    return rows
+
+
 def split_live(rows, now):
     """확정 일봉과 '아직 안 끝난 오늘 봉'을 나눈다.
 
@@ -209,11 +218,50 @@ def build_one(item, now, tries=4):
 def build_candidates(items, now):
     """추천 후보의 시세를 받고, 화면과 같은 규칙(engine.js)으로 확률을 계산해 candidates.json을 만든다."""
     with ThreadPoolExecutor(4) as pool:   # 한 번에 너무 많이 부르면 야후가 막는다
-        list(pool.map(lambda i: build_one({k: v for k, v in i.items() if k != "candidate"}, now, tries=2), items))
+        rows = list(pool.map(lambda i: build_one({k: v for k, v in i.items() if k != "candidate"}, now, tries=2), items))
     try:
         subprocess.run(["node", str(BASE / "rank.js"), str(SITE)], check=True)
     except (OSError, subprocess.CalledProcessError) as e:   # Node가 없는 PC에서는 관심종목 안에서만 추천한다
         print(f"  △ 추천 후보: {e} → 관심종목 안에서만 추천")
+    return rows
+
+
+def build_search(items, done, now):
+    """'종목 찾기'로 찾을 수 있는 종목의 시세를 받고, 이름 목록을 search.json에 남긴다.
+
+    수백 개라 야후가 막을 수 있다. 연달아 실패하면 더 부르지 않고 지금 배포된 시세를 그대로 쓰고, 그것도 없는 종목은 목록에서 뺀다.
+    done: 관심종목과 추천 후보로 이미 받은 티커
+    """
+    fails, last = [0], done and max(done.values())
+
+    def one(item):
+        ticker = item["ticker"]
+        row = [ticker, item["name"], item["alias"], item["type"]]
+        if ticker in done:
+            return row
+        base = {k: item[k] for k in ("ticker", "name", "type")}
+        data = None
+        if fails[0] < 15:
+            try:
+                bars, live = split_live(fetch(ticker, tries=1), now)
+                d, o, h, l, c = (list(x) for x in zip(*bars))
+                data, fails[0] = {**base, "live": live, "events": None, "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}, 0
+            except Exception as e:  # noqa: BLE001
+                fails[0] += 1
+                print(f"  △ 찾기 {ticker}: {e}")
+        data = data or previous(ticker)
+        days = data.get("bars", {}).get("d", [])
+        # 갓 상장했거나 거래가 끊긴 종목은 규칙으로 볼 수 없다
+        if len(days) < 30 or last and (date.fromisoformat(last) - date.fromisoformat(days[-1])).days > 7:
+            print(f"  ✗ 찾기 {ticker}: 시세 {len(days)}일치" + (f", 마지막 {days[-1]}" if days else ""))
+            return None
+        (OUT / f"{ticker}.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        return row
+
+    with ThreadPoolExecutor(6) as pool:
+        rows = [r for r in pool.map(one, items) if r]
+    (OUT / "search.json").write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"종목 찾기 {len(rows)}/{len(items)}개")
 
 
 def stamp_assets(site):
@@ -241,7 +289,9 @@ def main():
     build_market(now)
     if not any("date" in r for r in rows):
         sys.exit("한 종목도 받지 못해 배포하지 않습니다. 기존 화면이 그대로 유지돼요.")
-    build_candidates([i for i in items if "candidate" in i], now)
+    cands = build_candidates([i for i in items if "candidate" in i], now)
+    # 추천 계산(rank.js)은 data 폴더의 종목을 모두 후보로 보므로, 찾기용 시세는 반드시 그 뒤에 받는다
+    build_search(read_search((BASE / "search.txt").read_text(encoding="utf-8")), {r["ticker"]: r["date"] for r in rows + cands if "date" in r}, now)
 
     try:
         usdkrw = round(fetch("KRW=X", "5d", tries=2)[-1][4], 1)

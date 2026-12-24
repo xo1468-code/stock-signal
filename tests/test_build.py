@@ -1,8 +1,13 @@
 """실행: python -m unittest discover tests"""
+import contextlib
+import io
+import json
+import tempfile
 import sys
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import build  # noqa: E402
@@ -82,6 +87,42 @@ class Watchlist(unittest.TestCase):
     def test_후보는_따로_표시한다(self):
         got = build.read_watchlist("TSLA # 테슬라\nAMZN 후보 # 아마존\n")
         self.assertEqual([("candidate" in r, r["type"], r["name"]) for r in got], [(False, "stock", "테슬라"), (True, "stock", "아마존")])
+
+
+class Search(unittest.TestCase):
+    ROWS = [("2026-%02d-%02d" % (m, d), 10.0, 11.0, 9.0, 10.5) for m in (10, 11, 12) for d in range(1, 23)]
+
+    def run_search(self, fetch, previous, done=None):
+        items = build.read_search("KO # 코카콜라 | Coca-Cola 코크\nNKE # 나이키 | Nike\nSPY 지수 # S&P500 | SPDR\n")
+        with tempfile.TemporaryDirectory() as d, mock.patch.multiple(build, OUT=Path(d), fetch=fetch, previous=previous), contextlib.redirect_stdout(io.StringIO()):
+            build.build_search(items, done or {}, build.datetime(2026, 12, 23, tzinfo=build.timezone.utc))
+            return json.loads((Path(d) / "search.json").read_text(encoding="utf-8")), sorted(p.stem for p in Path(d).iterdir())
+
+    def test_이미_받은_종목은_다시_받지_않는다(self):
+        asked = []
+        rows, files = self.run_search(lambda t, tries: asked.append(t) or self.ROWS, lambda t: {}, {"KO": "2026-12-22"})
+        self.assertEqual(rows, [["KO", "코카콜라", "Coca-Cola 코크", "stock"], ["NKE", "나이키", "Nike", "stock"], ["SPY", "S&P500", "SPDR", "index"]])
+        self.assertEqual((sorted(asked), files), (["NKE", "SPY"], ["NKE", "SPY", "search"]))
+
+    def test_못_받으면_지난_시세를_쓰고_그것도_없으면_뺀다(self):
+        def fetch(t, tries):
+            raise RuntimeError("막힘")
+        old = {"ticker": "KO", "bars": {"d": [r[0] for r in self.ROWS]}}
+        self.assertEqual(self.run_search(fetch, lambda t: old if t == "KO" else {})[1], ["KO", "search"])
+
+    def test_갓_상장했거나_거래가_끊긴_종목은_뺀다(self):
+        got = {"KO": self.ROWS[-5:], "NKE": self.ROWS[:44], "SPY": self.ROWS}
+        self.assertEqual([r[0] for r in self.run_search(lambda t, tries: got[t], lambda t: {}, {"X": "2026-12-22"})[0]], ["SPY"])
+
+
+class SearchFile(unittest.TestCase):
+    def test_목록에_빠진_관심종목이나_겹치는_줄이_없다(self):
+        text = (build.BASE / "search.txt").read_text(encoding="utf-8")
+        rows = build.read_search(text)
+        self.assertEqual(len(rows), sum(1 for x in text.splitlines() if x and not x.startswith("#")))
+        kinds = {r["ticker"]: (r["name"], r["type"]) for r in rows}
+        for w in build.read_watchlist((build.BASE / "watchlist.txt").read_text(encoding="utf-8")):
+            self.assertEqual(kinds.get(w["ticker"]), (w["name"], w["type"]))
 
 
 class Events(unittest.TestCase):
