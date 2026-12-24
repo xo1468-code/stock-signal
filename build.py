@@ -280,7 +280,19 @@ def build_search(items, done, now):
     수백 개라 야후가 막을 수 있다. 연달아 실패하면 더 부르지 않고 지금 배포된 시세를 그대로 쓰고, 그것도 없는 종목은 목록에서 뺀다.
     done: 관심종목과 추천 후보로 이미 받은 티커
     """
-    fails, last = [0], done and max(done.values())
+    fails, got, last = [0], {}, done and max(done.values())
+
+    def ask(item):
+        ticker, lever = item["ticker"], item["type"] == "lever"
+        if fails[0] >= 15 and not lever:   # 3배 상품은 실제로 갖고 있는 종목이라 꼭 받아본다
+            return
+        try:
+            bars, live = split_live(fetch(ticker + ".L", tries=3) if lever else fetch(ticker, tries=1), now)
+            d, o, h, l, c = (list(x) for x in zip(*bars))
+            got[ticker], fails[0] = {**{k: item[k] for k in ("ticker", "name", "type")}, "live": live, "events": None if item["type"] != "stock" else next_earnings(ticker, now), "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}, 0
+        except Exception as e:  # noqa: BLE001
+            fails[0] += 1
+            print(f"  △ 찾기 {ticker}: {e}")
 
     def one(item):
         ticker = item["ticker"]
@@ -288,17 +300,7 @@ def build_search(items, done, now):
         row = [ticker, item["name"], item["alias"], item["type"], *([item["of"]] if lever else [])]
         if ticker in done:
             return row
-        base = {k: item[k] for k in ("ticker", "name", "type")}
-        data = None
-        if fails[0] < 15 or lever:   # 3배 상품은 실제로 갖고 있는 종목이라 꼭 받아본다
-            try:
-                bars, live = split_live(fetch(ticker + ".L", tries=3) if lever else fetch(ticker, tries=1), now)
-                d, o, h, l, c = (list(x) for x in zip(*bars))
-                data, fails[0] = {**base, "live": live, "events": None if item["type"] != "stock" else next_earnings(ticker, now), "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}, 0
-            except Exception as e:  # noqa: BLE001
-                fails[0] += 1
-                print(f"  △ 찾기 {ticker}: {e}")
-        data = data or previous(ticker)
+        data = got.get(ticker) or previous(ticker)
         days = data.get("bars", {}).get("d", [])
         # 갓 상장했거나 거래가 끊긴 종목은 규칙으로 볼 수 없다
         if len(days) < 15 or last and (date.fromisoformat(last) - date.fromisoformat(days[-1])).days > 7:
@@ -307,7 +309,21 @@ def build_search(items, done, now):
         (OUT / f"{ticker}.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         return row
 
+    # 야후는 한 번에 640개쯤 부르면 잠시 막는다. 실제로 가진 3배 상품을 먼저, 나머지는 매시간 다른 곳부터 받아서 늘 같은 종목만 밀리지 않게 한다
+    want = [i for i in items if i["ticker"] not in done]
+    k = len(want) * now.hour // 24
+    want = sorted(want[k:] + want[:k], key=lambda i: i["type"] != "lever")
     with ThreadPoolExecutor(6) as pool:
+        for wait in (0, 60, 120):   # 못 받은 종목은 쉬었다가 다시 받는다
+            left = [i for i in want if i["ticker"] not in got]
+            if not left or wait == 120 and len(left) == before:   # 쉬어도 그대로면 상장폐지처럼 원래 없는 시세다
+                break
+            before = len(left)
+            if wait:
+                print(f"  {len(left)}개를 못 받아 {wait}초 뒤 다시 받아요")
+                time.sleep(wait)
+            fails[0] = 0
+            list(pool.map(ask, left))
         rows = [r for r in pool.map(one, items) if r]
     (OUT / "search.json").write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"종목 찾기 {len(rows)}/{len(items)}개")

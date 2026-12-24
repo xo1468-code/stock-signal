@@ -94,7 +94,7 @@ class Search(unittest.TestCase):
 
     def run_search(self, fetch, previous, done=None, earnings=lambda t, now: None):
         items = build.read_search("KO # 코카콜라 | Coca-Cola 코크\nNKE # 나이키 | Nike\nSPY 지수 # S&P500 | SPDR\n")
-        with tempfile.TemporaryDirectory() as d, mock.patch.multiple(build, OUT=Path(d), fetch=fetch, previous=previous, next_earnings=earnings), contextlib.redirect_stdout(io.StringIO()):
+        with tempfile.TemporaryDirectory() as d, mock.patch.multiple(build, OUT=Path(d), fetch=fetch, previous=previous, next_earnings=earnings), mock.patch.object(build.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
             build.build_search(items, done or {}, build.datetime(2026, 12, 23, tzinfo=build.timezone.utc))
             return json.loads((Path(d) / "search.json").read_text(encoding="utf-8")), sorted(p.stem for p in Path(d).iterdir())
 
@@ -113,6 +113,17 @@ class Search(unittest.TestCase):
     def test_갓_상장했거나_거래가_끊긴_종목은_뺀다(self):
         got = {"KO": self.ROWS[-5:], "NKE": self.ROWS[:44], "SPY": self.ROWS}
         self.assertEqual([r[0] for r in self.run_search(lambda t, tries: got[t], lambda t: {}, {"X": "2026-12-22"})[0]], ["SPY"])
+
+    def test_막혔다가_풀리면_다시_받는다(self):
+        asked = []
+        def fetch(t, tries):
+            asked.append(t)
+            if asked.count(t) == 1 and t != "KO":
+                raise RuntimeError("Too Many Requests")
+            return self.ROWS
+        rows, files = self.run_search(fetch, lambda t: {})
+        self.assertEqual(([r[0] for r in rows], files), (["KO", "NKE", "SPY"], ["KO", "NKE", "SPY", "search"]))
+        self.assertEqual((asked.count("KO"), asked.count("NKE")), (1, 2))
 
     def test_3배_상품은_런던_시세를_받고_오늘의_시장에서는_뺀다(self):
         asked, items = [], build.read_search("KO # 코카콜라 | Coca-Cola\nTSL3 3배 TSLA # 테슬라 3배 | 3TSL\n")
