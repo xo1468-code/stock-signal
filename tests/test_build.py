@@ -148,9 +148,21 @@ class Join(unittest.TestCase):
             self.assertEqual([r[4] for r in got], [60.0, 40.0, *after])
             self.assertEqual([r[0] for r in got], [r[0] for r in self.rows(0.03, 0.02, *after)])
 
-    def test_보통_움직임과_하루만_튄_값은_그대로(self):
-        for closes in ([5.0, 8.4, 4.1, 6.0], [5.0, 500.0, 5.1, 5.2], [40.0, 0.4, 41.0]):
+    def test_보통_움직임은_그대로_둔다(self):
+        for closes in ([5.0, 8.4, 4.1, 6.0], [40.0, 12.0, 41.0], [40.0, 38.0, 4.0, 3.5]):   # 하루 −90%도 3배 상품에서는 진짜일 수 있다
             self.assertEqual(build.join(self.rows(*closes)), self.rows(*closes))
+
+    def test_하루만_튄_값은_뺀다(self):
+        for closes, at in (([5.0, 500.0, 5.1, 5.2], 1), ([40.0, 0.4, 41.0], 1)):
+            rows = self.rows(*closes)
+            self.assertEqual(build.join(rows), rows[:at] + rows[at + 1:])
+        last = self.rows(5.0, 5.1, 500.0)   # 마지막 날은 돌아올지 아직 모른다
+        self.assertEqual(len(build.join(last)), 3)
+
+    def test_야후가_부풀려_둔_앞_시세를_내린다(self):
+        """2024-02-13 TSL3.L 5183.488 → 25.31. 그 앞은 전부 약 205배로 들어와 있었다"""
+        got = [r[4] for r in build.join(self.rows(5500.0, 5000.0, 25.0, 26.0, 24.0))]
+        self.assertEqual(got, [27.5, 25.0, 25.0, 26.0, 24.0])
 
 
 class Market(unittest.TestCase):

@@ -108,12 +108,19 @@ def join(rows):
     """3배 상품은 값이 너무 떨어지면 여러 주를 한 주로 합친다(병합). 야후는 지난 시세를 고쳐주지 않아서, 그 앞을 지금 단위로 맞춘다.
 
     앞 닷새보다 뒤 닷새가 전부 4배 넘게 높은 곳을 병합으로 본다. 진짜로 하루에 그만큼 오르려면 원래 주식이 두 배가 돼야 한다.
-    하루만 튀었다가 돌아온 값은 잘못 들어온 시세라 건드리지 않는다
+    거꾸로 뒤 닷새가 전부 50분의 1도 안 되면 야후가 앞 시세를 엉뚱하게 부풀려 둔 것이다 (TSL3.L의 2022-12-09와 2024-02-13). 똑같이 맞춘다.
+    하루만 50배 넘게 튀었다가 돌아온 값은 잘못 들어온 시세라 뺀다 (TSL3.L의 2023-12-22와 12-29)
     """
+    close = [r[4] for r in rows]
+    odd = {i for i in range(1, len(rows) - 1) if close[i] > max(close[i - 1], close[i + 1]) * 50 or close[i] * 50 < min(close[i - 1], close[i + 1])}
+    rows = [r for i, r in enumerate(rows) if i not in odd]
     out, k = [], 1
     for i in range(len(rows) - 1, -1, -1):
         out.append((rows[i][0], *(round(v * k, 4) for v in rows[i][1:])))
-        if i and min(r[4] for r in rows[i:i + 5]) > max(r[4] for r in rows[max(0, i - 5):i]) * 4:
+        if not i:
+            break
+        after, before = [r[4] for r in rows[i:i + 5]], [r[4] for r in rows[max(0, i - 5):i]]
+        if min(after) > max(before) * 4 or max(after) * 50 < min(before):
             k *= rows[i][4] / rows[i - 1][4]
     return out[::-1]
 
