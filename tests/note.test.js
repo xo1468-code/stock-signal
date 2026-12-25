@@ -95,9 +95,29 @@ test("위기 매수: 고점 뒤로 처음 −20, −30, −40%에 닿은 아침�
   assert.equal(say([], now, null).body, "내 주식을 넣어두면 파는 날을 알려드려요.");   // 시장 시세를 못 받았을 때
 });
 
+test("나눠 사기: 다음 차례가 된 첫날에만 소리를 내고, 위험 한도를 넘으면 쉰다", () => {
+  const end = "2026-12-21", now = morning(end), own = (tail, h, name = "애플") => view({ date: back(end, 5), qty: 6, first: 100, last: "", plan: [3, 2], ...h }, stock(name, "stock", end, tail), null, now);
+  let v = own([98]), n = say(v, now); assert.deepEqual([v.todo.kind, v.todo.qty, v.todo.steps], ["add", 3, [2]]);
+  assert.deepEqual([n.title, n.todo, n.loud], ["애플, 오늘 밤 2차로 더 사세요", 1, true]); assert.match(n.body, /^정해둔 가격 \$98\.\d\d 아래인 \$98\.00로 마감했어요\. 몇 주인지는 앱에 있어요\.$/);
+  v = own([98, 98]); assert.deepEqual([v.todo.kind, say(v, now).loud], ["add", false]);   // 안 샀다고 매일 울리지 않는다
+  v = own([98, 96.3]); assert.deepEqual([v.todo.steps, v.todo.qty, say(v, now).title, say(v, now).loud], [[2, 3], 5, "애플, 오늘 밤 2·3차로 더 사세요", true]);
+  assert.match(say([own([98]), own([98], {}, "구글")], now).body, /^· 애플, 오늘 밤 2차로 더 사기\n· 구글, 오늘 밤 2차로 더 사기$/);
+  // 지수는 가격이 아니라 날짜로: 한 달(21거래일)이 지난 첫날
+  const index = k => view({ date: bars(end).d.at(-1 - k), qty: 4, plan: [3, 3] }, stock("나스닥100", "index", end, null, { raw: bars(end, [], { up: 15 }) }), null, now);
+  v = index(20); assert.deepEqual([v.todo.kind, v.todo.steps, say(v, now)], ["add", [2], { title: "나스닥100, 오늘 밤 2차로 더 사세요", body: "지난번에 산 지 한 달이 지났어요. 하루이틀 늦어도 괜찮아요. 몇 주인지는 앱에 있어요.", todo: 1, loud: true }]);
+  assert.equal(say(index(21), now).loud, false); assert.equal(index(19).todo, null);
+  // 계좌 위험이 한도를 넘으면 더 사라는 말만 거둔다. 팔라는 말은 남는다
+  const sum = xs => xs.reduce((s, x) => s + x.risk, 0), pair = () => [own([98]), view({ date: back(end, 5) }, stock("구글", "stock", end, [96.5]), null, now)], after = lim => E.hush(pair(), lim), kinds = xs => xs.map(x => x.todo && x.todo.kind), total = sum(pair()), wide = { one: 1e9, index: 1e9 };
+  assert.deepEqual([kinds(after({ ...wide, all: total + 1 })), kinds(after({ ...wide, all: total - 1 }))], [["add", "sell"], [null, "sell"]]); assert.equal(after({ ...wide, all: total - 1 })[0].paused, "all");
+  assert.deepEqual([undefined, null, E.limitsOf(0, 0.01)].map(lim => kinds(after(lim))[0]), ["add", "add", "add"]);   // 계좌 금액을 모르면 한도도 없다
+  // 그 종목만 너무 많아질 때도 쉰다. 더 안 살 테니 위험에서도 뺀다
+  const stake = E.stakeOf(own([98])); v = after({ one: stake - 1, index: 1e9, all: 1e9 }); assert.deepEqual([kinds(v), v[0].paused], [[null, "sell"], "one"]); near(v[0].risk, own([98]).risk - own([98]).extra); assert.equal(after({ one: stake + 1, index: 1e9, all: 1e9 })[0].paused, undefined);
+  const q = lim => E.hush([index(20)], { one: 0, all: 1e9, index: lim })[0], full = 10 * index(20).px; assert.deepEqual([q(full + 1).todo.kind, q(full - 1).todo], ["add", null]);
+});
+
 test("잠긴 화면에 뜨는 글이라 금액과 수량은 나오지 않는다", () => {
   const end = "2026-12-21", now = morning(end), M = flat(end), big = { date: back(end, 5), qty: 12345 };
-  for (const v of [view(big, stock("테슬라", "stock", end, [95]), null, now), view(big, stock("테슬라", "stock", end, [110]), null, now), view(big, stock("테슬라 3배", "lever", end, [6, 4]), stock("테슬라", "stock", end, [120, 107]), now), view(big, stock("테슬라", "stock", end), null, now)]) {
+  for (const v of [view(big, stock("테슬라", "stock", end, [95]), null, now), view(big, stock("테슬라", "stock", end, [110]), null, now), view(big, stock("테슬라 3배", "lever", end, [6, 4]), stock("테슬라", "stock", end, [120, 107]), now), view(big, stock("테슬라", "stock", end), null, now), view({ ...big, first: 100, plan: [12345, 12345] }, stock("스페이스X", "stock", end, [98, 96.3]), null, now), view({ ...big, date: bars(end).d.at(-21), plan: [12345, 12345] }, stock("나스닥100", "index", end, null, { raw: bars(end, [], { up: 15 }) }), null, now)]) {
     const n = say(v, now, M), all = n.title + n.body; assert.ok(!/12,?345|\d주|만원|\u2060|undefined|NaN/.test(all), all); assert.ok([...n.title].length <= 24, n.title);
   }
 });

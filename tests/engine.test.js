@@ -263,8 +263,103 @@ test("포지션 확률: 손절 신호가 나오면 없고, 1차 목표에 닿은
 test("손절한 뒤 본전으로 돌아올 확률: 기록이 짧으면 신규 상장주 값, 길면 그 종목의 기록", () => {
   const b = randomBars(5, 900);
   assert.equal(E.backOdds(randomBars(5, 300)), E.FRESH_BACK);
-  assert.equal(E.backOdds(b), E.replay(b, 10).regret);
+  assert.equal(E.backOdds(b), E.replay(b, 10, E.tradeFrom).regret); assert.equal(E.backOdds(b, true), E.replay(b, 10).regret);   // 한 번에 산 것과 나눠 산 것은 기록이 다르다
   assert.ok(E.backOdds(b) > 0 && E.backOdds(b) < 1);
+});
+
+// ── 나눠 사기 ──
+const S = E.SPLIT, L2 = 100 - S.gap, L3 = 100 - 2 * S.gap, SSTOP = 100 - E.SPLIT_STOP;   // ATR이 1인 종목을 100에 샀을 때 2차 선, 3차 선, 손절선
+const plan = (b, h = {}) => ({ entry: 100, first: 100, date: b.d[30], last: "", qty: 10, plan: [5, 5], sold: [], ...h });
+const cut = (b, n) => ({ ...b, n, ...Object.fromEntries(["d", "o", "h", "l", "c"].map(k => [k, b[k].slice(0, n)])) });
+const quiet = [100, 100.4, 99.6, 100];
+
+test("나눠 사기: 앱이 시키는 대로 산 날과 판 날은 과거 검증과 항상 같다", () => {
+  let checked = 0, twice = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const b = randomBars(seed);
+    for (let i = 40; i < b.n - 80; i += 37) {
+      const w = E.walk(b, i, S.parts), h = { entry: b.o[i + 1], first: b.o[i + 1], date: b.d[i + 1], last: "", plan: S.parts.slice(1) }, buys = [i + 1];
+      let paid = S.parts[0] * h.entry, got = S.parts[0], sold = null;
+      for (let j = i + 1; j < b.n && !sold; j++) {
+        const m = E.manage(cut(b, j + 1), h), due = m.adds.filter(x => x.due);
+        if (m.signal) sold = m.signal.type === "emergency" ? j : j + 1;
+        else if (due.length && j + 1 < b.n) {
+          due.forEach(x => { paid += x.qty * b.o[j + 1]; got += x.qty; h.plan = h.plan.map((q, k) => k === x.k - 2 ? 0 : q); buys.push(j + 1); });
+          Object.assign(h, { entry: paid / got, last: b.d[j + 1] });
+        }
+      }
+      assert.deepEqual([buys, sold], [w.buys.map(x => x.i), w.end || (sold === b.n ? b.n : null)], `${seed} ${i}`);
+      checked++; if (buys.length > 1) twice++;
+    }
+  }
+  assert.ok(checked > 200 && twice > 50, `${checked} ${twice}`);
+});
+
+test("나눠 사기: 종가가 선 아래면 다음 장에 사고, 장중에만 스치면 사지 않는다", () => {
+  const at = (extra, h) => { const b = flat(30, extra), m = E.manage(b, plan(b, h)); return m.adds.map(x => [x.k, x.qty, x.due, x.isNew]); };
+  assert.deepEqual(at([[100, 100, L2 - 0.3, L2 + 0.1]]), [[2, 5, false, true], [3, 5, false, true]]);
+  assert.deepEqual(at([[100, 100, L2 - 0.3, L2]]), [[2, 5, true, true], [3, 5, false, true]]);
+  assert.deepEqual(at([[100, 100, L2 - 0.3, L2], [L2, 99, L2 - 0.3, L2 - 0.1]])[0], [2, 5, true, false]);          // 둘째 날부터는 새 일이 아니다
+  assert.deepEqual(at([[100, 100, L2 - 0.3, L2], [L2, 99, L2 - 0.3, L2 + 0.3]])[0].slice(0, 3), [2, 5, false]);   // 아직 안 샀는데 다시 올라왔으면 기다린다
+  assert.deepEqual(at([[100, 100, L3 - 0.2, L3 - 0.1]]).map(x => x[2]), [true, true]);                            // 한 번에 두 칸을 내려왔으면 둘 다
+  assert.deepEqual(at([[100, 100, L3 - 0.2, L3 - 0.1]], { plan: [0, 5] }).map(x => x[0]), [3]);
+  assert.deepEqual(at([[100, 100, L2 - 0.3, L2]], { plan: [0, 0] }), []);                                         // 안 사기로 했다
+  assert.deepEqual(at([[100, 100, SSTOP - 0.3, SSTOP - 0.1]]), []);                                               // 손절선 아래면 더 사지 않고 판다
+});
+
+test("나눠 사기: 20거래일이 지나거나 1차 목표에 닿으면 남은 몫은 취소된다", () => {
+  const after = (n, last) => { const b = flat(30, [...Array(n - 1).fill(quiet), last]); return E.manage(b, plan(b)).adds.filter(x => x.due).length; };
+  assert.deepEqual([after(19, [100, 100, L2 - 0.2, L2 - 0.1]), after(S.days, [100, 100, L2 - 0.2, L2 - 0.1]), after(S.days + 1, [100, 100, L2 - 0.2, L2 - 0.1])], [1, 1, 0]);
+  const b = flat(30, [quiet, quiet]), [x] = E.manage(b, plan(b)).adds; let d = b.d[30]; for (let k = 1; k < S.days; k++) d = E.shiftSession(d, 1); assert.equal(x.until, d);   // 이날 종가까지만
+  const long = flat(30, Array(S.days).fill(quiet)); assert.deepEqual(E.manage(long, plan(long)).adds, []);
+  const up = 100 + E.SPLIT_STOP, hit = flat(30, [[100, up + 0.1, 100, 103], [103, 103, L2 - 0.2, L2 - 0.1]]), m = E.manage(hit, plan(hit)); assert.deepEqual([m.targetHit, m.adds.length], [true, 0]);
+});
+
+test("나눠 사기: 더 사면 평균 가격으로 목표를 다시 잡고, 손절선은 처음 그대로다", () => {
+  // 104까지 올랐다가 2차 선까지 내려온 주식. 더 산 다음 날 '고점에서 내려왔으니 팔라'고 하면 안 된다
+  const b = flat(30, [[100, 104.2, 100, 104], [104, 104, L2 - 0.2, L2 - 0.1], [98, 98.6, 97.8, 98.5]]), one = E.manage(cut(b, 32), plan(b));
+  assert.deepEqual([one.signal, one.adds.map(x => x.due)], [null, [true, false]]); near(one.stop, SSTOP);
+  const m = E.manage(b, plan(b, { entry: 99, last: b.d[32], qty: 15, plan: [0, 5] }));
+  assert.equal(m.signal, null); near(m.stop, SSTOP); near(m.initialStop, SSTOP); near(m.target, 99 + (99 - SSTOP)); near(m.top, 99); assert.deepEqual(m.adds.map(x => x.k), [3]); near(m.adds[0].line, L3);
+  const fresh = E.manage(b, plan(b, { entry: 99, last: E.shiftSession(b.d[32], 1), plan: [0, 5] })); near(fresh.entry, 99); near(fresh.target, 99 + (99 - SSTOP));   // 오늘 더 사서 아직 종가가 없다
+  const own = E.manage(b, { entry: 100, date: b.d[30], stop: 0, target: 0 }); near(own.initialStop, STOP); assert.deepEqual(own.adds, []);   // 예전처럼 한 번에 산 주식은 그대로
+});
+
+test("나눠 사기: 실적 발표 직전에는 더 사지 않는다", () => {
+  const b = flat(30, [[100, 100, L2 - 0.2, L2 - 0.1]]), at = k => { const x = E.prepare(raw(b), { ticker: "TSLA", events: { past: [], next: Array.from({ length: k }).reduce(d => E.shiftSession(d, 1), b.d[30]) } }); return E.manage(x, plan(x)).adds.filter(x => x.due).length; };
+  assert.deepEqual([at(3), at(R.quietDays), at(R.quietDays + 1)], [0, 0, 1]);
+});
+
+test("살 계획: 다 사고 손절선에서 끝나도 정한 만큼만 잃고, 1주면 나누지 않는다", () => {
+  for (const type of ["stock", "index"]) for (let q = 1; q <= 60; q++) { const a = E.splitQty(q, type); assert.equal(a.reduce((s, x) => s + x, 0), q); assert.ok(a[0] >= a[1] && a[1] >= a[2] && a.every(Number.isInteger), `${q}: ${a}`); }
+  assert.deepEqual([1, 2, 3, 4, 5, 10, 0.37].map(q => E.splitQty(q)), [[1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 1, 1], [2, 2, 1], [5, 3, 2], [0.18, 0.1, 0.09]]); assert.deepEqual([4, 10].map(q => E.splitQty(q, "index")), [[2, 1, 1], [4, 3, 3]]);
+  for (const account of [900, 3400, 6800, 15000, 34000, 200000]) for (const price of [12, 90, 400, 1300]) for (const vol of [0.004, 0.02, 0.05, 0.12]) for (const size of [1, 0.5]) {
+    const z = E.buyPlan({ account, risk: 0.01, price, atr: price * vol, size }), key = [account, price, vol, size].join(); if (!(z.qty > 0)) continue;
+    assert.ok(z.lossPct <= 0.01 * size * 1.001, `${key} ${z.lossPct}`); assert.ok(z.cost <= account * 1.001, key); near(z.steps.reduce((s, x) => s + x.qty, 0), z.qty);
+    near(z.pos.stop, price * (1 - (z.split ? E.SPLIT_STOP : R.stopATR) * vol)); assert.equal(z.split, z.steps.length > 1);
+    z.steps.forEach((x, k) => near(x.price, price * (1 - k * S.gap * vol)));
+  }
+  const one = E.buyPlan({ account: 6800, risk: 0.01, price: 400, atr: 14 }); assert.deepEqual([one.split, one.qty, one.steps.length], [false, 1, 1]);
+  assert.equal(E.buyPlan({ account: 0, risk: 0.01, price: 400, atr: 14 }), null); assert.ok(E.buyPlan({ account: 34000, risk: 0.01, price: 10, atr: 4 }).qty > 0);   // 너무 크게 흔들려 손절선이 0 아래인 종목도 깨지지 않는다
+});
+
+test("나눠 살 때 이익으로 끝날 확률: 갓 샀을 때 63%, 한 번에 사면 58%", () => {
+  near(E.freshOdds(true), 0.627, 0.002); near(E.freshOdds(false), 0.583, 0.001);
+  assert.equal(Math.round(E.freshOdds(true) * 100), Math.round(E.WAYS.split * 100));   // 화면의 '지금 사면' 확률과 기법 비교의 막대가 같은 숫자다
+  const b = flat(30, [quiet]), odds = h => { const m = E.manage(b, plan(b, h)); return E.positionOdds(m, 100, 1, 10); };
+  near(odds({}), E.freshOdds(true), 0.01); assert.ok(odds({}) > odds({ plan: [0, 0] }));   // 더 살 몫이 남아 있으면 평균 가격을 낮출 수 있어서 조금 더 높다
+});
+
+test("지수 나눠 사기: 한 달에 한 번씩, 월말 판정이 나빠지면 쉬고, 좋아지면 다시 산다", () => {
+  // 200일선 위에서 천천히 오르는 지수를 260일째에 사서 n일이 지났다. 마지막 below일은 200일선 아래
+  const rows = (n, below) => Array.from({ length: n }, (_, k) => { const c = k < n - below ? 100 + k / 100 : 80; return [c, c, c, c]; });
+  const at = (n, h = {}, below = 0) => { const b = flat(0, rows(260 + n, below)); return E.check({ entry: 100, qty: 4, date: b.d[260], last: "", plan: [3, 3], sold: [], done: "", ...h }, { type: "index", b }, null, new Date(b.d[b.n - 1] + "T23:00:00Z")); };
+  const v = at(1); assert.deepEqual(v.adds.map(x => [x.k, x.qty, x.due]), [[2, 3, false], [3, 3, false]]); assert.equal(v.todo, null);
+  assert.deepEqual([at(E.MONTHLY - 1).todo, at(E.MONTHLY).todo.kind, at(E.MONTHLY).todo.steps, at(E.MONTHLY).todo.isNew, at(E.MONTHLY + 1).todo.isNew], [null, "add", [2], true, false]);
+  assert.deepEqual(at(E.MONTHLY * 2 + 3).todo.steps, [2]);   // 두 번을 밀렸어도 한 번에 하나씩
+  const w = at(E.MONTHLY), days = E.monthlyPlan(10, w.h.date).map(x => x.on); assert.equal(w.adds[0].on, days[1]); assert.equal(at(1).adds[1].on, days[2]);   // 사기 전에 본 날짜와 산 뒤에 알려주는 날짜가 같다
+  const late = at(E.MONTHLY + 5, { last: at(E.MONTHLY + 5).t.b.d[260 + E.MONTHLY + 4], plan: [0, 3] }); assert.deepEqual([late.todo, late.adds.map(x => x.k)], [null, [3]]);   // 늦게 샀으면 산 날부터 다시 한 달
+  const down = at(E.MONTHLY + 25, {}, 30); assert.equal(down.s.full, false); assert.deepEqual([down.todo, down.adds[0].rest], [null, true]);
 });
 
 test("추천은 하나뿐이고, 살 수 없거나 반반인 종목은 고르지 않는다", () => {

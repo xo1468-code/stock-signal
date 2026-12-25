@@ -1,7 +1,7 @@
 /* 매매 규칙 엔진.
  *
  * 규칙은 전부 이 파일에만 있다. 화면의 안내(manage)와 과거 검증(replay, account)이
- * 같은 step()을 쓰므로 "검증한 규칙"과 "안내하는 규칙"이 어긋날 수 없다.
+ * 같은 step()과 stepDue()를 쓰므로 "검증한 규칙"과 "안내하는 규칙"이 어긋날 수 없다.
  * 브라우저에서는 window.Engine, 테스트(Node)에서는 require 로 쓴다.
  *
  * bars = {d:[날짜], o:[시가], h:[고가], l:[저가], c:[종가]}  — 마감이 확정된 일봉만 넣는다.
@@ -28,6 +28,21 @@
     earningsCut: 0.5,     // 실적 발표를 앞두고 수익 쿠션이 모자라면 남은 수량의 절반을 판다
     quietDays: 5          // 실적 발표 전 5거래일 동안은 새로 사지 않는다
   };
+  // 나눠 사기 (개별주): 절반 먼저. 종가가 한 칸(ATR×1.5) 내려올 때마다 4분의 1씩 두 번 더 산다. 손절선은 같은 간격으로 세 칸 아래(ATR×4.5)
+  // 첫 매수일부터 20거래일 안에, 첫 목표에 닿기 전에만 산다. 다 산 뒤 손절선에서 끝났을 때 잃는 돈이 계좌의 risk가 되게 총 수량을 정한다.
+  // 숫자와 다른 기법과의 비교는 WAYS에 있다. 대신 크게 오르는 종목에서는 다 못 사서 덜 번다
+  const SPLIT = { parts: [0.5, 0.25, 0.25], gap: 1.5, days: 20 };
+  const SPLIT_STOP = SPLIT.gap * SPLIT.parts.length;
+  const SPLIT_LOSS = SPLIT.parts.reduce((s, w, k) => s + w * (SPLIT_STOP - k * SPLIT.gap), 0);   // 다 산 뒤 평균 가격에서 손절선까지(ATR 배수)
+  // 지수는 어떻게 나눠도 3년 뒤 이익일 확률이 같았다. 하필 꼭대기에 다 사는 일만 피하려고 한 달(21거래일)에 한 번씩 세 번 산다
+  const MONTHLY = 21;
+  // 사는 방법 비교: 이익으로 끝난 비율. 간격과 몫을 고를 때 안 쓴 두 기록(유명 39종목 2018년 이후 26,307번, 처음 보는 미국 대형주 489개 2013~2017년 192,510번)의 평균.
+  // 모두 50일선과 200일선 위에서 시작했고, 손절선 거리(ATR×4.5)와 다 샀을 때 잃는 돈을 똑같이 맞췄다. was = 예전 앱 규칙(한 번에, 손절선 ATR×3)
+  // 예전 규칙보다 크게 잃은 5%의 평균은 유명 −24.4→−19.2%, 처음 보는 종목 −12.6→−9.9%(둘 다 5분의 1쯤). 평균 수익은 유명 3.8→2.9%, 처음 보는 종목 0.2→0.4%
+  const WAYS = { split: 0.63, once: 0.60, dates: 0.58, rising: 0.56, was: 0.57, known: [0.60, 0.66], unseen: [0.54, 0.59] };
+  // 차트 신호 다음 날 같은 방법으로 샀을 때, 그 종목을 아무 날이나 산 것보다 100번 중 몇 번 더 이익으로 끝났나 [유명 40종목 1999년 이후, 처음 보는 489개]
+  const SIGNALS = [["거래량 2배로 크게 오른 날", 1, 2], ["골든크로스 5·20일", 0, 0], ["골든크로스 50·200일", -1, 2], ["볼린저밴드 하단 반등", 0, 3], ["RSI 30에서 반등", 0, 8], ["MACD 상향 돌파", 0, 0], ["ADX 25 돌파", 2, -4], ["일목 구름 돌파", -3, 0], ["52주 신고가 돌파", -1, -6], ["200일선 위 눌림목", -3, -2]];
+
   // 종목마다 다른 부분. 여기에 없는 종목은 BASIC을 그대로 쓴다
   //   gate     종가가 50일선 위일 때만 새로 사는가
   //   market   나스닥100이 200일선 아래면 새로 사는 수량을 절반으로 줄이는가
@@ -101,12 +116,12 @@
   }
 
   // ── 단계형 (개별주) ───────────────────────────────────
-  // 새 포지션. atrAtEntry는 매수 직전 확정 종가까지의 ATR.
+  // 새 포지션. atrAtEntry는 매수 직전 확정 종가까지의 ATR. own = {stop, target} 직접 정한 가격, {split} 나눠 사기
   function open(entry, atrAtEntry, own = {}) {
-    const stop = own.stop > 0 && own.stop < entry ? own.stop : entry - RULES.stopATR * atrAtEntry;
+    const stop = own.stop > 0 && own.stop < entry ? own.stop : entry - (own.split ? SPLIT_STOP : RULES.stopATR) * atrAtEntry;
     const r = entry - stop;
     return {
-      entry, r, stop, atr: atrAtEntry, initialStop: stop,
+      entry, first: entry, r, stop, atr: atrAtEntry, initialStop: stop,
       target: own.target > entry ? own.target : entry + RULES.targetR * r,
       top: entry,          // 보유 중 최고 종가
       targetHit: false,
@@ -133,20 +148,37 @@
     return ev;
   }
 
+  // 나눠 사기의 k번째 칸(2차 = 1, 3차 = 2) 가격
+  const lineOf = (first, atrAtEntry, k) => first - k * SPLIT.gap * atrAtEntry;
+  // i일 종가가 그 칸까지 내려와서 다음 장에 더 살 차례인가. from = 첫 매수일
+  const stepDue = (b, i, from, p, k) => i >= from && i - from < SPLIT.days && !p.targetHit && b.c[i] <= lineOf(p.first, p.atr, k) && !quietAt(b, i);
+  // 더 사서 평균 가격이 바뀌면 목표도 다시 잡는다. 손절선은 그대로 둔다. 최고 종가도 새로 센다: 그 전에 많이 올랐던 주식을 더 사자마자 "고점에서 내려왔으니 팔라"고 하지 않게
+  function rebase(p, avg) { p.entry = p.top = avg; p.r = avg - p.stop; p.target = avg + RULES.targetR * p.r; }
+  // 살 수량을 차례대로 나눈다. 1주면 나누지 않고, 소수점이면 0.01주 단위
+  function splitQty(q, type) {
+    const unit = Number.isInteger(q) ? 1 : 100, n = Math.round(q * unit), a = type === "index" ? Math.ceil(n / 3) : Math.max(1, Math.floor(n / 2)), c = Math.ceil((n - a) / 2);
+    return [a, c, n - a - c].map(x => x / unit);
+  }
+
+  // 앞으로 더 살 수량을 2차와 3차로 나눈다
+  function restOf(q) { const unit = Number.isInteger(q) ? 1 : 100, a = Math.ceil(Math.round(q * unit) / 2) / unit; return [a, +(q - a).toFixed(2)]; }
+
   // 실적 발표를 앞둔 날(i = 직전 확정 종가) 절반을 줄여야 하나. 발표 뒤의 갭은 손절선으로 못 막는다
   const thinCushion = (b, i, entry) => b.profile.cushion > 0 && b.c[i] / entry - 1 < b.profile.cushion;
 
   // 보유 중인 포지션을 매수일부터 마지막 확정 종가까지 굴려 지금 상태를 구한다.
+  // 나눠 산 주식: entry = 평균 가격, first = 1차 가격(손절선과 2차·3차 가격의 기준), last = 마지막으로 더 산 날, plan = [2차, 3차] 남은 수량
   function manage(b, h) {
-    const entry = +h.entry;
+    const entry = +h.entry, split = +h.first > 0;
     let i0 = h.date ? b.d.findIndex(d => d >= h.date) : b.n;
     if (i0 < 0) i0 = b.n;                       // 아직 확정 종가가 없는 오늘 매수
     const a = b.atr[Math.max(0, i0 - 1)] ?? b.atr.find(v => v != null);
     if (!(entry > 0) || !(a > 0)) return null;
-    const p = open(entry, a, { stop: +h.stop, target: +h.target });
+    const p = split ? open(+h.first, a, { split }) : open(entry, a, { stop: +h.stop, target: +h.target });
     const path = [];
-    let signal = null, targetDate = null;
+    let signal = null, targetDate = null, merged = !split;
     for (let i = i0; i < b.n; i++) {
+      if (!merged && b.d[i] >= (h.last || "")) { rebase(p, entry); merged = true; }
       const before = p.stop, em = emergencyOf(p), st = stageOf(p);
       const ev = step(p, b.o[i], b.h[i], b.l[i], b.c[i], b.atr[i]);
       if (ev.target != null) targetDate = b.d[i];
@@ -154,7 +186,8 @@
       if (ev.emergency != null) { signal = { type: "emergency", date: b.d[i], line: em, close: b.c[i], stage: st }; break; }
       if (ev.exit) { signal = { type: "exit", date: b.d[i], line: p.stop, close: b.c[i], stage: stageOf(p) }; break; }
     }
-    const raised = +h.stop >= entry ? +h.stop : 0;
+    if (!merged) rebase(p, entry);              // 마지막으로 산 날의 종가가 아직 없다
+    const raised = !split && +h.stop >= entry ? +h.stop : 0;
     if (!signal && raised > p.stop) {
       p.stop = raised;
       const last = b.n - 1;
@@ -163,8 +196,14 @@
     return {
       entry, r: p.r, stop: p.stop, initialStop: p.initialStop, emergency: emergencyOf(p),
       target: p.target, targetHit: p.targetHit, targetDate, top: p.top,
-      stage: stageOf(p), signal, path, days: b.n - i0, from: i0,
+      stage: stageOf(p), signal, path, days: b.n - i0, from: i0, adds: split && !signal ? addsOf(b, i0, p, h) : [],
     };
+  }
+  // 아직 안 산 몫: [{ k: 몇 차, qty, line: 이 가격 아래로 마감하면, due: 지금이 살 차례, isNew: 오늘 처음, until: 이날 종가까지만 }]. 기한이 지나거나 목표에 닿으면 없어진다
+  function addsOf(b, from, p, h) {
+    const last = b.n - 1, seen = b.n - from, open = !p.targetHit && seen < SPLIT.days, until = ahead(seen > 0 ? b.d[last] : h.date, SPLIT.days - Math.max(1, seen));
+    return (h.plan || []).map((qty, x) => ({ k: x + 2, qty, line: lineOf(p.first, p.atr, x + 1), until, due: stepDue(b, last, from, p, x + 1), isNew: !stepDue(b, last - 1, from, p, x + 1) }))
+      .filter(x => x.qty > 0 && (x.due || open));
   }
 
   // ── 지수형 (ETF): 월말 종가가 200일선 아래면 절반, 위면 전량. 공포가 극심한 월말에는 줄이지 않는다 ──
@@ -181,6 +220,8 @@
     do { t.setUTCDate(t.getUTCDate() + dir); out = t.toISOString().slice(0, 10); } while (!isSession(out));
     return out;
   }
+
+  const ahead = (d, n) => { for (; n > 0; n--) d = shiftSession(d, 1); return d; };   // n거래일 뒤
 
   function indexState(b) {
     const last = b.n - 1, ends = [];
@@ -205,10 +246,11 @@
 
   // ── 지금 사도 되는 구간인지, 정상 수량인지 ──
   const entryState = b => entryAt(b, b.n - 1);
+  const quietAt = (b, i) => b.profile.cushion > 0 && b.toEarnings[i] > 0 && b.toEarnings[i] <= RULES.quietDays;   // 실적 발표 직전. 0이면 다음 개장 전에 이미 발표된다
   function entryAt(b, i) {
     const p = b.profile, ma = b.maEntry[i], trend = b.maTrend[i];
     const short = trend == null, below = !short && b.c[i] < trend, market = p.market && b.marketUp[i] === false;
-    const under = p.gate && !(ma != null && b.c[i] > ma), quiet = p.cushion > 0 && b.toEarnings[i] > 0 && b.toEarnings[i] <= RULES.quietDays;   // 0이면 다음 개장 전에 이미 발표된다
+    const under = p.gate && !(ma != null && b.c[i] > ma), quiet = quietAt(b, i);
     return {
       ok: b.atr[i] != null && !under && !quiet,
       size: short || below || market ? RULES.weakSize : 1,
@@ -235,16 +277,27 @@
     return (up / days + MIX * UP[kindOf(b, type)][days]) / (n / days + MIX);
   }
 
-  // 1차 목표까지 up, 손절선까지 down(ATR 배수) 남았을 때 이익으로 끝날 확률.
+  // 첫 목표까지 up, 손절선까지 down(ATR 배수) 남았을 때 이익으로 끝날 확률.
   // 가까운 쪽에 먼저 닿기 쉽다. 목표는 장중에 스치기만 해도 되고 손절은 종가로 보니, 손절선이 ATR 1.2배 더 먼 셈이다
   const SLACK = 1.2;
   const winOdds = (up, down) => (Math.max(0, down) + SLACK) / (Math.max(0, up) + Math.max(0, down) + SLACK);
-  const LOCKED = 0.97;   // 1차 목표에 닿은 뒤(손절선이 본전 위) 이익으로 끝난 비율. 나머지는 밤사이 급락
-  const positionOdds = (m, px, atrNow) => m.signal ? null : m.stage > 1 ? LOCKED : Math.min(LOCKED, winOdds((m.target - px) / atrNow, (px - m.stop) / atrNow));
+  const LOCKED = 0.97;   // 첫 목표에 닿은 뒤(손절선이 본전 위) 이익으로 끝난 비율. 나머지는 밤사이 급락
+  const positionOdds = (m, px, atrNow, held = 1) => m.signal ? null : m.stage > 1 ? LOCKED : Math.min(LOCKED, stepOdds(m, px, atrNow, held, m.adds || []));
+  // 나눠 사는 중이면 '다음 칸에서 더 사서 평균 가격이 내려가는 경우'와 '이대로 가는 경우'를 반씩 섞는다.
+  // 들고 있는 동안의 확률을 모두 맞춰보니 처음 보는 489개는 평균 62%로 계산했고 실제 63%, 유명 종목은 61%, 65%, 신규 상장주는 54%, 59%였다. 갓 산 날은 63%, 실제는 WAYS
+  function stepOdds({ entry, stop, target }, px, a, held, adds) {
+    const alone = winOdds((target - px) / a, (px - stop) / a);
+    if (!adds.length) return alone;
+    const [{ qty, line }, ...rest] = adds, avg = (entry * held + line * qty) / (held + qty), up = winOdds((target - px) / a, (px - line) / a);
+    return (alone + up + (1 - up) * stepOdds({ entry: avg, stop, target: avg + RULES.targetR * (avg - stop) }, Math.min(px, line), a, held + qty, rest)) / 2;
+  }
+  // 지금 새로 살 때 이익으로 끝날 확률
+  const freshOdds = split => split ? stepOdds({ entry: 0, stop: -SPLIT_STOP, target: SPLIT_STOP * RULES.targetR }, 0, 1, SPLIT.parts[0], SPLIT.parts.slice(1).map((qty, x) => ({ qty, line: lineOf(0, 1, x + 1) })))
+    : winOdds(RULES.stopATR * RULES.targetR, RULES.stopATR);
 
-  // 첫 손절선에서 판 뒤 한 달(20거래일) 안에 매수가를 회복한 비율. 기록이 짧은 종목은 대형 신규 상장주 24개의 값
-  const FRESH_BACK = 0.17;
-  const backOdds = b => b.n < FRESH_DAYS ? FRESH_BACK : replay(b, 10).regret;
+  // 첫 손절선에서 판 뒤 한 달(20거래일) 안에 매수가(나눠 샀으면 평균 가격)를 회복한 비율. 기록이 짧은 종목은 신규 상장주 26개의 첫 500거래일 값(예전 규칙은 46%)
+  const FRESH_BACK = 0.17, FRESH_BACK_SPLIT = 0.10;
+  const backOdds = (b, split) => b.n < FRESH_DAYS ? split ? FRESH_BACK_SPLIT : FRESH_BACK : replay(b, 10, split ? splitFrom : tradeFrom).regret;
 
   // 다음날 시가에 산 뒤 한 달 안에 한 번이라도 10% 넘게 빠질(dropOdds), 20% 넘게 오를(jumpOdds) 확률.
   // 자기 최근 10년에서 그랬던 비율과 최근 60거래일 흔들림으로 계산한 값의 평균. 둘 중 하나만 쓸 때보다 2005년부터의 예측이 덜 틀렸다
@@ -407,28 +460,52 @@
     const qty = exact >= 1 ? Math.floor(exact) : exact;
     return { qty, exact, cost: qty * price, weight: qty * price / account, loss: qty * perShare, lossPct: qty * perShare / account };
   }
+  // 살 계획: 다 샀는데 손절선에서 끝나도 계좌의 risk만큼만 잃는 가장 큰 수량을 셋으로 나눈다. 2주도 안 되면 1주를 한 번에 산다(손절선 ATR×3)
+  // steps = [{ k: 몇 차, qty, price: 1차는 지금 가격, 2차부터는 이 아래로 마감하면 }]. cap = 계좌에서 차지하는 몫 (주식 수로 자르기 전)
+  function buyPlan({ account, risk, price, atr, size = 1 }) {
+    const one = sizeFor({ account, risk, size, price, stop: price - RULES.stopATR * atr });
+    if (!one) return null;
+    const line = k => lineOf(price, atr, k), low = line(SPLIT.parts.length), sum = (qs, less) => qs.reduce((s, q, k) => s + q * (line(k) - less), 0);
+    const avg = price - (SPLIT_STOP - SPLIT_LOSS) * atr, most = Math.min(account * risk * size / (SPLIT_LOSS * atr), account / avg);
+    const unit = one.exact < 1 ? 100 : 1, over = qs => sum(qs, low) > account * risk * size || sum(qs, 0) > account;   // 1주를 못 사는 계좌면 0.01주 단위
+    let n = Math.floor(most * unit) + 1;
+    while (n > 1 && over(splitQty(n / unit))) n--;
+    const split = n > 1 && low > 0, qs = split ? splitQty(n / unit) : [low > 0 && unit === 1 ? 1 : one.qty], pos = open(price, atr, { split }), cost = sum(qs, 0), loss = sum(qs, pos.stop);
+    return { split, pos, steps: qs.map((qty, k) => ({ k: k + 1, qty, price: line(k) })).filter(x => x.qty > 0), qty: split ? n / unit : qs[0],
+      cost, weight: cost / account, loss, lossPct: loss / account, danger: sum(qs, emergencyOf(pos)), cap: low > 0 ? most * avg / account : one.weight };
+  }
+  // 지수: 똑같이 셋으로 나눠 한 달에 한 번씩. from = 처음 살 날, steps = [{ k, qty, on: 살 날 }]
+  const monthlyPlan = (qty, from) => splitQty(qty, "index").map((q, k) => ({ k: k + 1, qty: q, on: ahead(from, MONTHLY * k) })).filter(x => x.qty > 0);
   function indexWeight(risk, full) {
     return Math.min(1, risk * RULES.indexRiskMultiple / RULES.indexStress) * (full ? 1 : 0.5);
   }
 
   // ── 과거 검증 ─────────────────────────────────────────
-  // i일 종가에 결정해 다음날 시가에 샀을 때 거래 하나의 결과
-  function tradeFrom(b, i) {
-    const entry = b.o[i + 1];
-    if (!(b.atr[i] > 0) || !(entry > 0)) return null;
-    const p = open(entry, b.atr[i]);
-    let left = 1, got = 0, hi = entry;
-    const done = (px, j) => finish(b, entry, got + left * px, hi, i, j, p.r / entry);
-    for (let j = i + 1; j < b.n; j++) {
-      if (j > i + 1 && b.toEarnings[j] === 0 && thinCushion(b, j - 1, entry)) { const q = left * RULES.earningsCut; got += q * b.o[j]; left -= q; }
+  // i일 종가에 결정해 다음날 시가부터 규칙대로 사고판 기록. parts = 차례대로 살 몫, [1]이면 한 번에. end = 다 판 날(아직이면 0)
+  function walk(b, i, parts = [1]) {
+    const first = b.o[i + 1], from = i + 1;
+    if (!(b.atr[i] > 0) || !(first > 0)) return null;
+    const p = open(first, b.atr[i], { split: parts.length > 1 }), w = { p, buys: [], left: 0, paid: 0, got: 0, peak: 0, end: 0 };
+    const buy = j => { const part = parts[w.buys.length]; w.buys.push({ i: j, px: b.o[j], part }); w.left += part; w.paid += part * b.o[j]; if (w.buys.length > 1) rebase(p, w.paid / add(w.buys, x => x.part)); };
+    const sell = (px, part = 1) => { const q = w.left * part; w.got += q * px; w.left -= q; };
+    buy(from);
+    for (let j = from; j < b.n; j++) {
+      while (w.buys.length < parts.length && stepDue(b, j - 1, from, p, w.buys.length)) buy(j);
+      if (j > from && b.toEarnings[j] === 0 && thinCushion(b, j - 1, p.entry)) sell(b.o[j], RULES.earningsCut);
       const ev = step(p, b.o[j], b.h[j], b.l[j], b.c[j], b.atr[j]);
-      if (ev.emergency != null) return done(ev.emergency, j);
-      if (ev.target != null) { const q = left * RULES.targetPart; got += q * ev.target; left -= q; }
-      hi = Math.max(hi, b.h[j]);
-      if (ev.exit) return j + 1 < b.n ? done(b.o[j + 1], j + 1) : null;
+      if (ev.emergency != null) { sell(ev.emergency); w.end = j; break; }
+      if (ev.target != null) sell(ev.target, RULES.targetPart);
+      w.peak = Math.max(w.peak, b.h[j] / p.entry - 1);
+      if (ev.exit) { if (j + 1 < b.n) { sell(b.o[j + 1]); w.end = j + 1; } break; }
     }
-    return null; // 아직 끝나지 않은 거래
+    return w;
   }
+  // 거래 하나의 결과. 아직 끝나지 않았으면 null. ret은 준비한 돈(다 살 계획이던 돈) 대비라서, 나눠 사다 만 돈은 0%로 친다
+  function tradeFrom(b, i, parts) {
+    const w = walk(b, i, parts);
+    return w && w.end ? finish(b, { ...w, first: w.p.first, avg: w.p.entry, i, j: w.end, risk: (w.buys[0].part < 1 ? SPLIT_LOSS : RULES.stopATR) * w.p.atr / w.p.first }) : null;
+  }
+  const splitFrom = (b, i) => tradeFrom(b, i, SPLIT.parts);
 
   // 비교용: 예전 화면이 안내하던 규칙 (−8% 손절, +15% 절반 익절, 고점 −10%)
   function legacyTradeFrom(b, i) {
@@ -438,25 +515,24 @@
     for (let j = i + 1; j + 1 < b.n; j++) {
       hi = Math.max(hi, b.h[j]);
       const c = b.c[j], trail = hi * 0.9;
-      if (c <= entry * 0.92 || (trail > entry && c <= trail)) return finish(b, entry, got + left * b.o[j + 1], hi, i, j + 1);
+      if (c <= entry * 0.92 || (trail > entry && c <= trail)) return finish(b, { first: entry, avg: entry, paid: entry, got: got + left * b.o[j + 1], peak: hi / entry - 1, i, j: j + 1 });
       if (left === 1 && c >= entry * 1.15) { left = 0.5; got = 0.5 * b.o[j + 1]; }
     }
     return null;
   }
 
-  function finish(b, entry, proceeds, hi, i, j, risk = null) {
-    const ret = (proceeds * (1 - RULES.fee) - entry * (1 + RULES.fee)) / entry;
+  function finish(b, { first, avg, paid, got, peak, i, j, risk = null }) {
+    const ret = (got * (1 - RULES.fee) - paid * (1 + RULES.fee)) / first;
     const after = b.c.slice(j, j + 20);
     return {
-      buy: b.d[i + 1], sell: b.d[j], days: j - i, ret, risk,   // risk = 첫 손절폭(매수가 대비)
-      peak: hi / entry - 1,
+      buy: b.d[i + 1], sell: b.d[j], days: j - i, ret, risk, peak,   // risk = 틀렸을 때 잃기로 한 폭, peak = 가장 많이 벌었던 순간 (둘 다 매수가 대비)
       // 손실로 판 뒤 20거래일 안에 매수가를 회복했나 (기간이 모자라면 판단 보류)
-      regret: ret < 0 && after.length === 20 ? Math.max(...after) >= entry : null,
+      regret: ret < 0 && after.length === 20 ? Math.max(...after) >= avg : null,
     };
   }
 
-  // 최근 years년, 매일 샀다고 치고 파는 규칙만 비교
-  function replay(b, years, trade = tradeFrom) {
+  // 최근 years년, 매일 샀다고 치고 규칙끼리 비교
+  function replay(b, years, trade = splitFrom) {
     const i0 = startIndex(b, years), t = [];
     for (let i = i0; i < b.n - 1; i++) { const x = trade(b, i); if (x) t.push(x); }
     const share = (xs, f) => xs.length ? xs.filter(f).length / xs.length : null;
@@ -482,8 +558,13 @@
   // 계좌 하나를 규칙대로 굴린 일별 자산(시작 = 1)과 지금 열려 있는 거래
   function account(b, years, risk) {
     const i0 = startIndex(b, years);
-    let cash = 1, sh = 0, p = null, order = null, cur = null;
+    let cash = 1, sh = 0, p = null, order = null, cur = null, buys = [], all = 0;   // all = 다 샀을 때의 주식 수
     const eq = [], trades = [];
+    const buy = i => {
+      const part = SPLIT.parts[buys.length], cost = all * part * b.o[i];
+      sh += cost * (1 - RULES.fee) / b.o[i]; cash -= cost; buys.push({ part, px: b.o[i], i });
+      if (buys.length > 1) rebase(p, add(buys, x => x.part * x.px) / add(buys, x => x.part));
+    };
     const close = (px, i, why) => {
       cash += sh * px * (1 - RULES.fee); sh = 0; p = null;
       trades.push(Object.assign(cur, { sell: b.d[i], why, pnl: cash / cur.equity - 1 })); cur = null;
@@ -491,12 +572,13 @@
     for (let i = i0; i < b.n; i++) {
       if (order === "sell") close(b.o[i], i, "stop");
       else if (order) {
-        const e = b.o[i], w = Math.min(1, order.risk / (RULES.stopATR * order.atr / e));
-        p = open(e, order.atr);
+        const e = b.o[i];
+        p = open(e, order.atr, { split: true }); buys = []; all = Math.min(cash / e, cash * order.risk / (SPLIT_LOSS * order.atr));
         cur = { buy: b.d[i], entry: e, equity: cash };
-        sh = cash * w * (1 - RULES.fee) / e; cash -= cash * w;
-      } else if (p && b.toEarnings[i] === 0 && thinCushion(b, i - 1, p.entry)) {
-        const q = sh * RULES.earningsCut; cash += q * b.o[i] * (1 - RULES.fee); sh -= q;
+        buy(i);
+      } else if (p) {
+        while (buys.length < SPLIT.parts.length && stepDue(b, i - 1, buys[0].i, p, buys.length)) buy(i);
+        if (b.toEarnings[i] === 0 && thinCushion(b, i - 1, p.entry)) { const q = sh * RULES.earningsCut; cash += q * b.o[i] * (1 - RULES.fee); sh -= q; }
       }
       order = null;
       if (p) {
@@ -622,7 +704,7 @@
   const halfOf = q => Number.isInteger(q) ? Math.floor(q / 2) : partOf(q, 0.5);
 
   // h = 보유 내역, t = {type, b, live}, u = 3배 상품의 원래 주식. far = 파는 가격까지 남은 비율
-  // todo.kind: fix 수량 고치기 / date 매수일 넣기 / sell 전부 팔기 / late 지난 매도 신호 / touch 비상 주문 확인 / eve 실적 전 절반 / third 1/3 익절 / half 지수 절반 / refill 지수 다시 채우기
+  // todo.kind: fix 수량 고치기 / date 매수일 넣기 / sell 전부 팔기 / late 지난 매도 신호 / touch 비상 주문 확인 / eve 실적 전 절반 / add 2차·3차 사기 / third 1/3 익절 / half 지수 절반 / refill 지수 다시 채우기
   function check(h, t, u, now = new Date()) {
     const v = { h, t, left: +(h.qty - add(h.sold, s => s.qty)).toFixed(4) };
     if (!t || !t.b) return v;
@@ -644,18 +726,22 @@
     }
     if (t.type === "index") {
       v.s = indexState(b);
-      v.risk = v.left * v.px * RULES.indexStress;
+      v.adds = monthlyOf(b, h, v.s);
+      v.extra = add(v.adds, x => x.rest ? 0 : x.qty) * v.px * RULES.indexStress;   // 다음 달에 살 몫
+      v.risk = v.left * v.px * RULES.indexStress + v.extra;
       return todo(indexTodo(v));
     }
     // '오늘부터 새로 관리'를 고른 주식은 그날 종가에 다시 산 것으로 보고 손절선을 잡는다. 손익은 실제 매수가 그대로
     const k = b.d.indexOf(h.restart);
-    v.base = k < 0 ? h : { ...h, entry: b.c[k], date: shiftSession(h.restart, 1) };
+    v.base = k < 0 ? h : { ...h, entry: b.c[k], date: shiftSession(h.restart, 1), first: 0 };
     v.after = h.sold.filter(s => s.date > h.restart);
     v.size = v.left + add(v.after, s => s.qty);
     v.m = v.base.date ? manage(b, v.base) : null;
     if (!v.m) return todo({ kind: "date" });
+    v.adds = v.m.adds;
     v.end = v.got + v.left * v.m.stop - v.cost;        // 손절선에서 끝났을 때 손익
-    v.risk = v.m.signal ? 0 : v.left * Math.max(0, v.px - v.m.emergency);
+    v.extra = add(v.adds, x => x.qty * Math.max(0, Math.min(v.px, x.line) - v.m.emergency));   // 빠지는 길에 살 2차, 3차
+    v.risk = v.m.signal ? 0 : v.left * Math.max(0, v.px - v.m.emergency) + v.extra;
     v.far = v.m.signal ? null : Math.max(0, 1 - v.m.stop / v.px);
     return todo(stockTodo(v, now));
   }
@@ -665,11 +751,36 @@
     if (t.live && t.live.price <= m.emergency) return { kind: "touch", qty: left, price: m.emergency };
     // 다음 거래일 마감 뒤에 실적이 나온다. 쿠션이 얇으면 발표 전에 절반을 줄인다
     if (cut && b.toEarnings[last] === 1 && +now < nyTime(D, EARLY.has(D) ? 13 : 16) && h.eve !== D && h.date < D && h.restart < D && !h.sold.some(x => x.date === D) && thinCushion(b, last, m.entry)) return { kind: "eve", qty: cut, date: D };
-    if (m.targetHit && part && !after.length && !h.kept) return { kind: "third", qty: part, price: m.target, date: m.targetDate };
-    return null;
+    return addTodo(m.adds) || (m.targetHit && part && !after.length && !h.kept ? { kind: "third", qty: part, price: m.target, date: m.targetDate } : null);
   }
-  // 월말 판정이 바뀌었는데 아직 처리하지 않은 경우만
-  function indexTodo({ h, s, left }) {
+  // 두 칸을 한꺼번에 내려왔으면 같이 산다. isNew = 오늘 처음 알리는 것
+  function addTodo(adds) {
+    const due = adds.filter(x => x.due);
+    return due.length ? { kind: "add", qty: +add(due, x => x.qty).toFixed(4), steps: due.map(x => x.k), line: due[due.length - 1].line, isNew: due.some(x => x.isNew) } : null;
+  }
+  // 계좌에 맞는 한도(달러): one 한 종목이 틀렸을 때 잃는 돈, index 지수 하나에 넣는 돈, all 모든 주식이 한꺼번에 최악일 때 잃는 돈
+  const limitsOf = (account, risk) => ({ one: account * risk * 1.5, index: account * indexWeight(risk, true) * 1.2, all: account * risk * RULES.indexRiskMultiple });
+  // 한 종목을 (앞으로 살 몫까지 다 산 다음) 손절선에서 팔았을 때 잃는 돈
+  const stakeOf = (v, adds = v.adds) => v.m.r * v.size + add(adds, x => x.qty * (x.line - v.m.stop));
+  // 더 사면 한도를 넘는 나눠 사기는 쉰다. paused = "one" 그 종목만 너무 많아진다(더 안 살 테니 위험에서도 뺀다), "all" 계좌 전체가 한도를 넘었다
+  function hush(xs, lim) {
+    if (!lim || !(lim.all > 0)) return xs;
+    const adding = xs.filter(v => v.adds && v.adds.some(x => !x.rest)), rest = (v, why) => { v.paused = why; if (v.todo && v.todo.kind === "add") v.todo = null; };
+    for (const v of adding) if (v.s ? (v.left + add(v.adds, x => x.qty)) * v.px > lim.index : stakeOf(v) > lim.one) { rest(v, "one"); v.risk -= v.extra; }
+    if (add(xs, v => v.risk || 0) > lim.all) for (const v of adding) if (!v.paused) rest(v, "all");
+    return xs;
+  }
+  // 지수: 마지막으로 산 날부터 21거래일마다 한 번씩. 산 뒤에 월말 판정이 '절반만'으로 바뀌면 다시 좋아질 때까지 쉰다. on = 살 날
+  function monthlyOf(b, h, s) {
+    const since = h.last || h.date, last = b.d[b.n - 1], from = b.d.findIndex(d => d >= since), seen = !since || from < 0 ? 0 : b.n - from, rest = !s.full && s.since > h.date;
+    return (h.plan || []).map((qty, x) => ({ k: x + 2, qty })).filter(x => x.qty > 0).map((x, j) => {
+      const wait = MONTHLY * (j + 1) - seen;   // 앞으로 더 지나야 할 종가 수
+      return { ...x, on: ahead(seen ? last : since, Math.max(0, wait) + (seen ? 1 : 0)), rest, due: wait <= 0 && !rest, isNew: wait === 0 || s.since === last };
+    });
+  }
+  // 나눠 사는 중이면 다음 차례만, 아니면 월말 판정이 바뀌었는데 아직 처리하지 않은 경우만
+  function indexTodo({ h, s, left, adds }) {
+    if (adds.length) return addTodo(adds.slice(0, 1));
     if (!s.since || h.date > s.since || (h.done || "") >= s.since) return null;
     const sold = add(h.sold, x => x.qty), half = halfOf(left);
     if (!s.full && half && !h.sold.some(x => x.date > s.since)) return { kind: "half", qty: half };
@@ -723,7 +834,7 @@
   }
 
   return {
-    RULES, PROFILES, splitOf, closeOn, splitSince, thirdOf, halfOf, check, FORCE, force, worstDay, prepare, shape, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, BEST, LEVER, lever, goals, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, X3, x3Hold, x3Move, x3Need, x3Odds, isLondon, london, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    RULES, SPLIT, SPLIT_STOP, SPLIT_LOSS, MONTHLY, WAYS, SIGNALS, PROFILES, lineOf, splitQty, restOf, buyPlan, monthlyPlan, freshOdds, walk, splitFrom, splitOf, closeOn, splitSince, thirdOf, halfOf, check, limitsOf, stakeOf, hush, FORCE, force, worstDay, prepare, shape, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, FRESH_BACK_SPLIT, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, BEST, LEVER, lever, goals, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, X3, x3Hold, x3Move, x3Need, x3Odds, isLondon, london, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

@@ -36,7 +36,7 @@ function stamp(k, site, now = Date.now()) {
 // 아이폰(iOS 18.4부터)은 폰에서 계산에 실패해도 여기 적힌 글을 대신 보여준다. 옛 아이폰과 다른 브라우저는 sw.js가 읽는다
 const message = (site, data) => JSON.stringify({
   web_push: 8030, mutable: true,
-  notification: { title: "오늘 안내가 나왔어요", body: "팔 게 있는지 앱을 열어서 확인하세요.", navigate: site, lang: "ko", mutable: true, data },
+  notification: { title: "오늘 안내가 나왔어요", body: "할 일이 있는지 앱을 열어서 확인하세요.", navigate: site, lang: "ko", mutable: true, data },
 });
 
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));

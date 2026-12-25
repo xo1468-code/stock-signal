@@ -146,7 +146,12 @@ h1 { font-size: 17px; font-weight: 700; letter-spacing: -.02em }
 .sub .warn { font-size: inherit } .wide > .fig { font-size: clamp(28px, calc(100cqi / var(--n, 9)), 60px) }
 .card > .sub { display: block; margin-top: 4px; line-height: 1.42; text-wrap: pretty } .card > p { margin-top: 8px }
 .bento > .foot-note { flex-basis: 100%; font-size: 14px; color: var(--sub) }
-.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px } .trio span { font-size: 14px; color: var(--sub) } .trio b { display: block; font-size: clamp(24px, 9cqi, 48px); line-height: 1.2; letter-spacing: -.035em; font-variant-numeric: tabular-nums }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px } .trio span { font-size: 14px; color: var(--sub) } .trio b { display: block; color: var(--ink); font-size: clamp(24px, 9cqi, 48px); line-height: 1.2; letter-spacing: -.035em; font-variant-numeric: tabular-nums }
+.duo { display: grid; grid-template-columns: repeat(2, 82px) } .plan .rows { margin-top: 14px } .plan .rows > div { flex-wrap: wrap; row-gap: 2px } .plan .rows > div > :last-child { max-width: none } .plan .rows + .sub { margin-top: 0 }
+/* 나눠 사기 그림 */
+.art { max-width: 560px; margin: 22px auto 0; padding: 0 20px } .tile > div > .art { padding-bottom: 0 } .art svg { display: block; width: 100%; overflow: visible }
+.art path { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round } .art circle { fill: var(--ink); stroke: var(--tile); stroke-width: 2.5 } .art .goal { fill: var(--up) } .art text { font-size: 14px; fill: var(--sub) } .art .v { fill: var(--ink); font-weight: 700 }
+.art .ref { stroke: var(--sub); stroke-width: 1.5; stroke-dasharray: 5 5 } .art .stop { stroke: var(--risk) }
 .dots { margin: 14px 0 8px } .dots svg { display: block; overflow: visible } .dots path { fill: none; stroke-linecap: round } path.k-up { stroke: var(--up) } path.k-down { stroke: var(--down) } i.k-up { background: var(--up) } i.k-down { background: var(--down) }
 #etfCard label { font-size: 17px } #etfCard label small { display: block; font-size: 14px } #etfCard input { margin-top: 12px } #etfLine .fig { margin-top: 16px; font-size: 48px }
 .debt h2 { font-size: clamp(30px, 8.6vw, 56px); line-height: 1.14; letter-spacing: -.04em; text-wrap: balance } .debt { padding-block: 28px }

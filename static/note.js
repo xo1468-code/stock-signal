@@ -14,6 +14,7 @@
   const pct = (v, d = 1) => { const r = +(v * 100).toFixed(d); return sign(r) + commas(Math.abs(r), d) + PERCENT; };
   const share = (v, d = 1) => commas(v * 100, d) + PERCENT;
   const shares = v => commas(v, 2).replace(/\.?0+$/, "") + "주";
+  const nth = steps => steps.join("·") + "차";   // 나눠 사기의 차례. [2] → "2차", [2, 3] → "2·3차"
   // 받침에 맞는 조사: josa("애플", "이가") → "애플이", josa("테슬라", "은는") → "테슬라는". 숫자와 영어는 읽는 소리로 (나스닥100은, 스페이스X는)
   function josa(name, pair) {
     const c = String(name).trim().slice(-1), k = c.charCodeAt(0);
@@ -52,7 +53,7 @@
   }
   // 마지막 장이 언제였나. 막 끝난 장이면 "지난밤", 주말이나 휴장을 넘겼으면 날짜
   const night = (d, now = new Date()) => +now - nyTime(d, "16", "00") < 20 * 36e5 ? "지난밤" : stamp(d);
-  // 팔 수 있는 시간. 3배 상품은 런던, 나머지는 미국. head는 제목용, text는 문장용
+  // 사고팔 수 있는 시간. 3배 상품은 런던, 나머지는 미국. head는 제목용, text는 문장용
   function londonTime(now = new Date()) {
     const l = E.london(now), k = when(l.nextOpen, now), at = `오후 ${k.time}`;
     return l.open ? { open: true, head: "지금", at: "지금", text: "지금 런던장이 열려 있으니 바로" } : { head: k.date, at: `${k.date} ${at}`, text: `${k.date} ${at} 런던장이 열리면` };
@@ -75,14 +76,15 @@
   // ── 아침 알림 한 통 ────────────────────────────────────
   // 다른 앱은 가격이 움직일 때마다 울린다. 여기서는 할 일이 새로 생긴 날만 소리를 내고(loud), 나머지 날은 소리 없이 한 줄만 보낸다.
   // 잠긴 화면에 뜨는 글이라 금액과 수량은 적지 않는다
-  const FIRST = ["sell", "touch", "eve", "late", "third", "half", "refill", "fix", "date"];   // 급한 순서
-  const JOB = {   // [제목, 내용, 할 일이 여럿일 때의 한 줄]. at = 팔 수 있는 시간
+  const FIRST = ["sell", "touch", "eve", "late", "add", "third", "half", "refill", "fix", "date"];   // 급한 순서
+  const JOB = {   // [제목, 내용, 할 일이 여럿일 때의 한 줄]. at = 사고팔 수 있는 시간
     sell: (v, at) => [`${v.name}, ${at.head} 전부 파세요`, v.x ? `${at.text} 파세요. ${josa(v.u.name, "이가")} 산 뒤 가장 높았던 종가에서 ${share(1 - v.x.signal.close / v.x.top, 0)} 내려왔어요.`
       : v.m.signal.type === "emergency" ? `비상 주문 가격 ${usd(v.m.signal.line)}까지 떨어졌어요. 걸어둔 주문이 안 팔렸으면 ${at.text} 파세요.`
         : `${at.text} 파세요. 파는 가격 ${usd(v.m.signal.line)} 아래인 ${usd(v.m.signal.close)}로 마감했어요.`, `${v.name}, ${at.head} 전부 팔기`],
     touch: v => [`${v.name}, 비상 주문 확인하세요`, `장중에 ${usd(v.todo.price)} 아래로 내려왔어요. 걸어둔 주문이 팔렸는지 증권사 앱에서 보세요.`, `${v.name}, 비상 주문 확인`],
     eve: (v, at) => [`${v.name}, ${at.head} 절반만 파세요`, "이번 장이 끝나면 실적이 나와요. 지금 수익으로는 크게 빠질 때 못 버텨서, 절반만 들고 넘어가는 게 안전해요.", `${v.name}, ${at.head} 절반 팔기`],
     late: v => [`${v.name}, 파셨나요?`, `${stamp((v.x || v.m).signal.date)}에 파는 신호가 나왔어요. 팔았으면 기록하고, 아직이면 앱에서 확인하세요.`, `${v.name}, 팔았는지 기록하기`],
+    add: (v, at) => [`${v.name}, ${at.head} ${nth(v.todo.steps)}로 더 사세요`, `${v.s ? "지난번에 산 지 한 달이 지났어요. 하루이틀 늦어도 괜찮아요." : `정해둔 가격 ${usd(v.todo.line)} 아래인 ${usd(v.t.b.c[v.t.b.n - 1])}로 마감했어요.`} 몇 주인지는 앱에 있어요.`, `${v.name}, ${at.head} ${nth(v.todo.steps)}로 더 사기`],
     third: v => [`${v.name}, 1/3만 팔아 수익 챙기세요`, `목표 ${usd(v.todo.price)}에 닿았어요. 걸어둔 주문이 팔렸으면 기록만 하고, 나머지는 그대로 두세요.`, `${v.name}, 1/3만 팔기`],
     half: v => [`${v.name}, 절반만 파세요`, `월말 가격이 200일 평균 아래로 내려왔어요. 급하진 않아요. ${stamp(v.s.nextCheck)} 전까지만 하면 돼요.`, `${v.name}, 절반만 팔기`],
     refill: v => [`${v.name}, 팔았던 만큼 다시 사세요`, v.s.fear ? "시장의 공포가 심해요. 이럴 때 산 결과가 가장 좋았어요." : "월말 가격이 200일 평균 위로 올라왔어요.", `${v.name}, 팔았던 만큼 다시 사기`],
@@ -102,7 +104,7 @@
     const jobs = xs.filter(v => v.todo).sort((a, b) => FIRST.indexOf(a.todo.kind) - FIRST.indexOf(b.todo.kind));
     const root = v => v.u || v.t, last = v => root(v).b.d[root(v).b.n - 1];   // 3배 상품은 원래 주식으로 말한다
     // 하루짜리 할 일은 늘, 나머지는 처음 나온 날에만 소리를 낸다. 기록을 미뤘다고 매일 울리면 알림을 꺼버리게 된다
-    const loud = buy.length > 0 || jobs.some(v => ["sell", "touch", "eve"].includes(v.todo.kind) || [v.m && v.m.targetDate, v.s && v.s.since].includes(last(v)));
+    const loud = buy.length > 0 || jobs.some(v => ["sell", "touch", "eve"].includes(v.todo.kind) || v.todo.isNew || [v.m && v.m.targetDate, v.s && v.s.since].includes(last(v)));
     const said = [...jobs.map(v => JOB[v.todo.kind](v, v.t.type === "lever" ? londonTime(now) : sellTime(now))), ...buy];
     if (said.length > 1) return send(`오늘 할 일 ${said.length}가지`, said.map(s => "· " + s[2]).join("\n"), said.length, loud);
     if (said.length) return send(said[0][0], said[0][1], 1, loud);
@@ -127,5 +129,5 @@
     return send(ok.length > 1 ? `내 주식 ${ok.length}개, 그대로 두세요` : `${ok[0].name}, 그대로 두세요`, says.join(" "));
   }
 
-  return { commas, price, usd, sign, PERCENT, pct, share, shares, josa, stamp, day, ny, nyTime, market, when, night, londonTime, sellTime, why, make };
+  return { commas, price, usd, sign, PERCENT, pct, share, shares, nth, josa, stamp, day, ny, nyTime, market, when, night, londonTime, sellTime, why, make };
 });
