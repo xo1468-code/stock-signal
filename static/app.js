@@ -318,6 +318,8 @@
   const skin = (tile, c) => { tile.style.setProperty("--c", c.color); tile.classList.toggle("dark", !!c.dark); };
   const card = (name, fig, small = "", cls = "", attr = "") => { const tag = attr ? "button" : "div"; return `<${tag}${attr ? ` type="button" ${attr}` : ""} class="card ${cls}"><span class="lab">${name}</span><span class="fig" style="--n:${ems(fig)}">${fig}</span>${small ? `<span class="sub">${small}</span>` : ""}</${tag}>`; };
   const track = p => `<span class="odds ${whole(p) > 50 ? "win" : whole(p) < 50 ? "lose" : ""}" aria-hidden="true"><span class="track"><i style="width:${whole(p)}%"></i><i></i></span></span>`;
+  // 정해둔 만큼 오를 확률의 막대. 나머지는 '내린다'가 아니라 '거기까지는 못 간다'라서 파란색을 쓰지 않는다
+  const fill = p => `<span class="odds reach" aria-hidden="true"><span class="track"><i style="width:${whole(p)}%"></i><i></i></span></span>`;
   // 권할 게 없는 날: 리본 없이 문장만
   function blank(id, title, text) {
     skin($("#" + id).parentNode, { color: "#8e8e93" });
@@ -389,16 +391,19 @@
     g.beginPath(); g.arc(...z, 5, 0, 7); g.fillStyle = ink; g.fill();
   }
 
-  // 최상의 시나리오. 어디서나 같은 뜻이다: 100만원을 넣었을 때 상위 20%에 드는 결과
+  // 오르는 폭을 먼저 정하고(개별주 10%, 지수 5%) 확률을 종목마다 계산한다. 확률을 정해두면 어느 종목이든 같은 숫자가 나와서 근거가 없어 보인다
   const goalPrice = v => "$" + commas(v, v < 100 ? 2 : 0);
   const man = gain => `${commas(100 * (1 + gain), 0)}만원`;
-  const bestCard = (gain, when) => card("잘 풀리면", `100만원이 <span class="up">${man(gain)}</span>`, `${when} ${whole(E.BEST)}%`, "wide");
-  // 갖고 있는 주식: 한 달 안에 잘 풀렸을 때 내 수익. 팔 일이 있으면 말하지 않는다
+  const up10 = g => `${share(g.gain, 0)} 오를 확률`;
+  const bestCard = (name, gain, p, when, why = "") => card(name, `100만원이 <span class="up">${man(gain)}</span>`, `${fill(p)}<b>${when} ${whole(p)}%</b>${why ? `<br>${why}` : ""}`, "wide");
+  const basis = g => g.own == null ? "상장한 지 얼마 안 돼서, 최근 석 달 움직임으로만 계산했어요" : `지난 ${g.years}년 기록으로는 ${whole(g.own)}%, 요즘 움직임으로는 ${whole(g.now)}%. 그 중간이에요`;
+  const aimCard = g => bestCard(`${share(g.gain, 0)} 오르면`, g.gain, g.p, "한 달 안에 그럴 확률", basis(g));
+  // 갖고 있는 주식: 정해둔 만큼 더 올랐을 때 내 수익과 그 확률. 팔 일이 있으면 말하지 않는다
   function heldBest(v) {
-    const g = (!v.todo || v.todo.kind === "add") && !(v.m && v.m.signal) && v.t && v.t.b && E.goals(v.t.b, v.t.type);
+    const g = (!v.todo || v.todo.kind === "add") && !(v.m && v.m.signal) && v.t && v.t.b && E.reach(v.t.b, v.t.type);
     if (!g) return "";
-    const pl = v.pl + v.left * (g[2].price - v.px);
-    return `<p>잘 풀리면 한 달 안에 <b>${goalPrice(g[2].price)}</b>, ${pl < 0 ? "손실이" : "내 수익"} <b class="${tone(pl)}">${money(pl, true)}</b>${pl < 0 ? "까지 줄어요" : ""}. <span class="sub">이렇게 될 확률 ${whole(g[2].p)}%</span></p>`;
+    const pl = v.pl + v.left * (g.price - v.px);
+    return `<p>${share(g.gain, 0)} 더 올라 <b>${goalPrice(g.price)}</b>면 ${pl < 0 ? "손실이" : "내 수익"} <b class="${tone(pl)}">${money(pl, true)}</b>${pl < 0 ? "까지 줄어요" : ""}. <span class="sub">한 달 안에 그럴 확률 ${whole(g.p)}%</span></p>`;
   }
   function tightFor(t) {
     const z = plan(t, nowPrice(t)), r = riskNow();
@@ -554,7 +559,7 @@
   const MONTH = 20;
   function leverCard(v) {
     const { h, u, x, left } = v, b = u.b, bad = E.worstDay(b), now = b.c[b.n - 1], un = esc(u.name), sold = h.qty - left, far = 1 - x.stop / now;
-    const g = (E.goals(b, u.type) || [])[2], best = g && v.px * E.x3Move(b, 1 + g.gain, MONTH), pl = best && v.pl + left * (best - v.px);
+    const g = E.reach(b, u.type), best = g && v.px * E.x3Move(b, 1 + g.gain, MONTH), pl = best && v.pl + left * (best - v.px);
     const even = (v.cost - v.got) / left, need = v.pl < 0 && even > v.px ? E.x3Need(b, even / v.px, MONTH) : 0;
     const rows = [
       row(`${un} ${usd(x.stop)} <small>아래로 끝나면</small>`, "다음 런던장에서 전부 팔기", `이때 ${esc(h.ticker)} 가격은 약 ${usd(v.at(x.stop))}. ${un}가 산 뒤 가장 높았던 ${usd(x.top)}보다 10% 아래예요. 더 오르면 파는 가격도 올라가요`),
@@ -565,9 +570,9 @@
     ].join("");
     return pos(v, `${cardHead(v)}
       ${x.signal ? `<p class="warn">매도 신호가 나왔어요. '오늘' 탭 맨 위 안내를 확인하세요.</p>` : `<p class="hook">그대로 두세요</p>
-      ${best ? `<p>잘 풀리면 한 달 안에 <b>약 ${usd(best)}</b>, ${pl < 0 ? "손실이" : "내 수익"} <b class="${tone(pl)}">${money(pl, true)}</b>${pl < 0 ? "까지 줄어요" : ""}. <span class="sub">이렇게 될 확률 ${whole(g.p)}%</span></p>` : ""}
+      ${best ? `<p>${un}가 ${share(g.gain, 0)} 더 오르면 <b>약 ${usd(best)}</b>, ${pl < 0 ? "손실이" : "내 수익"} <b class="${tone(pl)}">${money(pl, true)}</b>${pl < 0 ? "까지 줄어요" : ""}. <span class="sub">한 달 안에 그럴 확률 ${whole(g.p)}%</span></p>` : ""}
       <p><b>${un}가 ${usd(x.stop)} 아래로 마감하면 전부 파세요.</b> <span class="sub">지금 ${usd(now)}, ${share(Math.max(0, far))} 남았어요.</span></p>${moveLine(v)}
-      ${need ? `<p class="sub">본전은 한 달 안에 ${un}가 약 ${usd(now * need)}(${pct(need - 1, 0)})까지 오를 때예요.${best && best < even ? " 한 달 안에는 쉽지 않아요." : ""}</p>` : ""}`}
+      ${need ? `<p class="sub">본전은 한 달 안에 ${un}가 약 ${usd(now * need)}(${pct(need - 1, 0)})까지 오를 때예요. 그럴 확률은 ${whole((E.reach(b, u.type, need - 1) || { p: 0 }).p)}%예요.</p>` : ""}`}
       ${heldOdds(v)}
       ${more("pos" + h.ticker + h.date, "그래프와 파는 계획 보기", `<p class="sub">${un} 주가와 파는 가격이에요.</p><div data-chart></div>
       <p class="line">지금 ${money(left * v.px)}어치가 ${un} 주식 <b>약 ${money(left * v.px * E.X3.times)}어치</b>처럼 움직여요.<br><span class="sub">${sold > 0 ? `${shares(sold)} 매도, ` : ""}${shares(left)} 보유 · 런던 마감 ${usd(v.px)}${h.restart ? ` · ${day(h.restart)}부터 새로 관리` : ""}${old(v.t)}</span></p>${wonLine(v.won)}
@@ -576,7 +581,7 @@
   }
   const leverWhy = u => { const young = u.b.n < 500, { hold, rule } = young ? E.X3.fresh : E.X3, r = (a, x, y) => `<div><span>${a}</span><span>${x}</span><b>${y}</b></div>`;
     return more("x3", "왜 10%에서 파나요?", `<p><b>오래 들수록 깎이는 상품이라서예요.</b> ${esc(u.name)}가 10% 빠졌다가 제자리로 와도 이 상품은 약 7% 손해예요.</p>
-      <div class="goals x3">${r("1년 동안", "버티면", "규칙대로")}${r("반토막 넘게 날 확률", whole(hold.half) + "%", whole(rule.half) + "%")}${r("이익일 확률", whole(hold.win) + "%", whole(rule.win) + "%")}${r("잘 풀리면", pct(hold.best, 0), pct(rule.best, 0))}</div>
+      <div class="goals x3">${r("1년 동안", "버티면", "규칙대로")}${r("반토막 넘게 날 확률", whole(hold.half) + "%", whole(rule.half) + "%")}${r("이익일 확률", whole(hold.win) + "%", whole(rule.win) + "%")}${r("가장 잘된 20%는", pct(hold.best, 0), pct(rule.best, 0))}</div>
       <p class="sub">이길 확률을 올려주는 규칙은 아니에요. 크게 잃는 걸 막아줘요. ${young ? `${esc(u.name)}는 상장한 지 얼마 안 돼서, 에어비앤비·코인베이스 같은 신규 상장주 20개로` : "2010년부터의 테슬라 시세로"} 3배 상품을 만들어 계산한 값이에요(비용 연 12% 가정). 실제 상품 기록과는 조금 달라요.</p>`); };
 
   const soon = t => t.b.profile.cushion > 0 && t.b.toEarnings[t.b.n - 1] > 0 && t.b.toEarnings[t.b.n - 1] <= 15;   // 실적 발표가 3주 안쪽
@@ -841,18 +846,18 @@
     if (!put($("#watch"), glue(DATA.list.map(watchAd).join("")))) return;
     DATA.list.forEach((t, k) => { if (t.b) shot($(`#watch > :nth-child(${k + 1}) .shot`), shotOf(t)); });
   }
-  const topGoal = t => toSell(t) ? null : (E.goals(t.b, t.type) || [])[2];
+  const topGoal = t => toSell(t) ? null : E.reach(t.b, t.type);
   function shotOf(t) {
     const g = topGoal(t);
-    return { line: E.shape(t.b), color: copyOf(t).color, ...(g ? { goal: g.price, ahead: 4, top: goalTop(goalPrice(g.price), `여기까지 오를 확률 ${whole(g.p)}%`) } : {}) };
+    return { line: E.shape(t.b), color: copyOf(t).color, ...(g ? { goal: g.price, ahead: 4, top: goalTop(goalPrice(g.price), `${up10(g)} ${whole(g.p)}%`) } : {}) };
   }
-  const shotLabel = (name, g) => `${name} 최근 반년 주가${g ? `, 잘 풀리면 ${goalPrice(g.price)}` : ""}`;
+  const shotLabel = (name, g) => `${name} 최근 반년 주가${g ? `, ${share(g.gain, 0)} 오르면 ${goalPrice(g.price)}` : ""}`;
   function watchAd(t) {
     if (!t.b) return `<article class="tile">${adTop({ name: t.name, ticker: t.ticker, line: "시세를 받지 못했어요." })}</article>`;
     const c = copyOf(t), [word, why, , easy] = rate(t), ch = change(t.b), g = topGoal(t), id = esc(t.ticker);
     return `<article class="tile${c.dark ? " dark" : ""}" style="--c:${c.color}">${adTop({
       name: t.name, ticker: t.ticker, mark: badge(word), say: c.say,
-      line: `지금 <b>${usd(t.b.c[t.b.n - 1])}</b> <span class="${tone(ch)}">${pct(ch)}</span>${g ? `<br>잘 풀리면 한 달 안에 <b>${goalPrice(g.price)}</b>` : ""}`,
+      line: `지금 <b>${usd(t.b.c[t.b.n - 1])}</b> <span class="${tone(ch)}">${pct(ch)}</span>${g ? `<br>한 달 안에 ${up10(g)} <b>${whole(g.p)}%</b>` : ""}`,
       note: `<p class="why">${esc(easy || why)}${old(t)}</p>`,
       acts: `<button type="button" class="primary" data-detail="${id}">더 알아보기</button>${canBuy(word) ? `<button type="button" class="link go" data-detail="${id}" data-at="s-buy">사는 방법</button>` : ""}`,
     })}${rateBar(t, "한 달 뒤 오를 확률")}${shotBox(shotLabel(t.name, g))}</article>`;
@@ -1083,12 +1088,12 @@
 
   // 최근 다섯 달 가격과 일목 구름, 그리고 오르면 닿을 목표 셋
   function hopeChart(el, t) {
-    const b = t.b, g = E.goals(b, t.type), a = Math.max(0, b.n - 105), n = b.n - a, end = n - 1 + 20, closes = b.c.slice(a), last = closes[n - 1];
+    const b = t.b, g = E.aims(t.type).map(x => E.reach(b, t.type, x)), a = Math.max(0, b.n - 105), n = b.n - a, end = n - 1 + 20, closes = b.c.slice(a), last = closes[n - 1];
     const band = E.cloud(b).slice(a, a + end + 1).map((v, i) => v && [i, ...v]).filter(Boolean);
     chart(el, {
       n, slots: end + 1, height: 220, gutter: 104, ...range([...closes, ...g.map(x => x.price)]),
       aria: `${t.name} 최근 다섯 달 가격과 한 달 목표 ${g.map(x => `${goalPrice(x.price)} 확률 ${whole(x.p)}%`).join(", ")}`,
-      labels: [...g.map((x, i) => ({ v: x.price, name: ["가까운", "보통", "최상"][i], text: goalPrice(x.price), cls: "l-hope" })), { v: last, name: "지금", text: goalPrice(last), cls: "l-price" }],
+      labels: [...g.map(x => ({ v: x.price, name: pct(x.gain, 0), text: goalPrice(x.price), cls: "l-hope" })), { v: last, name: "지금", text: goalPrice(last), cls: "l-price" }],
       ticks: [{ i: 0, text: month(b.d[a]) }, { i: end, text: "한 달 뒤", keep: true }],
       marks: (x, y) => { const lim = v => Math.min(196, Math.max(2, y(v)));
         return (band.length ? `<path class="cloud" d="${band.map(([i, , v], k) => `${k ? "L" : "M"}${x(i).toFixed(1)} ${lim(v).toFixed(1)}`).join("")}${band.slice().reverse().map(([i, v]) => `L${x(i).toFixed(1)} ${lim(v).toFixed(1)}`).join("")}Z"/>` : "")
@@ -1263,28 +1268,30 @@
 
   // ── 종목 하나의 제품 페이지: 광고, 한눈에, 주가, 어디까지, 사는 방법, 알아둘 점 ──
   function goalRows(t) {
-    const g = E.goals(t.b, t.type), far = E.goals(t.b, t.type, 60);
-    if (!g) return "";
-    const r = (name, x) => `<div><span>${name}</span><span><b>${goalPrice(x.price)}</b> <small class="up">${pct(x.gain, 0)}</small></span><b>${whole(x.p)}%</b></div>`;
-    return `<p>그 기간 안에 <b>한 번이라도</b> 그 가격까지 오를 확률이에요. 오르지 않을 수도 있어요.</p><div class="goals"><p class="sub">한 달 안에 여기까지 오를 확률</p>${r("잘 풀리면", g[2])}${r("보통이면", g[1])}${r("가까운 목표", g[0])}<p class="sub">석 달 안에 여기까지 오를 확률</p>${r("잘 풀리면", far[2])}${r("보통이면", far[1])}</div>`;
+    const [a, m, z] = E.aims(t.type), at = (x, days) => E.reach(t.b, t.type, x, days), mid = at(m);
+    if (!mid) return "";
+    const r = x => `<div><span>${share(x.gain, 0)} 오르면</span><b>${goalPrice(x.price)}</b><b>${whole(x.p)}%</b></div>`;
+    return `<p>그 기간 안에 <b>한 번이라도</b> 그만큼 오를 확률이에요. 종목마다 달라요.</p><div class="goals"><p class="sub">한 달 안에 오를 확률</p>${r(at(a))}${r(mid)}${r(at(z))}<p class="sub">석 달 안에 오를 확률</p>${r(at(m, 60))}${r(at(z, 60))}</div><p class="sub">${share(m, 0)}의 근거: ${basis(mid)}.</p>`;
   }
   function chartGood(t) {
     const xs = E.chartView(t.b), good = xs.filter(x => x.on), yet = xs.filter(x => !x.on);
     return good.length ? `<p class="chips" role="list" aria-label="차트에서 좋은 점">${good.map(x => `<span role="listitem">✓ ${x.name}</span>`).join("")}</p>${yet.length ? `<p class="sub">아직인 것: ${yet.map(x => x.name).join(", ")}</p>` : ""}` : "";
   }
-  const goalNote = () => more("goal", "목표는 어떻게 정했나요?", `<p>이 종목이 최근 석 달 동안 얼마나 크게 움직였는지로 계산해요. 많이 움직이는 종목일수록 목표도 멀어요.</p>
-    <p><b>실제로도 맞았어요.</b> 계산에 쓰지 않은 미국 대형주 492개로 확인해 보니 한 달 안에 '가까운 목표'는 71%, '보통이면'은 43%, '잘 풀리면'은 19%가 닿았어요. 석 달 목표도 70%, 42%, 17%로 비슷했어요.</p>
-    <p class="sub">목표마다 따로 잰 확률이라 다 더해도 100%가 아니에요. 한 번 올랐다가 다시 내려온 경우도 들어 있어요. 위의 ✓ 표시는 지금 차트 모습을 알려주는 것뿐이에요. 표시가 많다고 더 오르지는 않았어요.</p>`);
+  const goalNote = () => more("goal", "이 확률, 믿어도 되나요?", `<p>두 가지를 반씩 섞어요. 하나는 이 종목이 지난 10년 동안 실제로 그만큼 오른 비율, 하나는 최근 석 달 동안 얼마나 크게 움직였는지예요. 많이 움직이는 종목일수록 확률이 높아요.</p>
+    <p><b>실제와 맞춰봤어요.</b> 계산법을 정할 때 안 쓴 미국 대형주 492개의 2013~2018년 기록으로, 한 달 안에 10% 오를 확률을 확인했어요.</p>
+    <div class="rows">${[["예상", "실제"], [14, 12], [24, 23], [34, 34], [44, 43]].map(([x, y], k) => `<div><span>${k ? x + "%라고 했을 때" : x}</span><span>${k ? `<b>${y}%</b>` : y}</span></div>`).join("")}</div>
+    <p>석 달 확률은 조금 높게 나오는 편이에요. 같은 기록에서 10%는 평균 43%로 예상했고 실제는 39%였어요. 나스닥100과 S&amp;P500도 한 달 안에 5% 오를 확률을 평균 32%로 예상했고 실제는 27%였어요.</p>
+    <p class="sub">확률이 높은 종목은 크게 빠질 확률도 높은 편이에요. 한 번 올랐다가 다시 내려온 경우도 들어 있어요. 위의 ✓ 표시는 지금 차트 모습을 알려주는 것뿐이에요. 표시가 많다고 더 오르지는 않았어요.</p>`);
   const chapter = (id, title, sub, html) => `<section class="chap" id="${id}"><h3 class="ttl"><b>${title}</b> <span>${sub}</span></h3>${html}</section>`;
   // 3배 상품의 제품 페이지. 권하는 상품이 아니라서 짧게, 테슬라로 보라는 말부터
   function leverDetail(t) {
     const u = DATA.map.get(t.of), c = copyOf(t), b = t.b, ch = change(b), un = u ? esc(u.name) : "";
     if (!u || !u.b) return toast("시세를 받지 못했어요. 잠시 뒤 다시 눌러주세요");
-    const bad = E.worstDay(u.b), r = rate(u), ok = canBuy(r[0]), g = ok && (E.goals(u.b, u.type) || [])[2], gain = g && E.x3Move(u.b, 1 + g.gain, MONTH) - 1, odds = E.x3Odds(u.b), mine = !demo && views.find(v => v.h.ticker === t.ticker);
+    const bad = E.worstDay(u.b), r = rate(u), ok = canBuy(r[0]), g = ok && E.reach(u.b, u.type), gain = g && E.x3Move(u.b, 1 + g.gain, MONTH) - 1, odds = E.x3Odds(u.b), mine = !demo && views.find(v => v.h.ticker === t.ticker);
     openSheet(t.name, glue(`
       <div class="tile${c.dark ? " dark" : ""}" style="--c:${c.color}">${adTop({ name: t.name, ticker: t.ticker, mark: badge(ok ? ["짧게만", "b-half"] : HOLD), say: c.say,
         line: ok ? ["<b>며칠에서 몇 주만.</b>", `길게 믿는다면 ${un} 주식이 나아요.`] : ["<b>지금은 참으세요.</b>", `${un}: ${esc(r[3] || r[1])}.`] })}${shotBox(shotLabel(t.name))}</div>
-      <div class="bento">${g ? bestCard(gain, "한 달 안에 여기까지 오를 확률") : ""}
+      <div class="bento">${g ? bestCard(`${un}가 ${share(g.gain, 0)} 오르면`, gain, g.p, "한 달 안에 그럴 확률", basis(g)) : ""}
         ${card("한 달 뒤 오를 확률", `${whole(odds)}%`, `${track(odds)}내릴 확률 ${100 - whole(odds)}%`)}${card(`${un}가 하루 1% 움직이면`, "약 3%", "오를 때도 내릴 때도")}</div>
       ${chapter("s-chart", "주가.", `${usd(b.c[b.n - 1])} <span class="${tone(ch)}">${pct(ch)}</span>`, `<div data-chart></div><p class="sub">${day(b.d[b.n - 1])} 런던 마감 가격, 달러 기준</p>`)}
       ${forcePart(u)}
@@ -1298,18 +1305,18 @@
     const t = DATA.map.get(ticker), b = t.b, ch = change(b), isIndex = t.type === "index", c = copyOf(t);
     const start = t.live ? t.live.price : b.c[b.n - 1], px = usd(b.c[b.n - 1]);
     const [word, why, next, easy] = rate(t), drop = isIndex ? null : E.dropOdds(b), odds = E.upOdds(b, t.type), sell = toSell(t);
-    const g = topGoal(t), far = g && E.goals(b, t.type, 60)[2];
+    const g = topGoal(t), far = g && E.reach(b, t.type, undefined, 60);
     const hook = { [BUY[0]]: "지금 사도 돼요.", [HALF[0]]: "사도 되지만 평소의 절반만.", [HOLD[0]]: "지금은 참으세요." }[word[0]] || "";
     openSheet(t.name, glue(`
       <div class="tile${c.dark ? " dark" : ""}" style="--c:${c.color}">${adTop({ name: t.name, ticker, mark: badge(word), say: c.say, line: [hook ? `<b>${hook}</b>` : "", `${esc(easy || why)}${/[.!?]$/.test(easy || why) ? "" : "."}`] })}${shotBox(shotLabel(t.name, g))}</div>
-      <div class="bento">${g ? bestCard(g.gain, "한 달 안에 여기까지 오를 확률") : ""}
+      <div class="bento">${g ? aimCard(g) : ""}
         ${sell ? `<div class="card wide">${heldOdds(sell)}</div>` : card("한 달 뒤 오를 확률", `${whole(odds)}%`, `${track(odds)}내릴 확률 ${100 - whole(odds)}%`)}
-        ${far ? card("석 달 안에는", goalPrice(far.price), `여기까지 오를 확률 ${whole(far.p)}%`) : ""}
+        ${far ? card(`석 달 안에 ${up10(far)}`, `${whole(far.p)}%`, `${goalPrice(far.price)}까지`) : ""}
         ${drop == null ? "" : `<p class="foot-note">한 달 안에 10% 넘게 빠질 확률은 ${whole(drop)}%예요.</p>`}</div>
       ${chapter("s-chart", "주가.", `${px} <span class="${tone(ch)}">${pct(ch)}</span>`, `<p><b>${esc(why)}.</b>${next ? ` ${esc(next)}.` : ""}</p><div data-chart></div>
         <p class="sub">${day(b.d[b.n - 1])} 마감 가격${t.live ? `, 지금은 ${usd(t.live.price)}(${clock(t.live.at)})` : ""}. ${isIndex ? "점은 월말마다 확인한 결과예요. 초록은 200일 평균보다 높았던 달, 주황은 낮았던 달" : b.profile.gate ? "50일 평균보다 높을 때만 새로 사요" : "50일 평균은 참고만 하세요. 이 종목은 이걸로 살지 말지 정하지 않아요"}</p>`)}
       ${isIndex ? "" : forcePart(t)}
-      ${E.goals(b, t.type) ? chapter("s-goal", "어디까지 갈까.", "잘 풀렸을 때부터.", `<div data-hope></div>${goalRows(t)}${chartGood(t)}${goalNote()}`) : ""}
+      ${E.reach(b, t.type) ? chapter("s-goal", "얼마나 오를까.", "오를 폭마다 확률이 달라요.", `<div data-hope></div>${goalRows(t)}${chartGood(t)}${goalNote()}`) : ""}
       ${chapter("s-buy", "사는 방법.", isIndex ? "한 달에 한 번씩, 세 번." : "먼저 절반, 떨어지면 조금씩.", `${isIndex ? "" : earningsLine(t)}
         <form><label class="full" for="f-buy">살 가격 ($)<input id="f-buy" inputmode="decimal" autocomplete="off" value="${start.toFixed(2)}"></label></form>
         <div id="calc" aria-live="polite"></div>`)}
@@ -1416,7 +1423,7 @@
   const nowPrice = t => t.live ? t.live.price : t.b.c[t.b.n - 1];
   // 관심종목의 개별주와 후보 전부. 확률과 살 수 있는지(ok)만 있으면 되니 후보는 시세를 받지 않고도 비교한다
   function candidates() {
-    const mine = DATA.list.filter(t => t.b && t.type !== "index").map(t => ({ ticker: t.ticker, name: t.name, date: t.b.d[t.b.n - 1], odds: E.upOdds(t.b, t.type), drop: E.dropOdds(t.b), jump: E.jumpOdds(t.b), night: E.nightScore(t.b), next: t.b.earnings, goals: E.goals(t.b, t.type), far: E.goals(t.b, t.type, 60), ok: E.recommendable(t.b, t.type) }));
+    const mine = DATA.list.filter(t => t.b && t.type !== "index").map(t => ({ ticker: t.ticker, name: t.name, date: t.b.d[t.b.n - 1], odds: E.upOdds(t.b, t.type), drop: E.dropOdds(t.b), jump: E.jumpOdds(t.b), night: E.nightScore(t.b), next: t.b.earnings, aim: E.reach(t.b, t.type), aim3: E.reach(t.b, t.type, undefined, 60), ok: E.recommendable(t.b, t.type) }));
     const has = new Set(DATA.list.map(t => t.ticker));
     return [...mine, ...DATA.cands.filter(c => !has.has(c.ticker))].map(c => {
       const t = DATA.map.get(c.ticker);
@@ -1485,22 +1492,22 @@
     const t = DATA.map.get(x.ticker), b = t && t.b, c = copyOf(x), id = esc(x.ticker);
     if (!t) need([x.ticker]).then(more => more && renderMonth());
     const line = x.line || (b && E.shape(b)), last = b ? b.c[b.n - 1] : line && line[line.length - 1];
-    const g = (x.goals || (b && E.goals(b, t.type)) || [])[2], far = (x.far || (b && E.goals(b, t.type, 60)) || [])[2];
+    const g = big ? { gain: 0.2, price: last * 1.2, p: x.jump } : x.aim, far = x.aim3;   // 예전 형식의 요약을 받은 폰에서는 비어 있다
     // 한 종목은 한 번만 고른다. 이미 갖고 있으면 다음 순위를 권하지 않고, 나눠 사는 중이면 다음 차례만 말한다
     const held = demo ? 0 : sum(views.filter(v => v.h.ticker === x.ticker), v => v.left), tight = !!b && tightFor(t), aim = g && !tight ? g : null;
     const next = held && views.find(v => v.h.ticker === x.ticker && v.adds && v.adds.length && !v.paused), n = next && next.adds[0], turn = n && next.todo && next.todo.kind === "add" ? next.todo : null;
     skin($("#pick").parentNode, c);
     if (put($("#pick"), glue(adTop({
       name: x.name, ticker: x.ticker, mark: badge(turn ? turn.rate : held ? KEEP : tight ? HOLD : BUY), say: c.say,
-      line: turn ? ["이미 산 주식이에요.", `<b>${nth(turn.steps)}로 ${shares(turn.qty)} 더 살 차례예요.</b>`] : held ? ["이미 샀네요.", "<b>그대로 두세요.</b>"] : tight ? ["<b>오늘은 참으세요.</b>", "지금 가진 주식만으로도 위험이 꽉 찼어요."] : [last ? `지금 <b>${goalPrice(last)}</b>.` : "", g ? `잘 풀리면 한 달 안에 <b>${goalPrice(g.price)}</b>.` : ""],
+      line: turn ? ["이미 산 주식이에요.", `<b>${nth(turn.steps)}로 ${shares(turn.qty)} 더 살 차례예요.</b>`] : held ? ["이미 샀네요.", "<b>그대로 두세요.</b>"] : tight ? ["<b>오늘은 참으세요.</b>", "지금 가진 주식만으로도 위험이 꽉 찼어요."] : [last ? `지금 <b>${goalPrice(last)}</b>.` : "", g ? `한 달 안에 ${up10(g)} <b>${whole(g.p)}%</b>.` : ""],
       note: soonReport(x.next) ? `<p class="why">${lines([`${day(x.next)}에 실적 발표가 있어요.`, held ? "" : "보고 사도 늦지 않아요."])}</p>` : "",
       acts: learn(`data-find="${id}"`, held || tight ? "" : `<button type="button" class="link go" data-find="${id}" data-at="s-buy">사는 방법</button>`),
-    }) + shotBox(shotLabel(x.name, aim))))) shot($("#pick .shot"), { line, color: c.color, ...(aim ? { goal: aim.price, ahead: 4, top: goalTop(goalPrice(aim.price), `여기까지 오를 확률 ${whole(aim.p)}%`) } : {}) }, "pick");
+    }) + shotBox(shotLabel(x.name, aim))))) shot($("#pick .shot"), { line, color: c.color, ...(aim ? { goal: aim.price, ahead: 4, top: goalTop(goalPrice(aim.price), `${up10(aim)} ${whole(aim.p)}%`) } : {}) }, "pick");
     const z = b ? plan(t, nowPrice(t)) : null, fall = `10% 넘게 빠질 확률 ${whole(x.drop)}%`;
     put($("#pickMore"), glue([
-      g ? bestCard(g.gain, "한 달 안에 여기까지 오를 확률") : "",
-      big ? card("20% 넘게 오를 확률", `${whole(x.jump)}%`, "한 달 안에 한 번이라도") : card("한 달 뒤 오를 확률", `${whole(x.odds)}%`, `${track(x.odds)}내릴 확률 ${100 - whole(x.odds)}%`),
-      far ? card("석 달 안에는", goalPrice(far.price), `여기까지 오를 확률 ${whole(far.p)}%`) : "",
+      g ? big ? bestCard("20% 오르면", g.gain, g.p, "한 달 안에 그럴 확률", "살 수 있는 후보 중 이 확률이 가장 높아요") : aimCard(g) : "",
+      card("한 달 뒤 오를 확률", `${whole(x.odds)}%`, `${track(x.odds)}내릴 확률 ${100 - whole(x.odds)}%`),
+      far ? card(`석 달 안에 ${up10(far)}`, `${whole(far.p)}%`, `${goalPrice(far.price)}까지`) : "",
       held ? card("지금 가진 만큼", shares(held), turn ? `이번에 ${shares(turn.qty)}를 더 사세요` : n ? `${goalPrice(n.line)} 아래로 끝나면 ${shares(n.qty)} 더 살 차례예요` : "더 사지는 마세요") + card("10% 넘게 빠질 확률", `${whole(x.drop)}%`, "한 달 안에 한 번이라도")
         : tight ? card("오늘은", "0주", "더 사지 마세요") + card("10% 넘게 빠질 확률", `${whole(x.drop)}%`, "한 달 안에 한 번이라도")
         : z ? planCard(z, fall) : card("세 번에 나눠 사세요", "…", "계산하고 있어요", "wide"),
@@ -1549,7 +1556,7 @@
       $("#day").querySelectorAll("[data-etf]").forEach(b => { b.onclick = () => { etf = b.dataset.etf; fresh.add("day"); renderDay(); }; if (had === b.dataset.etf) b.focus({ preventScroll: true }); });
     }
     if (put($("#dayMore"), glue([
-      card("잘 풀리는 날이면", `100만원에 <span class="up">${won((x.best - CHEAP / 50) * 1e6)}</span>`, `샀을 때 하루에 이만큼 넘게 벌 확률 ${whole(E.BEST)}%, 수수료 빼고`, "wide"),
+      x.two == null ? "" : card("하루에 이만큼 넘게 번 날", `${whole(x.two)}%`, `${fill(x.two)}100만원으로 사서 <b class="up">2만원</b> 넘게 번 비율이에요. 수수료 빼고, ${x.since.slice(0, 4)}년부터 ${commas(x.n, 0)}번 기록`, "wide"),
       `<div class="card wide" id="etfCard"><label for="etfOpen">오늘 밤 시작가를 넣으면 매수 가격이 나와요<small>${seoul(w.open)}에 확인하세요</small></label><input id="etfOpen" type="number" inputmode="decimal" min="0" step="0.01" placeholder="예: ${x.close.toFixed(2)}"><div id="etfLine" aria-live="polite"></div></div>`,
       card("사기", `+${usd(x.step)}`, "시작가보다 이만큼 오르면 사요. 안 오르면 안 사요"),
       card("팔기", hour(w.buy), `${seoulDay(w.buy)} 마감 직전, 무조건`),
@@ -1562,7 +1569,7 @@
       if (!(o > 0)) { $("#etfLine").innerHTML = ""; return; }
       if (Math.abs(o / x.close - 1) > 0.5) { $("#etfLine").innerHTML = `<p class="warn">어제 끝난 가격(${usd(x.close)})과 너무 달라요. 다시 확인해 주세요.</p>`; return; }
       const line = o + +x.step.toFixed(2), qty = account ? Math.floor(account * cap / line) : 0;
-      $("#etfLine").innerHTML = glue(`<span class="fig" style="--n:4">${usd(line)}</span><p><b>이 가격까지 오르면 사세요${qty ? `. ${shares(qty)}까지` : ""}.</b> 이미 훌쩍 넘었으면 따라 사지 마세요.</p><p class="sub">잘 풀리는 날은 <b class="up">${usd(line * (1 + x.best))}</b> 위에서 끝나요.</p>`);
+      $("#etfLine").innerHTML = glue(`<span class="fig" style="--n:4">${usd(line)}</span><p><b>이 가격까지 오르면 사세요${qty ? `. ${shares(qty)}까지` : ""}.</b> 이미 훌쩍 넘었으면 따라 사지 마세요.</p>${x.two == null ? "" : `<p class="sub">산 날의 ${whole(x.two)}%는 <b class="up">${usd(line * (1.02 + E.FEE))}</b> 위에서 끝났어요.</p>`}`);
     };
     box.oninput = show; show();
   }
@@ -1599,7 +1606,8 @@
       acts: learn(`data-more="${wild ? "nightBig" : "night"}"`),
     }) + shotBox(`${x.name} 최근 반년 주가`)))) shot($("#day .shot"), { line: x.line || (b && E.shape(b)), color: c.color }, "day");
     put($("#dayMore"), glue([
-      x.night.best > CHEAP / 50 ? card("잘 풀리는 밤이면", `100만원에 <span class="up">${won((x.night.best - CHEAP / 50) * 1e6)}</span>`, `하룻밤에 이만큼 넘게 벌 확률 ${whole(E.BEST)}%, 수수료 빼고`, "wide") : "",
+      wild ? card("하룻밤에 3% 넘게 오른 밤", `${whole(x.night.up)}%`, `${fill(x.night.up)}지난 1년 기록이에요. 3% 넘게 내린 밤은 ${whole(x.night.down)}%`, "wide")
+        : x.night.one == null ? "" : card("하룻밤에 1만원 넘게 번 밤", `${whole(x.night.one)}%`, `${fill(x.night.one)}100만원으로 샀을 때, 수수료 빼고. 지난 1년 기록이에요`, "wide"),
       card("평균은", `<span class="${net > 0 ? "up" : "down"}">${won(net * 1e6)}</span>`, `100만원으로 한 번, 수수료 빼고${net > 0 && gain <= FULL / 50 ? `. <b class="warn">보통 계좌면 ${won((gain - FULL / 50) * 1e6)}</b>` : ""}`),
       card("재미로 소액만", qty ? shares(qty) : `계좌의 ${share(cap, 0)}`, "이보다 많이 사지 마세요"),
       skip ? "" : card("사기", hour(w.buy), `${seoulDay(w.buy)} 마감 직전`) + card("팔기", hour(w.sell), `${seoulDay(w.sell)} 시작하자마자`),
@@ -1624,12 +1632,12 @@
       name: q.name, ticker: `${q.ticker} · ETF`, say: c.say,
       line: bigYears ? ["애플, 엔비디아 같은", "기술 기업 <b>100곳</b>을 한 번에 사요."] : ["미국 대표 기업 <b>500곳</b>을 한 번에 사요.", "하나가 망해도 괜찮아요."],
       acts: learn('data-more="years"'),
-    }) + shotBox(`${q.name} 최근 10년과 3년 뒤`)))) shot($("#years .shot"), { line, color: c.color, goal: line && line[line.length - 1] * (1 + Y.best), ahead: 18, top: goalTop(pct(Y.best, 0), `3년 뒤 이만큼 넘게 오를 확률 ${whole(E.BEST)}%`) }, "years");
+    }) + shotBox(`${q.name} 최근 10년과 3년 뒤`)))) shot($("#years .shot"), { line, color: c.color, goal: line && line[line.length - 1] * 1.5, ahead: 18, top: goalTop("+50%", `3년 뒤 이만큼 넘게 오를 확률 ${whole(Y.jump)}%`) }, "years");
     put($("#yearsMore"), glue([
-      bestCard(Y.best, "3년 뒤 이만큼 넘게 불어날 확률"),
+      bestCard("50% 오르면", 0.5, Y.jump, "3년 뒤 이만큼 넘을 확률", "1999년부터 아무 날에나 샀을 때의 기록이에요"),
       card("3년 뒤 오를 확률", `${whole(Y.win)}%`, `${track(Y.win)}내릴 확률 ${100 - whole(Y.win)}%`),
       card("3년 뒤 평균", `<span class="up">${pct(Y.gain, 0)}</span>`, "아무 날에나 샀을 때"),
-      card("50% 넘게 오를 확률", `${whole(Y.jump)}%`, bigYears ? "두 번에 한 번은 그랬어요" : "3년 만에"),
+      card("30% 넘게 빠질 확률", `${whole(Y.drop)}%`, "3년 뒤에"),
       card("가장 나빴을 때", pct(-Y.worst, 0), bigYears ? "10년 넘게 버틸 돈으로만" : "3년 안에 안 쓸 돈으로만"),
       `<div class="card wide plan"><span class="lab">한 달에 한 번씩, 세 번에</span>${trio(E.monthlyPlan(3, nextDay()).map(x => ["1/3", x.k > 1 ? `${day(x.on)}쯤` : "오늘"]))}<p>확률은 한 번에 사도 같아요. 하필 제일 비싼 날 다 사는 일만 피해요.</p></div>`,
     ].join("")));

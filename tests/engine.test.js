@@ -445,12 +445,16 @@ test("오늘의 시장: 가장 중요한 한 가지만", () => {
   assert.equal(E.mood(null), null); assert.equal(E.mood({ qqq: [1], vix: [] }), null); assert.equal(E.mood({ qqq: [...flat, 130], vix: [15] }).key, "rise");   // S&P500이 없으면 나스닥100의 등락으로
 });
 
-test("목표 셋: 많이 흔들릴수록 멀고, 지수는 따로 잰다", () => {
-  const mk = s => { const c = [100]; for (let i = 1; i < 80; i++) c.push(c[i - 1] * (i % 2 ? 1 + s : 1 / (1 + s))); return { n: 80, c, o: c, h: c, l: c }; };
-  const calm = E.goals(mk(0.01)), wild = E.goals(mk(0.04)), last = mk(0.01).c[79];
-  assert.deepEqual(calm.map(x => x.p), [0.70, 0.45, 0.20]); assert.ok(calm[0].gain < calm[1].gain && calm[1].gain < calm[2].gain); assert.ok(wild[0].gain > calm[0].gain * 2);
-  const sd = Math.log(1.01) * Math.sqrt(60 / 59 * 20); near(calm[1].gain, Math.exp(0.392 * sd ** 0.75) - 1, 1e-9); near(calm[1].price, last * (1 + calm[1].gain), 1e-9); near(E.goals(mk(0.01), "index")[1].gain, Math.exp(0.769 * sd) - 1, 1e-9);
-  assert.equal(E.goals({ n: 60, c: Array(60).fill(1) }), null); assert.equal(E.goals({ n: 80, c: Array(80).fill(1) }), null);
+test("정해둔 만큼 오를 확률: 많이 흔들릴수록 높고, 폭이 크면 낮고, 기간이 길면 높다", () => {
+  const mk = (s, n = 80) => { const c = [100]; for (let i = 1; i < n; i++) c.push(c[i - 1] * (i % 2 ? 1 + s : 1 / (1 + s))); return { n, d: c.map(() => "2026-01-02"), c, o: c, h: c, l: c }; };
+  const calm = E.reach(mk(0.01), "stock"), wild = E.reach(mk(0.04), "stock"), last = mk(0.01).c[79];
+  assert.equal(calm.own, null); assert.equal(calm.p, calm.now); near(calm.price, last * 1.1, 1e-9); assert.ok(wild.p > calm.p * 2);
+  for (const type of ["stock", "index"]) { const ps = E.aims(type).map(x => E.reach(mk(0.03), type, x).p); assert.ok(ps[0] > ps[1] && ps[1] > ps[2]); assert.ok(E.reach(mk(0.03), type, undefined, 60).p > ps[1]); }
+  // 기록이 1년을 넘으면 실제로 그랬던 비율과 반씩: 2%씩 오르내리기만 한 종목은 10% 오른 적이 없다
+  const old = E.reach(mk(0.02, 400), "stock"); assert.equal(old.own, 0); near(old.p, old.now / 2, 1e-9);
+  const up = mk(0.02, 400); up.h = up.c.map(x => x * 1.2); assert.equal(E.reach(up, "stock").own, 1);
+  near(E.reach(mk(0.03, 400), "stock", 0.2).p, E.jumpOdds(mk(0.03, 400)), 1e-12);
+  assert.equal(E.reach({ n: 60, c: Array(60).fill(1) }, "stock"), null); assert.equal(E.reach({ n: 80, c: Array(80).fill(1) }, "stock"), null);
 });
 
 test("차트 보기: 꾸준히 오르면 모두 좋고, 꾸준히 내리면 하나도 없다", () => {
@@ -467,13 +471,10 @@ test("하루짜리 시간표: 서머타임, 일찍 닫는 날, 연휴", () => {
   assert.deepEqual(kst("2027-07-01"), ["2027-07-03T05:00", "2027-07-06T22:30"]);
 });
 
-test("잘 풀리면: 석 달 목표는 한 달보다 멀고, 하룻밤 최상은 250밤 중 50번이 넘은 값이다", () => {
+test("하룻밤에 수수료를 빼고 1% 넘게 번 밤의 비율을 센다", () => {
   const b = flat(300, Array.from({ length: 80 }, (_, i) => [100 + i % 3, 104, 98, 101 + i % 4]));
-  const near = E.goals(b, "stock"), far = E.goals(b, "stock", 60);
-  near.forEach((x, i) => { assert.ok(far[i].price > x.price && x.price > b.c[b.n - 1]); assert.equal(far[i].p, x.p); });
-  const r = Array.from({ length: 250 }, (_, k) => b.o[b.n - 1 - k] / b.c[b.n - 2 - k] - 1), top = E.nightScore(b).best;
-  assert.ok(r.filter(x => x > top).length <= 50 && r.filter(x => x >= top).length > 50);
-  assert.ok(E.YEARS3.best > E.YEARS3.gain && E.YEARS3_BIG.best > E.YEARS3_BIG.gain);
+  const r = Array.from({ length: 250 }, (_, k) => b.o[b.n - 1 - k] / b.c[b.n - 2 - k] - 1);
+  near(E.nightScore(b).one, r.filter(x => x > 0.01 + E.FEE).length / 250, 1e-12);
 });
 
 test("레버리지 하루 매매: 시가 + 전날 폭의 절반에 닿은 날만 사고 그날 종가에 판다", () => {
@@ -488,7 +489,7 @@ test("레버리지 하루 매매: 시가 + 전날 폭의 절반에 닿은 날만
 test("추천 후보 요약은 화면과 같은 엔진으로 계산하고 지수는 뺀다", () => {
   const { rank } = require("../rank.js"), up = flat(300, [[100, 102, 100, 101]]);
   const got = rank([{ ticker: "NVDA", name: "엔비디아", type: "stock", bars: raw(up) }, { ticker: "QQQ", name: "나스닥100", type: "index", bars: raw(up) }], null);
-  assert.deepEqual(got, [{ ticker: "NVDA", name: "엔비디아", type: "stock", date: up.d[up.n - 1], odds: E.upOdds(up, "stock"), drop: E.dropOdds(up), jump: E.jumpOdds(up), night: E.nightScore(up), next: null, goals: E.goals(up, "stock"), far: E.goals(up, "stock", 60), line: E.shape(up), ok: true }]);
+  assert.deepEqual(got, [{ ticker: "NVDA", name: "엔비디아", type: "stock", date: up.d[up.n - 1], odds: E.upOdds(up, "stock"), drop: E.dropOdds(up), jump: E.jumpOdds(up), night: E.nightScore(up), next: null, aim: E.reach(up, "stock"), aim3: E.reach(up, "stock", undefined, 60), line: E.shape(up), ok: true }]);
 });
 
 test("광고 사진용 주가 모양: 마지막 종가부터 5거래일씩 거슬러 올라가고, 새내기는 있는 만큼만 그린다", () => {

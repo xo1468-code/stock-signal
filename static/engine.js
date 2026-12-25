@@ -319,17 +319,23 @@
     return Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
   }
 
-  // ── 오르면 어디까지: 한 달 안에 한 번이라도 닿을 만한 가격 셋 ──
-  // 목표 = 지금 가격 × exp(k × 최근 60일 흔들림^p). 유명 종목 39개의 2017~2021년으로 정하고 2022년 이후로 확인했다(73, 49, 26% 닿음).
-  // 고를 때 안 쓴 미국 대형주 492개(2013~2018년)에서는 71, 43, 19%라서 확률은 낮은 쪽에 맞춰 70, 45, 20%로 적는다. 지수는 따로 잰 값
-  // 석 달(60거래일)도 같은 방법: 2022년 이후 71, 47, 25%, 낯선 492개 70, 42, 17%
-  const GOAL = { odds: [0.70, 0.45, 0.20], 20: { stock: { p: 0.75, k: [0.194, 0.392, 0.648] }, index: { p: 1, k: [0.439, 0.769, 1.189] } },
-    60: { stock: { p: 0.75, k: [0.261, 0.508, 0.814] }, index: { p: 1, k: [0.532, 0.859, 1.328] } } };
-  function goals(b, type, days = 20) {
+  // ── 정해둔 만큼 오를 확률: 지금 가격에서 gain만큼 위를 days 거래일 안에 한 번이라도 넘을 확률 ──
+  // 자기 최근 10년에서 그랬던 비율(own)과 최근 60거래일 흔들림으로 계산한 값(now)의 평균.
+  // 정할 때 안 쓴 미국 대형주 492개(2013~2018년)에서 '한 달 안에 10%'를 14%로 예상하면 실제 12%, 24%는 23%, 34%는 34%, 44%는 43%였다.
+  // 석 달은 조금 높게 나온다(평균 예상 43%, 실제 39%). 유명 종목은 2022년 이후 예상 40%, 실제 42%. 지수(1999년~)는 한 달 5%가 예상 32%, 실제 27%
+  const REACH = { stock: { p: 0.75, 20: [1.96, 1], 60: [1.52, 1] }, index: { p: 1, 20: [1.04, 1.2], 60: [0.882, 1.31] } };
+  const AIM = { stock: [0.05, 0.10, 0.20], index: [0.03, 0.05, 0.10] };   // 화면에 보여주는 폭. 가운데가 대표
+  const aims = type => AIM[type === "index" ? "index" : "stock"];
+  function reach(b, type, gain = aims(type)[1], days = 20) {
     if (b.n < 61) return null;
     const r = Array.from({ length: 60 }, (_, i) => Math.log(b.c[b.n - 1 - i] / b.c[b.n - 2 - i])), mean = r.reduce((s, x) => s + x, 0) / 60;
-    const sd = Math.sqrt(r.reduce((s, x) => s + (x - mean) ** 2, 0) / 59 * days), g = GOAL[days][type === "index" ? "index" : "stock"];
-    return sd > 0 ? g.k.map((k, i) => { const gain = Math.exp(k * sd ** g.p) - 1; return { gain, price: b.c[b.n - 1] * (1 + gain), p: GOAL.odds[i] }; }) : null;
+    const sd = Math.sqrt(r.reduce((s, x) => s + (x - mean) ** 2, 0) / 59 * days), m = REACH[type === "index" ? "index" : "stock"], [k, w] = m[days];
+    if (!(sd > 0)) return null;
+    const now = Math.min(1, 2 * below(-k * (Math.log(1 + gain) / sd ** m.p) ** w)), from = Math.max(0, b.n - days - 2520), n = b.n - days - from;
+    let own = null;
+    if (b.n >= 252 + days) { own = 0; for (let i = from; i < b.n - days; i++) for (let j = i + 1; j <= i + days; j++) if (b.h[j] >= b.c[i] * (1 + gain)) { own++; break; } own /= n; }
+    const jump = type !== "index" && gain === JUMP && days === 20 ? jumpOdds(b) : null;   // 고위험 고수익형을 고르는 확률과 같은 숫자를 쓴다
+    return { gain, price: b.c[b.n - 1] * (1 + gain), p: jump ?? (own == null ? now : (own + now) / 2), own, now, years: Math.round(n / 252) };
   }
   // 일목균형표 구름. 26일 앞까지 나오므로 길이가 n + 26이다
   function cloud(b) {
@@ -374,13 +380,12 @@
   // 고위험 고수익형: 최근 250밤 중 3% 넘게 오른 밤이 가장 많았던 종목. 2017년부터 2,260밤 동안 평균 +0.19%, 오른 날 53%,
   // 3% 넘게 오른 밤 10%, 3% 넘게 내린 밤 9%, 가장 나빴던 날 −21.4%. 최근 2년 반은 평균 +0.17%였다
   const NIGHT_BIG = { move: 0.03, min: 0.05, win: 0.53, gain: 0.0019, worst: 0.214, up: 0.10, down: 0.09 };
-  // 잘 풀리면 = 상위 20%에 드는 결과. 최근 250밤의 상위 20% 선은 다음 날에도 안전형 20%, 고위험 고수익형 19%가 넘었다
-  const BEST = 0.20;
+  const FEE = 0.0014;   // 수수료 싼 계좌로 한 번 사고팔 때
   function nightScore(b) {
     if (b.n < NIGHT.days + 1) return null;
     const r = Array.from({ length: NIGHT.days }, (_, k) => b.o[b.n - 1 - k] / b.c[b.n - 2 - k] - 1), mean = r.reduce((s, x) => s + x, 0) / r.length;
     const sd = Math.sqrt(r.reduce((s, x) => s + (x - mean) ** 2, 0) / (r.length - 1));
-    return sd > 0 ? { score: mean / sd, gain: NIGHT.gain[mean > NIGHT.lively ? 1 : 0], best: r.slice().sort((a, b) => b - a)[Math.floor(r.length * BEST)], up: r.filter(x => x >= NIGHT_BIG.move).length / r.length, down: r.filter(x => x <= -NIGHT_BIG.move).length / r.length } : null;
+    return sd > 0 ? { score: mean / sd, gain: NIGHT.gain[mean > NIGHT.lively ? 1 : 0], one: r.filter(x => x > 0.01 + FEE).length / r.length, up: r.filter(x => x >= NIGHT_BIG.move).length / r.length, down: r.filter(x => x <= -NIGHT_BIG.move).length / r.length } : null;
   }
   const pickNight = xs => xs.filter(x => x.free && x.night && x.night.score > 0).sort((a, b) => b.night.score - a.night.score)[0] || null;
   const pickNightBig = xs => xs.filter(x => x.free && x.night && x.night.up >= NIGHT_BIG.min).sort((a, b) => b.night.up - a.night.up)[0] || null;
@@ -396,8 +401,7 @@
       if (b.h[i] >= line) r.push(b.c[i] / line - 1);
     }
     if (r.length < LEVER.min) return null;
-    const s = r.slice().sort((x, y) => y - x);
-    return { n: r.length, often: r.length / (b.n - 1), since: b.d[0], avg: r.reduce((a, x) => a + x, 0) / r.length, win: r.filter(x => x > 0).length / r.length, best: s[Math.floor(r.length * BEST)], worst: -s[r.length - 1], step: LEVER.k * (b.h[b.n - 1] - b.l[b.n - 1]), close: b.c[b.n - 1], date: b.d[b.n - 1] };
+    return { n: r.length, often: r.length / (b.n - 1), since: b.d[0], avg: r.reduce((a, x) => a + x, 0) / r.length, win: r.filter(x => x > 0).length / r.length, two: r.filter(x => x > 0.02 + FEE).length / r.length, worst: -r.reduce((a, x) => Math.min(a, x), 1), step: LEVER.k * (b.h[b.n - 1] - b.l[b.n - 1]), close: b.c[b.n - 1], date: b.d[b.n - 1] };
   }
   // 13시에 일찍 닫는 날
   const EARLY = new Set(["2026-11-27", "2026-12-24", "2027-11-26", "2028-07-03", "2028-11-24"]);
@@ -415,8 +419,8 @@
 
   // 아무 날에나 사서 3년 둔 결과. 비교할 수 있게 둘 다 1999년 3월부터 잰다 (배당 포함). jump = 50% 넘게 오른 비율, drop = 30% 넘게 빠진 비율
   // 개별주는 지금까지 살아남은 회사만 남아 있어 3년 성적이 부풀려지므로 고르지 않는다
-  const YEARS3 = { win: 0.81, gain: 0.32, best: 0.57, worst: 0.43, jump: 0.28, drop: 0.04 };          // 안전형: S&P500(SPY)
-  const YEARS3_BIG = { win: 0.84, gain: 0.44, best: 0.80, worst: 0.79, jump: 0.53, drop: 0.08 };      // 고위험 고수익형: 나스닥100(QQQ)
+  const YEARS3 = { win: 0.81, gain: 0.32, worst: 0.43, jump: 0.28, drop: 0.04 };          // 안전형: S&P500(SPY)
+  const YEARS3_BIG = { win: 0.84, gain: 0.44, worst: 0.79, jump: 0.53, drop: 0.08 };      // 고위험 고수익형: 나스닥100(QQQ)
 
   // ── 오늘의 시장: 지금 상황에서 가장 중요한 한 가지 ──
   // 숫자는 S&P500을 1993년부터(공포, 급락, 급등, 최고가), 나스닥100을 1999년부터(200일 평균) 매일 그다음 날 산 결과.
@@ -835,6 +839,6 @@
 
   return {
     RULES, SPLIT, SPLIT_STOP, SPLIT_LOSS, MONTHLY, WAYS, SIGNALS, PROFILES, lineOf, splitQty, restOf, buyPlan, monthlyPlan, freshOdds, walk, splitFrom, splitOf, closeOn, splitSince, thirdOf, halfOf, check, limitsOf, stakeOf, hush, FORCE, force, worstDay, prepare, shape, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, FRESH_BACK_SPLIT, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, BEST, LEVER, lever, goals, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, X3, x3Hold, x3Move, x3Need, x3Odds, isLondon, london, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, FRESH_BACK_SPLIT, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, FEE, LEVER, lever, reach, aims, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, X3, x3Hold, x3Move, x3Need, x3Odds, isLondon, london, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });
