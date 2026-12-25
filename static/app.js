@@ -496,7 +496,7 @@
     const b = v.t && v.t.b, p = v.m ? E.positionOdds(v.paused ? { ...v.m, adds: [] } : v.m, v.px, b.atr[b.n - 1], v.left) : null;
     if (p == null) return "";
     // 새로 관리하는 주식은 기준가가 실제 매수가와 달라서 '이익'이라고 말할 수 없다
-    if (v.base !== v.h) return v.m.stage > 1 ? "" : oddsBar(p, "목표에 먼저 닿을 확률", "손절", "hold");
+    if (v.base !== v.h) return v.m.stage > 1 ? "" : oddsBar(p, "목표까지 오를 확률", "손절", "hold");
     return oddsBar(p, "이익으로 끝날 확률", v.m.stage > 1 ? "손실" : "손절", "hold");
   }
 
@@ -844,7 +844,7 @@
   const topGoal = t => toSell(t) ? null : (E.goals(t.b, t.type) || [])[2];
   function shotOf(t) {
     const g = topGoal(t);
-    return { line: E.shape(t.b), color: copyOf(t).color, ...(g ? { goal: g.price, ahead: 4, top: goalTop(goalPrice(g.price), `닿을 확률 ${whole(g.p)}%`) } : {}) };
+    return { line: E.shape(t.b), color: copyOf(t).color, ...(g ? { goal: g.price, ahead: 4, top: goalTop(goalPrice(g.price), `여기까지 오를 확률 ${whole(g.p)}%`) } : {}) };
   }
   const shotLabel = (name, g) => `${name} 최근 반년 주가${g ? `, 잘 풀리면 ${goalPrice(g.price)}` : ""}`;
   function watchAd(t) {
@@ -1266,7 +1266,7 @@
     const g = E.goals(t.b, t.type), far = E.goals(t.b, t.type, 60);
     if (!g) return "";
     const r = (name, x) => `<div><span>${name}</span><span><b>${goalPrice(x.price)}</b> <small class="up">${pct(x.gain, 0)}</small></span><b>${whole(x.p)}%</b></div>`;
-    return `<div class="goals"><p class="sub">한 달 안에 닿을 확률</p>${r("잘 풀리면", g[2])}${r("보통이면", g[1])}${r("가까운 목표", g[0])}<p class="sub">석 달 안에 닿을 확률</p>${r("잘 풀리면", far[2])}${r("보통이면", far[1])}</div>`;
+    return `<p>그 기간 안에 <b>한 번이라도</b> 그 가격까지 오를 확률이에요. 오르지 않을 수도 있어요.</p><div class="goals"><p class="sub">한 달 안에 여기까지 오를 확률</p>${r("잘 풀리면", g[2])}${r("보통이면", g[1])}${r("가까운 목표", g[0])}<p class="sub">석 달 안에 여기까지 오를 확률</p>${r("잘 풀리면", far[2])}${r("보통이면", far[1])}</div>`;
   }
   function chartGood(t) {
     const xs = E.chartView(t.b), good = xs.filter(x => x.on), yet = xs.filter(x => !x.on);
@@ -1479,7 +1479,7 @@
     choose("pickStyle", big ? "big" : "safe");
     const xs = candidates(), x = (big ? E.pickBig : E.pick)(xs);
     if (!demo && riskNow().over) return blank("pick", "오늘은 쉬어가요.", OVER);
-    if (!x && big && xs.some(c => c.ok)) return blank("pick", "오늘은 없어요.", ["크게 오를 만한 종목이 없는 날이에요.", "안정형을 보거나 쉬어도 돼요."]);
+    if (!x && big && xs.some(c => c.ok)) return blank("pick", "오늘은 없어요.", ["크게 오를 만한 종목이 없는 날이에요.", "안전형을 보거나 쉬어도 돼요."]);
     if (!x) return blank("pick", "오늘은 쉬어가요.", [`개별주 ${xs.length}개 중 지금 사도 되는 종목이 없어요.`, "이런 날은 새로 사지 않아도 돼요."]);
     // 이름과 목표는 요약에 다 있어서 바로 보여주고, 살 수량만 시세를 받은 뒤에 채운다
     const t = DATA.map.get(x.ticker), b = t && t.b, c = copyOf(x), id = esc(x.ticker);
@@ -1495,7 +1495,7 @@
       line: turn ? ["이미 산 주식이에요.", `<b>${nth(turn.steps)}로 ${shares(turn.qty)} 더 살 차례예요.</b>`] : held ? ["이미 샀네요.", "<b>그대로 두세요.</b>"] : tight ? ["<b>오늘은 참으세요.</b>", "지금 가진 주식만으로도 위험이 꽉 찼어요."] : [last ? `지금 <b>${goalPrice(last)}</b>.` : "", g ? `잘 풀리면 한 달 안에 <b>${goalPrice(g.price)}</b>.` : ""],
       note: soonReport(x.next) ? `<p class="why">${lines([`${day(x.next)}에 실적 발표가 있어요.`, held ? "" : "보고 사도 늦지 않아요."])}</p>` : "",
       acts: learn(`data-find="${id}"`, held || tight ? "" : `<button type="button" class="link go" data-find="${id}" data-at="s-buy">사는 방법</button>`),
-    }) + shotBox(shotLabel(x.name, aim))))) shot($("#pick .shot"), { line, color: c.color, ...(aim ? { goal: aim.price, ahead: 4, top: goalTop(goalPrice(aim.price), `닿을 확률 ${whole(aim.p)}%`) } : {}) }, "pick");
+    }) + shotBox(shotLabel(x.name, aim))))) shot($("#pick .shot"), { line, color: c.color, ...(aim ? { goal: aim.price, ahead: 4, top: goalTop(goalPrice(aim.price), `여기까지 오를 확률 ${whole(aim.p)}%`) } : {}) }, "pick");
     const z = b ? plan(t, nowPrice(t)) : null, fall = `10% 넘게 빠질 확률 ${whole(x.drop)}%`;
     put($("#pickMore"), glue([
       g ? bestCard(g.gain, "한 달 안에 여기까지 오를 확률") : "",
@@ -1611,7 +1611,7 @@
         <p>산다면 <b>${qty ? `${shares(qty)}까지</b> (계좌의 ${share(cap, 0)})` : `계좌의 ${share(cap, 0)}까지</b>`}. 가장 나빴던 날은 하룻밤에 ${share(N.worst, 0)} 빠졌어요.${days > 1 ? ` 이번에는 휴일이 끼어 ${days}일을 들고 있어야 해요.` : ""}</p>`)}
       ${chapter("s-avg", "얼마나 벌까.", "수수료가 관건이에요.", `${oddsBar(N.win, "팔 때 올라 있을 확률", "내릴 확률")}
         <p>100만원이면 평균 ${won(gain * 1e6)}인데, 수수료를 빼면 이래요.</p>${feeRows(gain)}`)}
-      ${chapter("s-why", "왜 이 종목일까.", wild ? "밤에 가장 크게 튀어서." : "밤사이 꾸준해서.", `${wild ? `<p>하룻밤에 3% 넘게 오른 적 ${whole(x.night.up)}%, 내린 적 ${whole(x.night.down)}%. 지난 1년 동안 하룻밤에 3% 넘게 오른 밤이 가장 많았던 종목이에요.</p><p>2017년부터 매일 이렇게 골랐더니 3% 넘게 오른 밤이 ${whole(N.up)}%, 내린 밤이 ${whole(N.down)}%였어요. 평균 이익은 안정형과 비슷한데 훨씬 크게 출렁여요.</p>` : "<p>지난 1년 동안 밤사이 등락이 가장 고르게 좋았던 종목이에요. 2017년부터 매일 이 방식으로 골랐을 때의 기록이고, 최근 2년 반은 이보다 나빴어요.</p>"}
+      ${chapter("s-why", "왜 이 종목일까.", wild ? "밤에 가장 크게 튀어서." : "밤사이 꾸준해서.", `${wild ? `<p>하룻밤에 3% 넘게 오른 적 ${whole(x.night.up)}%, 내린 적 ${whole(x.night.down)}%. 지난 1년 동안 하룻밤에 3% 넘게 오른 밤이 가장 많았던 종목이에요.</p><p>2017년부터 매일 이렇게 골랐더니 3% 넘게 오른 밤이 ${whole(N.up)}%, 내린 밤이 ${whole(N.down)}%였어요. 평균 이익은 안전형과 비슷한데 훨씬 크게 출렁여요.</p>` : "<p>지난 1년 동안 밤사이 등락이 가장 고르게 좋았던 종목이에요. 2017년부터 매일 이 방식으로 골랐을 때의 기록이고, 최근 2년 반은 이보다 나빴어요.</p>"}
         <p class="sub">${x.next ? `그사이 실적 발표가 있는 종목은 빼고 골랐어요. (이 종목의 다음 발표일 ${day(x.next)})` : "그사이 실적 발표가 있으면 크게 움직이니 증권사 앱에서 발표일을 보고, 겹치면 쉬세요."} 한 달 두고 볼 때의 평가와는 별개예요.</p>`)}`));
   }
 

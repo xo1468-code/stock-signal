@@ -399,7 +399,7 @@ test("크게 오를 확률: 20% 넘게 오른 비율과 최근 흔들림의 평�
   near(E.jumpOdds(bars(i => i === 200 ? 130 : 103)) - calm, 21 / 379 / 2 * 0.85, 1e-9);
 });
 
-test("큰 수익형 추천: 살 수 있는 종목 중 크게 오를 확률 1등, 15%가 안 되면 없음", () => {
+test("고위험 고수익형 추천: 살 수 있는 종목 중 크게 오를 확률 1등, 15%가 안 되면 없음", () => {
   const x = (name, jump, ok = true) => ({ name, odds: 0.55, jump, ok });
   assert.equal(E.pickBig([x("a", 0.2), x("b", 0.35), x("c", 0.5, false), x("d", null)]).name, "b");
   assert.equal(E.pickBig([x("a", 0.15)]).name, "a");
@@ -426,7 +426,7 @@ test("하루짜리는 밤사이 평균을 흔들림으로 나눈 값이 가장 �
   assert.equal(E.pickNight([x("a", -0.1), x("b", 0)]), null); assert.equal(E.pickNight([{ name: "옛 요약", free: true }]), null);
 });
 
-test("하루짜리 큰 수익형은 3% 넘게 오른 밤이 가장 많은 하나", () => {
+test("하루짜리 고위험 고수익형은 3% 넘게 오른 밤이 가장 많은 하나", () => {
   const n = 251, d = Array.from({ length: n }, (_, i) => new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10)), c = Array(n).fill(100), o = c.map((_, i) => i % 10 === 0 ? 104 : i % 10 === 1 ? 96 : 100);
   const s = E.nightScore({ n, d, o, h: o, l: o, c }); assert.deepEqual([s.up, s.down], [0.1, 0.1]);
   const x = (name, up, free = true) => ({ name, free, night: up == null ? null : { up, score: -1 } });
