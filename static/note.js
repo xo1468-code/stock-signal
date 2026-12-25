@@ -60,7 +60,7 @@
   }
   function sellTime(now = new Date()) {
     const k = market(now), w = when(k.nextOpen, now);
-    return k.open ? { open: true, head: "지금", at: "지금", text: "지금 미국장이 열려 있으니 바로" } : { head: w.day, at: `${w.day} ${w.time}`, text: `${w.day} ${w.time} 개장하면` };
+    return k.open ? { open: true, head: "지금", at: "지금", text: "지금 미국장이 열려 있으니 바로" } : { head: w.day, at: `${w.day} ${w.time}`, text: `${w.day} ${w.time} 장이 열리면` };
   }
 
   // ── 왜 움직였나, 한마디로 ────────────────────────────────
@@ -78,14 +78,14 @@
   // 잠긴 화면에 뜨는 글이라 금액과 수량은 적지 않는다
   const FIRST = ["sell", "touch", "eve", "late", "add", "third", "half", "refill", "fix", "date"];   // 급한 순서
   const JOB = {   // [제목, 내용, 할 일이 여럿일 때의 한 줄]. at = 사고팔 수 있는 시간
-    sell: (v, at) => [`${v.name}, ${at.head} 전부 파세요`, v.x ? `${at.text} 파세요. ${josa(v.u.name, "이가")} 산 뒤 가장 높았던 종가에서 ${share(1 - v.x.signal.close / v.x.top, 0)} 내려왔어요.`
+    sell: (v, at) => [`${v.name}, ${at.head} 전부 파세요`, v.x ? `${at.text} 파세요. ${josa(v.u.name, "이가")} 산 뒤 가장 높았던 가격보다 ${share(1 - v.x.signal.close / v.x.top, 0)} 내려왔어요.`
       : v.m.signal.type === "emergency" ? `비상 주문 가격 ${usd(v.m.signal.line)}까지 떨어졌어요. 걸어둔 주문이 안 팔렸으면 ${at.text} 파세요.`
         : `${at.text} 파세요. 파는 가격 ${usd(v.m.signal.line)} 아래인 ${usd(v.m.signal.close)}로 마감했어요.`, `${v.name}, ${at.head} 전부 팔기`],
-    touch: v => [`${v.name}, 비상 주문 확인하세요`, `장중에 ${usd(v.todo.price)} 아래로 내려왔어요. 걸어둔 주문이 팔렸는지 증권사 앱에서 보세요.`, `${v.name}, 비상 주문 확인`],
+    touch: v => [`${v.name}, 비상 주문 확인하세요`, `가격이 ${usd(v.todo.price)} 아래로 내려왔어요. 걸어둔 주문이 팔렸는지 증권사 앱에서 보세요.`, `${v.name}, 비상 주문 확인`],
     eve: (v, at) => [`${v.name}, ${at.head} 절반만 파세요`, "이번 장이 끝나면 실적이 나와요. 지금 수익으로는 크게 빠질 때 못 버텨서, 절반만 들고 넘어가는 게 안전해요.", `${v.name}, ${at.head} 절반 팔기`],
     late: v => [`${v.name}, 파셨나요?`, `${stamp((v.x || v.m).signal.date)}에 파는 신호가 나왔어요. 팔았으면 기록하고, 아직이면 앱에서 확인하세요.`, `${v.name}, 팔았는지 기록하기`],
     add: (v, at) => [`${v.name}, ${at.head} ${nth(v.todo.steps)}로 더 사세요`, `${v.s ? "지난번에 산 지 한 달이 지났어요. 하루이틀 늦어도 괜찮아요." : `정해둔 가격 ${usd(v.todo.line)} 아래인 ${usd(v.t.b.c[v.t.b.n - 1])}로 마감했어요.`} 몇 주인지는 앱에 있어요.`, `${v.name}, ${at.head} ${nth(v.todo.steps)}로 더 사기`],
-    third: v => [`${v.name}, 1/3만 팔아 수익 챙기세요`, `목표 ${usd(v.todo.price)}에 닿았어요. 걸어둔 주문이 팔렸으면 기록만 하고, 나머지는 그대로 두세요.`, `${v.name}, 1/3만 팔기`],
+    third: v => [`${v.name}, 1/3만 팔아 수익 챙기세요`, `목표 ${usd(v.todo.price)}까지 올랐어요. 걸어둔 주문이 팔렸으면 기록만 하고, 나머지는 그대로 두세요.`, `${v.name}, 1/3만 팔기`],
     half: v => [`${v.name}, 절반만 파세요`, `월말 가격이 200일 평균 아래로 내려왔어요. 급하진 않아요. ${stamp(v.s.nextCheck)} 전까지만 하면 돼요.`, `${v.name}, 절반만 팔기`],
     refill: v => [`${v.name}, 팔았던 만큼 다시 사세요`, v.s.fear ? "시장의 공포가 심해요. 이럴 때 산 결과가 가장 좋았어요." : "월말 가격이 200일 평균 위로 올라왔어요.", `${v.name}, 팔았던 만큼 다시 사기`],
     fix: v => [`${v.name}, 수량을 고쳐주세요`, "주식이 합쳐지거나 나뉘었어요. 증권사 앱에 나온 가격과 수량으로 바꿔야 파는 날을 알려드릴 수 있어요.", `${v.name}, 수량 고치기`],
@@ -96,7 +96,7 @@
   function crash(M) {
     const s = E.crisisState(M);
     if (!s || !s.stage || M.spy.slice(M.d.indexOf(s.peakDate), -1).some(c => c > 0 && c <= s.levels[s.stage - 1].price)) return [];
-    return [[`폭락이에요. 지금이 ${s.stage}차 매수예요`, `S&P500이 고점보다 ${share(s.down, 0)} 내려왔어요. 위기용 현금의 ${s.stage === 3 ? "전부" : `${s.stage}/3`}까지 S&P500 ETF로 사도 돼요. 빚은 내지 마세요.`, `S&P500, ${s.stage}차 위기 매수`]];
+    return [[`폭락이에요. 지금이 ${s.stage}차 매수예요`, `S&P500이 최고가보다 ${share(s.down, 0)} 내려왔어요. 위기용 현금의 ${s.stage === 3 ? "전부" : `${s.stage}/3`}까지 S&P500 ETF로 사도 돼요. 빚은 내지 마세요.`, `S&P500, ${s.stage}차 위기 매수`]];
   }
   // xs = E.check() 결과에 name을 붙인 것. 돌려주는 todo는 할 일 수, loud는 소리를 낼지
   function make(xs, { now = new Date(), market: M } = {}) {
@@ -109,7 +109,7 @@
     if (said.length > 1) return send(`오늘 할 일 ${said.length}가지`, said.map(s => "· " + s[2]).join("\n"), said.length, loud);
     if (said.length) return send(said[0][0], said[0][1], 1, loud);
 
-    if (!xs.length) { const s = E.crisisState(M); return send("오늘 안내가 나왔어요", `${s ? `S&P500은 고점보다 ${share(s.down)} 아래예요. ` : ""}내 주식을 넣어두면 파는 날을 알려드려요.`); }
+    if (!xs.length) { const s = E.crisisState(M); return send("오늘 안내가 나왔어요", `${s ? `S&P500은 최고가보다 ${share(s.down)} 아래예요. ` : ""}내 주식을 넣어두면 파는 날을 알려드려요.`); }
     // 할 일이 없는 날: 어떻게 움직였고, 곧 실적이 나오는지, 파는 가격까지 얼마나 남았는지 중 두 가지
     const ok = xs.filter(v => v.m || v.s || v.x), near = ok.filter(v => v.far != null).sort((a, b) => a.far - b.far)[0];
     if (!ok.length) return send("오늘 안내가 나왔어요", "시세를 받지 못한 주식이 있어요. 앱을 열어 확인하세요.");

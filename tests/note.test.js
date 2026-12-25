@@ -25,7 +25,7 @@ test("3배 상품: 원래 주식이 10% 내려와 마감한 다음 런던장에�
   const end = "2026-12-21", now = morning(end), u = stock("테슬라", "stock", end, [120, 107]), t = stock("테슬라 3배", "lever", end, [6, 4]);
   const v = view({ date: back(end, 5) }, t, u, now), n = say(v, now);
   assert.deepEqual([v.todo.kind, v.todo.qty, v.far], ["sell", 10, null]);
-  assert.deepEqual(n, { title: "테슬라 3배, 오늘 전부 파세요", body: "오늘 오후 5시 런던장이 열리면 파세요. 테슬라가 산 뒤 가장 높았던 종가에서 11% 내려왔어요.", todo: 1, loud: true });
+  assert.deepEqual(n, { title: "테슬라 3배, 오늘 전부 파세요", body: "오늘 오후 5시 런던장이 열리면 파세요. 테슬라가 산 뒤 가장 높았던 가격보다 11% 내려왔어요.", todo: 1, loud: true });
   const e2 = E.shiftSession(end, 1), late = view({ date: back(end, 5) }, stock("테슬라 3배", "lever", e2, [6, 4, 4]), stock("테슬라", "stock", e2, [120, 107, 109]), morning(e2));
   assert.equal(late.todo.kind, "late"); assert.deepEqual([say(late, morning(e2)).title, say(late, morning(e2)).loud], ["테슬라 3배, 파셨나요?", false]);   // 기록을 미뤘다고 매일 울리지 않는다
   assert.equal(E.check(hold({ date: end }), t, undefined, now).todo, undefined);   // 원래 주식 시세가 없으면 판단하지 않는다
@@ -39,7 +39,7 @@ test("3배 상품: 런던장이 쉬어서 아직 못 판 신호는 '지난 신�
 
 test("개별주: 손절, 비상, 실적 전날, 익절", () => {
   const end = "2026-12-21", now = morning(end), h = { date: back(end, 10) }, one = (tail, more, hh) => view({ ...h, ...hh }, stock("애플", "stock", end, tail, more), null, now);
-  let v = one([96.5]); assert.equal(v.todo.kind, "sell"); assert.match(say(v, now).title, /^애플, 오늘 밤 전부 파세요$/); assert.match(say(v, now).body, /^오늘 밤 11시 30분 개장하면 파세요\. 파는 가격 \$9\d\.\d\d 아래인 \$96\.50로 마감했어요\.$/);
+  let v = one([96.5]); assert.equal(v.todo.kind, "sell"); assert.match(say(v, now).title, /^애플, 오늘 밤 전부 파세요$/); assert.match(say(v, now).body, /^오늘 밤 11시 30분 장이 열리면 파세요\. 파는 가격 \$9\d\.\d\d 아래인 \$96\.50로 마감했어요\.$/);
   const r = bars(end, [99.8]); r.l[299] = 60; v = one([], { raw: r }); assert.deepEqual([v.todo.kind, v.m.signal.type], ["sell", "emergency"]); assert.match(say(v, now).body, /비상 주문 가격 .*까지 떨어졌어요\. 걸어둔 주문이 안 팔렸으면 오늘 밤/);
   v = one([], { live: { price: 60 } }); assert.equal(v.todo.kind, "touch"); assert.equal(say(v, now).loud, true);
   // 테슬라는 실적 다음 날 크게 움직여서, 수익이 얇으면 발표 전에 절반을 줄인다
@@ -87,9 +87,9 @@ test("할 일이 없는 날: 소리 없이 한 줄. 무엇이 어떻게 움직�
 
 test("위기 매수: 고점 뒤로 처음 −20, −30, −40%에 닿은 아침에만 소리를 낸다", () => {
   const end = "2026-12-21", now = morning(end), M = (...tail) => { const m = flat(end), n = m.spy.length; return { ...m, spy: m.spy.map((v, i) => i < n - tail.length ? 500 : tail[i - n + tail.length]) }; }, at = (...tail) => say([], now, M(...tail));
-  assert.deepEqual(at(395), { title: "폭락이에요. 지금이 1차 매수예요", body: "S&P500이 고점보다 21% 내려왔어요. 위기용 현금의 1/3까지 S&P500 ETF로 사도 돼요. 빚은 내지 마세요.", todo: 1, loud: true });
+  assert.deepEqual(at(395), { title: "폭락이에요. 지금이 1차 매수예요", body: "S&P500이 최고가보다 21% 내려왔어요. 위기용 현금의 1/3까지 S&P500 ETF로 사도 돼요. 빚은 내지 마세요.", todo: 1, loud: true });
   assert.equal(at(395, 405, 398).loud, false);   // 선 근처를 오르내린다고 또 울리지 않는다
-  assert.match(at(395, 340).title, /2차 매수/); assert.match(at(395, 340, 295).body, /위기용 현금의 전부까지/); assert.match(at(480).body, /^S&P500은 고점보다 4\.0% 아래예요\. 내 주식을 넣어두면/);
+  assert.match(at(395, 340).title, /2차 매수/); assert.match(at(395, 340, 295).body, /위기용 현금의 전부까지/); assert.match(at(480).body, /^S&P500은 최고가보다 4\.0% 아래예요\. 내 주식을 넣어두면/);
   const v = view({ date: back(end, 5) }, stock("테슬라 3배", "lever", end, [6, 4]), stock("테슬라", "stock", end, [120, 107]), now);
   assert.deepEqual(say(v, now, M(395)), { title: "오늘 할 일 2가지", body: "· 테슬라 3배, 오늘 전부 팔기\n· S&P500, 1차 위기 매수", todo: 2, loud: true });
   assert.equal(say([], now, null).body, "내 주식을 넣어두면 파는 날을 알려드려요.");   // 시장 시세를 못 받았을 때
