@@ -1,7 +1,7 @@
-/* 화면. 매매 계산은 engine.js, 글자와 시간은 note.js가 하고, 여기서는 보여주기와 이 기기에 저장하기만 한다. */
+/* 화면. 매매 계산은 engine.js, 강의 숫자는 study.js, 글자와 시간은 note.js가 하고, 여기서는 보여주기와 이 기기에 저장하기만 한다. */
 (() => {
   "use strict";
-  const E = window.Engine, { commas, price, usd, pct, share, shares, nth, sign, PERCENT, josa, market, when, night, londonTime, sellTime, why, make } = window.Note;
+  const E = window.Engine, L = window.Study, { commas, price, usd, pct, share, shares, nth, sign, PERCENT, josa, market, when, night, londonTime, sellTime, why, make } = window.Note;
   const RUN_URL = "https://github.com/xo1468-code/stock-signal/actions/workflows/update.yml";
   const LIST_URL = "https://github.com/xo1468-code/stock-signal/edit/main/watchlist.txt";
   const SECRET_URL = "https://github.com/xo1468-code/stock-signal/settings/secrets/actions";
@@ -248,8 +248,8 @@
     demo = !S.holdings.length;
     views = (demo ? samples() : S.holdings).map(look);
     if (!demo) E.hush(views, riskNow().lim);
-    renderHero(); renderMonth(); renderDay(); renderYears(); renderWays(); renderMarket();
-    renderStocks(); renderMine(); renderRisk(); renderClosed(); renderCrisis();
+    renderHero(); renderMonth(); renderDay(); renderYears(); renderMarket();
+    renderStocks(); renderMine(); renderRisk(); renderClosed(); renderStudy(); renderCrisis();
     renderRing();
     $("#feed").hidden = false;
     paintBar();
@@ -260,6 +260,10 @@
     const c = cfg(), account = inUsd(c), total = sum(views, v => v.risk || 0), limit = c.risk * E.RULES.indexRiskMultiple;
     return { c, account, total, limit, lim: E.limitsOf(account, c.risk), ratio: account ? total / account : 0, over: account > 0 && total / account > limit };
   }
+
+  // 할 일을 보고 바로 드는 물음. 누르면 그 강의가 열린다
+  const ASK = { sell: ["stop", "팔고 나서 오르면 어떡해요?"], late: ["stop", "안 팔고 버티면 안 돼요?"], third: ["take", "왜 다 안 팔아요?"], add: ["split", "떨어졌는데 왜 더 사요?"] };
+  const askWhy = (kind, m, x) => { const a = x ? kind === "sell" && ["triple", "왜 전부 팔아요?"] : m && ASK[kind]; return a ? `<p class="ask"><button type="button" class="link inline" data-lesson="${a[0]}">${a[1]}</button></p>` : ""; };
 
   // 맨 위: 언제 보면 되는지 한 줄. 할 일이 있거나 시장이 크게 흔들린 날에만 그 얘기가 광고보다 먼저 나온다
   function renderHero() {
@@ -276,9 +280,9 @@
     $("#say").hidden = !todos.length && !risk.over && !say;
     $("#say").classList.toggle("act", todos.length > 0 || risk.over);
     $("#headline").textContent = todos.length > 1 ? `오늘 할 일 ${todos.length}가지` : todos.length ? todos[0].todo.head : risk.over ? "계좌 위험이 한도를 넘었어요" : say ? say[0] : "";
-    put($("#todo"), glue(todos.map(({ todo, i }) => `<div class="todo">
+    put($("#todo"), glue(todos.map(({ todo, i, m, x }) => `<div class="todo">
       ${todos.length > 1 ? `<b>${esc(todo.head)}</b>` : ""}<p>${esc(todo.why)}</p>
-      ${demo ? "" : `<div class="acts"><button type="button" class="primary" data-act="${todo.act}" data-i="${i}" data-todo>${todo.label}</button>${todo.alt ? `<button type="button" data-act="${todo.alt[0]}" data-i="${i}">${todo.alt[1]}</button>` : ""}</div>`}</div>`).join("")
+      ${demo ? "" : `<div class="acts"><button type="button" class="primary" data-act="${todo.act}" data-i="${i}" data-todo>${todo.label}</button>${todo.alt ? `<button type="button" data-act="${todo.alt[0]}" data-i="${i}">${todo.alt[1]}</button>` : ""}</div>`}${askWhy(todo.kind, m, x)}</div>`).join("")
       + (risk.over ? `<div class="todo"><p>최악이면 ${money(risk.total)}, 계좌의 ${share(risk.ratio)}까지 줄 수 있어요. 한도는 ${share(risk.limit, 0)}예요.</p><div class="acts"><button type="button" data-go="riskSec">어느 종목을 줄일지 보기</button></div></div>` : "")
       + (say ? `<p><b>${say[1]}.</b> ${say[2]}</p><div class="acts"><button type="button" data-go="ch-market">시장 더 보기</button></div>` : "")));
     // 내 주식은 한 줄로만. 누르면 '내 주식' 탭으로 간다
@@ -1394,7 +1398,7 @@
   const nextDay = () => E.shiftSession(DATA.date, 1);   // 지금 화면을 보고 살 수 있는 가장 빠른 장
   // 사는 순서와 파는 가격을 한 칸에. 계좌 금액이 없으면 몇 주 대신 몫으로
   const trio = xs => `<div class="trio">${xs.map(([b, x]) => `<span><b>${b}</b>${x}</span>`).join("")}</div>`;
-  const whyWays = `<button type="button" class="link inline" data-more="ways">왜 나눠 사요?</button>`;
+  const whyWays = `<button type="button" class="link inline" data-lesson="split">왜 나눠 사요?</button>`;
   function planCard(z, small) {
     const own = z.mine && z.account > 0, split = !own || z.split, fall = k => `${goalPrice(E.lineOf(z.pos.first, z.pos.atr, k))} 아래로 끝나면`;
     const stop = split && !own ? E.lineOf(z.pos.first, z.pos.atr, 3) : z.pos.stop;
@@ -1641,46 +1645,387 @@
         <p>${bigYears ? "가장 나빴던 건 2000년 닷컴 거품 꼭대기에서 산 경우예요. 본전까지 15년 걸렸어요." : `가장 나빴을 때는 3년 뒤에도 ${pct(-Y.worst, 0)}였어요.`}</p>
         <p class="sub">둘 다 1999년부터 아무 날에나 샀을 때고, 배당을 포함했어요. 개별주는 일부러 안 골랐어요. 망한 회사는 기록에서 빠져서, 3년 성적이 실제보다 좋아 보이거든요. '종목' 탭의 나스닥100 평가는 한 달 기준이라 여기와 다를 수 있어요.</p>`)}`));
   }
-  // ── 투자 기법: 기록에서 이익으로 끝난 적이 가장 많았던 사는 방법 하나 ──
-  const wayBars = () => [["떨어지면 나눠 사기", "split"], ["한 번에 다 사기", "once"], ["날짜를 정해 나눠 사기", "dates"], ["오를 때 더 사기", "rising"]]
-    .map(([name, k]) => `<div class="pair"><p>${name}</p><div><i class="${k === "split" ? "b-new" : "b-old"}" style="width:${E.WAYS[k] * 125}%"></i>${whole(E.WAYS[k])}%</div></div>`).join("");
-  // 가격은 예시지만 칸 사이 간격, 평균 가격, 목표, 파는 가격은 실제 규칙의 비율 그대로다 (세로 26 = ATR 하나). 점의 넓이는 산 수량이다
-  function waysArt() {
-    const Y = v => 92 - v * 26, avg = E.SPLIT_LOSS - E.SPLIT_STOP, goal = avg + E.SPLIT_LOSS * E.RULES.targetR, buys = [[58, 0], [128, -E.SPLIT.gap], [200, -2 * E.SPLIT.gap]];
-    const pts = [[0, -.2], [24, .6], buys[0], [90, .8], buys[1], [152, -.8], buys[2], [238, -.9], [258, -1.3], [338, goal]];   // 오르내림의 꼭짓점만 적고 사이는 부드럽게 잇는다
-    const path = pts.map(([x, v], i) => { if (!i) return `M${x} ${Y(v)}`; const [a, u] = pts[i - 1], m = (a + x) / 2; return `C${m} ${Y(u)} ${m} ${Y(v)} ${x} ${Y(v)}`; }).join("");
-    const t = (x, y, text, at = "middle", cls = "") => `<text x="${x}" y="${y}" text-anchor="${at}" class="${cls}">${text}</text>`;
-    return `<figure class="art"><svg viewBox="0 0 360 232" role="img" aria-label="먼저 절반을 사고, 떨어질 때마다 4분의 1씩 두 번 더 사서 평균 가격을 낮춘 다음 이익을 보는 그림"><line class="ref stop" x1="0" x2="360" y1="${Y(-E.SPLIT_STOP)}" y2="${Y(-E.SPLIT_STOP)}"/><line class="ref" x1="${buys[2][0]}" x2="360" y1="${Y(avg)}" y2="${Y(avg)}"/>
-      <path d="${path}"/>${buys.map(([x, v], k) => `<circle cx="${x}" cy="${Y(v)}" r="${(12 * Math.sqrt(E.SPLIT.parts[k])).toFixed(1)}"/>${t(x, Y(v) + 25, `<tspan class="v">${k + 1}차</tspan> ${k ? "1/4" : "절반"}`)}`).join("")}
-      <circle class="goal" cx="338" cy="${Y(goal)}" r="6"/>${t(356, Y(goal) - 14, "이익", "end", "v")}${t(358, Y(avg) + 17, "평균 가격", "end")}${t(0, Y(-E.SPLIT_STOP) + 18, "여기 아래로 끝나면 전부 팔아요", "start")}</svg></figure>`;
+  const SHEETS = { lever: leverSheet, night: () => nightSheet(false), nightBig: () => nightSheet(true), years: yearsSheet };
+
+  // ── 전략 교육 ─────────────────────────────────────────
+  // 숫자와 계산은 study.js에 있다. 강의는 모두 같은 차례다: 그림과 한마디 → 직접 해보기 → 기록 → 이렇게 하세요 → 내 주식은? → 한 문제. 재는 방법은 맨 아래에 접어 둔다
+  let T = L.clean(null);   // { 들은 강의, 격언 답, 연습 기록 }. 이 기기에만 저장한다
+  function readStudy() { try { T = L.clean(JSON.parse(localStorage.getItem("study"))); } catch { T = L.clean(null); } }
+  function keepStudy() { try { localStorage.setItem("study", JSON.stringify(T)); } catch { /* 저장이 막힌 브라우저. 이번에만 기억한다 */ } renderStudy(); }
+  const lessonOf = key => L.LESSONS.find(l => l.key === key), noOf = key => L.LESSONS.indexOf(lessonOf(key)) + 1;
+  const WHY = {
+    sell: v => `${josa(v.name, "이가")} 팔 차례라서 골랐어요.`, lever: v => `${v.h.ticker}를 갖고 있어서 골랐어요.`, goal: v => `${josa(v.name, "이가")} 첫 목표에 가까워서 골랐어요.`,
+    big: v => `${josa(v.name, "이가")} 계좌에 비해 많아서 골랐어요.`, adds: v => `${josa(v.name, "을를")} 나눠 사는 중이라 골랐어요.`, weak: v => `${v.name} 차트가 약해 보여서 골랐어요.`,
+    next: (v, n) => n ? "이제 들을 차례예요." : "처음이면 이것부터 보세요.",
+  };
+  const nextLesson = () => L.suggest(demo ? [] : views, riskNow().lim, T.done);
+  function renderStudy() {
+    const all = L.LESSONS, n = all.filter(l => T.done[l.key]).length, now = nextLesson(), l = now && lessonOf(now.key), t = L.tally(T.plays);
+    skin($("#lesson").parentNode, { color: l ? l.color : "#8e8e93" });
+    put($("#lesson"), glue(l ? adTop({ name: l.name, ticker: `${noOf(l.key)}강`, say: l.hook, line: WHY[now.why](now.v, n), acts: `<button type="button" class="primary" data-lesson="${l.key}">강의 보기</button>` }) + ART[l.key]()
+      : adTop({ name: "7강을 다 들었어요", ticker: "심화 과정", say: "이제 연습할 차례예요.", line: "아래에서 다시 볼 수 있어요.", acts: `<button type="button" class="primary" data-practice>차트 연습하기</button>` })));
+    put($("#practice"), glue(adTop({ name: "어디로 갈까?", ticker: "진짜 지난 차트", say: "살지 말지 정하면, 석 달 뒤가 나와요.", line: t.n ? [`지금까지 <b>${t.n}판</b>.`, t.bought ? `산 ${t.bought}판 중 <b>${t.win}판</b>을 이겼어요.` : "아직 산 적이 없어요."] : "회사 이름도 날짜도 가렸어요.",
+      acts: `<button type="button" class="primary" data-practice>${t.n ? "이어서 하기" : "시작하기"}</button>` }) + hiddenArt()));
+    put($("#course"), glue(`<div class="card wide"><span class="lab">${n ? `${all.length}강 중 ${n}강을 들었어요` : "어디서부터 들어도 돼요"}</span><div class="prog" role="img" aria-label="${all.length}강 중 ${n}강을 들었어요">${all.map(x => `<i${T.done[x.key] ? ' class="on"' : ""}></i>`).join("")}</div></div>`
+      + all.map((x, k) => card(`${k + 1}강 ${x.name}${T.done[x.key] ? ' <i class="ok">✓</i><span class="sr">들었어요</span>' : ""}`, x.fig, x.small, k ? "" : "wide", `data-lesson="${x.key}"`)).join("")));
   }
-  function renderWays() {
-    skin($("#ways").parentNode, { color: "#8fa35a" });
-    if (!put($("#ways"), glue(adTop({ name: "나눠 사기", ticker: "개별주 살 때", say: "한 번에 다 사지 마세요.", line: ["먼저 절반만 사고,", "떨어지면 <b>조금씩 두 번</b> 더."], acts: learn('data-more="ways"') }) + waysArt()))) return;
-    put($("#waysMore"), glue(`<div class="card wide"><span class="lab">이익으로 끝난 비율</span>${wayBars()}<p class="sub">미국 주식 528개를 약 22만 번 샀을 때의 기록이에요</p></div>
-      ${card("예전 앱 방식보다", `${whole(E.WAYS.was)}% → ${whole(E.WAYS.split)}%`, "이익으로 끝난 비율")}${card("크게 잃을 때는", "5분의 1 덜", "예전 앱 방식보다")}`));
+
+  // ── 강의 그림. 숫자는 study.js의 기록 그대로다 ──
+  const word = (x, y, text, at = "middle", cls = "") => `<text x="${x}" y="${y}" text-anchor="${at}"${cls ? ` class="${cls}"` : ""}>${text}</text>`;
+  const smooth = pts => pts.map(([x, y], i) => { if (!i) return `M${x} ${y}`; const [a, u] = pts[i - 1], m = (a + x) / 2; return `C${m} ${u} ${m} ${y} ${x} ${y}`; }).join("");   // 꼭짓점 사이를 부드럽게 잇는다
+  const figure = (h, label, inner) => `<figure class="art"><svg viewBox="0 0 360 ${h}" role="img" aria-label="${label}">${inner}</svg></figure>`;
+  // 위로 번 것, 아래로 잃은 것을 나란히 세운 막대. xs = [이름, 위 값, 아래 값], k = 1%의 높이
+  const upDown = (xs, k, top, label) => { const base = top + 22, w = 74, h = base + Math.max(...xs.map(x => -x[2])) * 100 * k + 48;
+    return figure(h, label, xs.map(([name, up, down], i) => { const x = xs.length > 2 ? 60 + i * 120 : 105 + i * 150, a = up * 100 * k, d = -down * 100 * k;
+      return `<rect class="a-up" x="${x - w / 2}" y="${base - a}" width="${w}" height="${a}" rx="4"/><rect class="a-down" x="${x - w / 2}" y="${base + 2}" width="${w}" height="${d}" rx="4"/>${word(x, base - a - 9, pct(up, 0), "middle", "v")}${word(x, base + d + 20, pct(down, 0), "middle", "v")}${word(x, h - 4, name)}`; }).join("")); };
+  const ART = {
+    // 가격은 예시지만 칸 사이 간격, 평균 가격, 목표, 파는 가격은 실제 규칙의 비율 그대로다 (세로 26 = ATR 하나). 점의 넓이는 산 수량이다
+    split() {
+      const Y = v => 92 - v * 26, avg = E.SPLIT_LOSS - E.SPLIT_STOP, goal = avg + E.SPLIT_LOSS * E.RULES.targetR, buys = [[58, 0], [128, -E.SPLIT.gap], [200, -2 * E.SPLIT.gap]];
+      const pts = [[0, -.2], [24, .6], buys[0], [90, .8], buys[1], [152, -.8], buys[2], [238, -.9], [258, -1.3], [338, goal]].map(([x, v]) => [x, Y(v)]);
+      return figure(232, "먼저 절반을 사고, 떨어질 때마다 4분의 1씩 두 번 더 사서 평균 가격을 낮춘 다음 이익을 보는 그림", `<line class="ref stop" x1="0" x2="360" y1="${Y(-E.SPLIT_STOP)}" y2="${Y(-E.SPLIT_STOP)}"/><line class="ref" x1="${buys[2][0]}" x2="360" y1="${Y(avg)}" y2="${Y(avg)}"/>
+        <path d="${smooth(pts)}"/>${buys.map(([x, v], k) => `<circle cx="${x}" cy="${Y(v)}" r="${(12 * Math.sqrt(E.SPLIT.parts[k])).toFixed(1)}"/>${word(x, Y(v) + 25, `<tspan class="v">${k + 1}차</tspan> ${k ? "1/4" : "절반"}`)}`).join("")}
+        <circle class="goal" cx="338" cy="${Y(goal)}" r="6"/>${word(356, Y(goal) - 14, "이익", "end", "v")}${word(358, Y(avg) + 17, "평균 가격", "end")}${word(0, Y(-E.SPLIT_STOP) + 18, "여기 아래로 끝나면 전부 팔아요", "start")}`);
+    },
+    stop() {
+      return figure(214, "산 뒤 잠깐 빠졌다가 다시 오르는 주가. 가까운 가격에서는 팔려서 되돌아온 걸 놓치고, 먼 가격에서는 팔리지 않는다", `<line class="ref" x1="0" x2="360" y1="112" y2="112"/><line class="ref stop" x1="0" x2="360" y1="186" y2="186"/>
+        <path d="${smooth([[0, 84], [30, 66], [62, 76], [92, 58], [150, 134], [184, 118], [212, 138], [262, 72], [290, 84], [338, 26]])}"/><circle cx="62" cy="76" r="8"/><circle class="bad" cx="134" cy="112" r="8"/><circle class="goal" cx="338" cy="26" r="6"/>
+        ${word(56, 50, "산 가격")}${word(110, 104, "여기서 팔리고", "end", "v")}${word(350, 12, "되돌아와요", "end", "v")}${word(358, 106, "가까운 가격", "end")}${word(0, 206, "앱의 파는 가격. 움직이는 폭에 맞춰 멀리", "start")}`);
+    },
+    take() {
+      const k = 4.6, win = L.TRAP.goal * 100 * k, loss = -L.TRAP.loss * 100 * k;
+      return figure(204, "작은 이익 아홉 번과 큰 손해 한 번의 크기가 같은 그림", `${Array.from({ length: 9 }, (_, i) => `<rect class="a-up" x="${4 + i * 26}" y="${52 - win}" width="22" height="${win}" rx="3"/>`).join("")}<rect class="a-down" x="262" y="54" width="62" height="${loss}" rx="4"/>
+        <line class="base" x1="0" x2="360" y1="53" y2="53"/>${word(4, 26, "아홉 번 이기고", "start", "v")}${word(4, 76, `${pct(L.TRAP.goal, 0)}씩`, "start")}${word(250, 54 + loss / 2, "한 번 지면", "end", "v")}${word(250, 54 + loss / 2 + 20, pct(L.TRAP.loss, 0), "end")}`);
+    },
+    size: () => upDown([[0, "하나에 다"], [2, "넷으로 나눔"]].map(([i, name]) => [name, L.SIZES[i].year, L.SIZES[i].deep]), 3.6, 36, "한 종목에 다 넣으면 1년에 9퍼센트 벌고 가장 깊이 32퍼센트 빠졌고, 넷으로 나누면 8퍼센트 벌고 23퍼센트 빠졌다"),
+    chart() {
+      const bar = (y, name, v, cls) => `${word(0, y, name, "start")}<rect class="${cls}" x="0" y="${y + 9}" width="${v * 400}" height="16" rx="4"/>${word(v * 400 + 10, y + 22, whole(v) + "%", "start", "v")}`;
+      return figure(136, "신호가 다 좋을 때 산 주식은 한 달 뒤 53퍼센트, 다 나쁠 때 산 주식은 58퍼센트가 올랐다", bar(16, "신호가 다 좋을 때", L.BOTH.up[0], "a-up") + bar(74, "신호가 다 나쁠 때", L.BOTH.up[1], "a-mute") + `<line class="ref" x1="200" x2="200" y1="22" y2="118"/>${word(0, 134, "한 달 뒤 오른 비율", "start")}${word(200, 134, "반반")}`);
+    },
+    triple() {   // 원래 주식이 10% 내렸다가 돌아오기를 16번 한 그림. 1년 기록의 가운데 값과 비슷하다
+      const n = 16, X = i => 4 + i * 300 / (2 * n), Y = v => 148 - v * 1.3, zig = f => Array.from({ length: 2 * n + 1 }, (_, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(f(i)).toFixed(1)}`).join("");
+      return figure(134, "원래 주식은 오르내리다 제자리로 돌아왔는데 3배 상품은 3분의 1로 줄어든 그림", `<path class="p-mute" d="${zig(i => i % 2 ? 90 : 100)}"/><path class="p-down" d="${zig(i => L.bounce(Math.floor(i / 2)) * (i % 2 ? 0.7 : 1))}"/>
+        ${word(312, Y(100) + 5, "제자리", "start")}${word(312, Y(L.bounce(n)) - 4, "3배는", "start")}${word(312, Y(L.bounce(n)) + 15, pct(L.TRIPLES[4].same, 0), "start", "v")}`);
+    },
+    saying: () => figure(150, "O와 X", `<circle class="o" cx="106" cy="76" r="48"/><path class="x" d="M210 32L298 120M298 32L210 120"/>`),
+  };
+  // 오른쪽 절반을 가린 차트
+  const hiddenArt = () => figure(176, "오른쪽 절반을 가린 주가 그래프", `<rect class="veil" x="190" y="6" width="170" height="160" rx="18"/><path d="${smooth([[0, 128], [22, 116], [44, 134], [70, 96], [92, 108], [118, 70], [140, 88], [164, 62], [190, 80]])}"/><circle cx="190" cy="80" r="7"/><text class="q" x="275" y="112" text-anchor="middle">?</text>`);
+
+  // ── 강의에서 되풀이해 쓰는 조각 ──
+  const radios = (name, label, xs, on, cls = "") => `<fieldset class="choice ${cls}" data-pick="${name}"><legend class="sr">${label}</legend>${xs.map(([v, text]) => `<label><input type="radio" name="${name}" value="${esc(v)}"${String(v) === String(on) ? " checked" : ""}>${text}</label>`).join("")}</fieldset>`;
+  const out = `<div data-out aria-live="polite"></div>`;
+  const bars = xs => xs.map(([name, v, cls = "b-old"]) => `<div class="pair"><p>${name}</p><div><i class="${cls}" style="width:${(v * 86).toFixed(1)}%"></i>${whole(v)}%</div></div>`).join("");
+  const steps = xs => `<ol class="steps">${xs.map(([a, b]) => `<li><b>${a}</b><p>${b}</p></li>`).join("")}</ol>`;
+  const rowOf = (a, b, s = "") => `<div><span>${a}${s ? ` <small>${s}</small>` : ""}</span><span>${b}</span></div>`, duo = (a, b) => `<span class="duo"><span>${a}</span><span>${b}</span></span>`;
+  // 100만원으로 쳤을 때의 돈. 천원 단위까지만
+  const hundred = v => { const k = Math.round(Math.abs(v) * 1000), m = Math.floor(k / 10), c = k % 10; return k ? `${sign(v)}${m ? `${commas(m, 0)}만${c ? " " : ""}` : ""}${c ? `${c}천` : ""}원` : "0원"; };
+  // 보기로 쓰는 주식: 갖고 있는 것(3배 상품이면 원래 주식) 먼저, 모자라면 누구나 아는 것으로 채운다
+  const KNOWN = ["TSLA", "KO", "NVDA", "AAPL"];
+  const examples = () => [...new Set([...(demo ? [] : views).filter(v => v.m || v.x).map(v => (v.u || v.t).ticker), ...KNOWN])].map(t => DATA.map.get(t)).filter(t => t && t.b && t.b.n >= 60).slice(0, 4);
+
+  // 강의 = { line: 그림 위 한마디, body: 본문, wire(sheet): 직접 해보기를 움직이는 일, mine(v): 내 주식 한 줄 [값, 설명], how: 어떻게 쟀는지 }
+  const BOTH_SETS = "유명한 종목 39개(2018년부터)와 미국 대형주 489개(2013~2017년)를 약 22만 번 산 기록의 평균이에요. 규칙을 정할 때 안 쓴 기록이고 수수료도 뺐어요. 지금까지 살아남은 회사들이라 실제보다 조금 좋게 나와요.";
+  const LESSON = {
+    split: {
+      line: ["먼저 절반만 사고,", "떨어지면 <b>조금씩 두 번</b> 더."],
+      body: () => chapter("s-try", "직접 해보기.", "100만원어치를 산다면?", radios("fall", "산 다음 어떻게 됐나", [["up", "10%<br>오르면"], ["two", "4.5%<br>빠지면"], ["three", "9%<br>빠지면"]], "three") + out)
+        + chapter("s-rec", "기록.", "이익으로 끝난 적이 가장 많았어요.", `${bars([["떨어지면 나눠 사기", E.WAYS.split, "b-new"], ["한 번에 다 사기", E.WAYS.once], ["날짜를 정해 나눠 사기", E.WAYS.dates], ["오를 때 더 사기", E.WAYS.rising]])}<p><b>대신 바로 크게 오르는 주식에서는 덜 벌어요.</b> 안 떨어지면 절반만 산 채로 끝나거든요. 유명한 종목의 평균 수익은 한 번에 살 때 3.9%, 나눠 살 때 2.9%였어요.</p>
+          ${more("was", "예전 앱 방식과 비교하면?", `<div class="rows">${rowOf("유명한 종목 39개", E.WAYS.known.map(p => whole(p) + "%").join(" → "), "2018년부터")}${rowOf("미국 대형주 489개", E.WAYS.unseen.map(p => whole(p) + "%").join(" → "), "2013~2017년")}${rowOf("평균", `<b>${whole(E.WAYS.was)}% → ${whole(E.WAYS.split)}%</b>`)}${rowOf("크게 잃을 때", "<b>5분의 1 덜</b>", "가장 나빴던 5%")}</div>
+          <p class="sub">예전에는 한 번에 사고, 더 가까운 가격에서 팔라고 했어요. 늘어난 만큼의 절반 남짓은 파는 가격을 멀리 둔 덕(대신 적게 사요), 나머지는 나눠 산 덕이에요.</p>`)}`)
+        + chapter("s-do", "이렇게 하세요.", "순서만 지키면 돼요.", steps([["먼저 절반만 사세요", "어디까지 떨어지면 더 살지, 어디서 팔지도 이때 정해져요."], ["떨어지면 1/4을 더 사세요", "정해둔 가격 아래로 끝난 다음 장이에요. 앱이 알려드려요."], ["더 떨어지면 마지막 1/4을 사세요", "평균 가격이 내려가서, 처음 산 가격까지 안 올라와도 이익이에요."]])
+          + `<p>한 달 안에 안 떨어지면 절반만 들고 가요. <b>물타기와는 달라요.</b> 몇 번 살지와 파는 가격을 처음부터 정해두고, 더 사도 안 바꿔요.</p>
+          ${more("kinds", "지수나 3배 상품도 나눠 사요?", `<div class="rows">${rowOf("개별주", "<b>떨어지면 나눠 사기</b>")}${rowOf("지수 ETF", "<b>한 달에 한 번씩 세 번</b>", "꼭대기만 피해요")}${rowOf("3배 상품", "<b>처음부터 적게</b>", "나눠도 소용없어요")}${rowOf("하루 매매", "<b>나누지 않기</b>", "그날 다 팔아요")}</div>`)}`),
+      wire(s) {
+        const gap = E.SPLIT.gap * 0.03, at = { up: [1.1, 1], two: [1 - gap, 2], three: [1 - 2 * gap, 3] };   // 하루 평균 3% 움직이는 주식
+        live(s, ({ fall }) => {
+          const [px, k] = at[fall], ps = E.SPLIT.parts.slice(0, k), qty = sum(ps, x => x), paid = ps.reduce((a, q, j) => a + q * (1 - gap * j), 0), pl = [px - 1, qty * px - paid], need = [1 / px - 1, paid / qty / px - 1];
+          const one = (name, j) => card(name, `<span class="${tone(pl[j])}">${hundred(pl[j])}</span>`, fall === "up" ? j ? "50만원어치만 샀어요" : "100만원어치를 샀어요" : `본전까지 ${share(need[j])} 올라야 해요`);
+          return `<div class="bento">${one("한 번에 샀다면", 0)}${one("나눠 샀다면", 1)}</div><p>${fall === "up" ? "바로 오르면 덜 벌어요. 나눠 사기의 단점이에요." : "덜 잃고, 본전도 더 가까워요."}</p><p class="sub">하루에 3%쯤 움직이는 주식으로 계산했어요.</p>`;
+        });
+      },
+      mine: v => v.x ? ["나누지 않아요", "3배 상품은 처음부터 적게 사요"] : v.s && v.adds.length ? [`${day(v.adds[0].on)}에 ${shares(v.adds[0].qty)}`, `${v.adds[0].k}차. 지수는 한 달에 한 번씩 사요`] : v.m && v.adds.length ? [`${shares(v.adds[0].qty)} 더`, `${usd(v.adds[0].line)} 아래로 끝나면. ${v.adds[0].k}차예요`]
+        : v.h.plan.some(q => q > 0) ? ["더 안 사도 돼요", v.m && v.m.targetHit ? "첫 목표에 닿았어요" : "산 지 한 달이 지났어요"] : v.h.first > 0 || v.h.plan.length ? ["다 샀어요", "이제 파는 가격만 보세요"] : ["한 번에 샀어요", "다음에 살 때부터 나눠 사 보세요"],
+      how: `${BOTH_SETS} 파는 가격까지의 거리와 틀렸을 때 잃는 돈은 네 방법 모두 똑같이 맞췄어요.`,
+    },
+    stop: {
+      line: ["3% 빠졌다고 팔면,", `<b>${whole(L.STOPS[0].back)}%</b>는 한 달 안에 산 가격으로 돌아왔어요.`],
+      body: () => chapter("s-try", "직접 해보기.", "어디에 두면 덜 후회할까?", `<div data-stocks><p class="sub">시세를 받는 중…</p></div><label class="slide"><span>산 가격보다 <b data-x>8%</b> 빠지면 팔기</span><input type="range" name="x" min="3" max="25" step="1" value="8"></label>${out}`)
+        + chapter("s-rec", "기록.", "가까울수록 되돌아왔어요.", `<p class="sub">팔고 나서 한 달 안에 산 가격으로 돌아온 비율이에요.</p>${bars([...L.STOPS.map(s => [`${whole(s.x)}% 빠지면 팔기`, s.back]), [`앱 규칙 <small>평균 ${share(L.OURS.gap, 0)} 아래</small>`, L.OURS.back, "b-new"]])}
+          <p><b>이익으로 끝난 비율도 달라요.</b> 3% 빠지면 팔 때 ${whole(L.STOPS[0].win)}%, 앱 규칙은 ${whole(L.OURS.win)}%였어요.</p>
+          <p><b>대신 멀리 두면 크게 질 때 더 아파요.</b> 가장 나빴던 5%는 평균 ${whole(-L.STOPS[0].bad)}% 대신 ${whole(-L.OURS.bad)}%를 잃었어요. 그래서 수량을 줄여야 해요.</p>`)
+        + chapter("s-do", "이렇게 하세요.", "가격은 멀리, 수량은 적게.", steps([["움직이는 폭에 맞추세요", "많이 움직이는 주식은 멀리, 얌전한 주식은 가깝게. 하루 평균 움직임의 4.5배 아래예요. 하루에 3%쯤 움직이면 13.5% 아래예요. 앱이 계산해요."], ["끝난 가격으로만 보세요", "장중에 잠깐 닿은 건 넘겨요. 그 아래로 끝났을 때만 다음 장에 팔아요."], ["무서우면 수량을 줄이세요", "가격을 가깝게 옮기면 평소 흔들림에도 팔려요. 적게 사면 같은 만큼 빠져도 덜 잃어요."]])),
+      wire(s) {
+        const stocks = pickStocks(s, "stock", () => show());
+        const show = live(s, ({ stock, x }) => {
+          s.querySelector("[data-x]").textContent = `${x}%`;
+          const t = stocks().find(t => t.ticker === stock);
+          if (!t) return "";
+          const b = t.b, r = L.touch(b, x / 100), ours = E.SPLIT_STOP * b.atr[b.n - 1] / b.c[b.n - 1], name = esc(t.name);
+          return (r ? `${bars([["산 뒤 한 달 안에 여기까지 빠져 팔린 적", r.hit, "b-bad"], ...(r.back == null || r.hit < 0.01 ? [] : [["그중 한 달 안에 산 가격으로 돌아온 비율", r.back]])])}` : `<p>${josa(name, "은는")} 상장한 지 얼마 안 돼서 아직 잴 기록이 없어요.</p>`)
+            + `<p><b>앱은 지금 ${josa(name, "을를")} 산다면 ${share(ours, 0)} 아래에 둬요.</b> ${x / 100 < ours * 0.6 ? "지금 고른 가격은 많이 가까워요. 평소 흔들림에도 팔려요." : x / 100 > ours * 1.4 ? "지금 고른 가격은 많이 멀어요. 틀렸을 때 크게 잃어요." : "지금 고른 가격과 비슷해요."}</p>`;
+        });
+      },
+      mine: v => { const px = v.t && v.t.b.c[v.t.b.n - 1]; return v.x ? [`${esc(v.u.name)} ${usd(v.x.stop)}`, `3배 상품은 원래 주식의 최고 종가에서 10% 아래예요`] : v.s ? ["손절하지 않아요", "지수는 월말에 한 번만 봐요"] : v.m.signal ? ["팔 차례예요", "'오늘' 탭의 안내를 보세요"]
+        : [usd(v.m.stop), `${share(1 - v.m.stop / px)} 아래. 하루 평균 움직임의 ${+((px - v.m.stop) / v.t.b.atr[v.t.b.n - 1]).toFixed(1)}배예요${v.h.stop > 0 ? ". 직접 정한 가격이에요" : ""}`]; },
+      how: `${BOTH_SETS} 가격을 정해 파는 방법은 그 아래로 끝나면 다음 날 팔고, 안 걸리면 석 달 뒤에 팔았어요. 앱 규칙은 나눠 사기와 첫 목표에서 3분의 1 팔기까지 다 넣은 거예요.`,
+    },
+    take: {
+      line: [`3% 오르면 팔고, 손해면 버티기. <b>${whole(L.TRAP.win)}%가 이겼어요.</b>`, "그런데 한 번 지면 아홉 번 이긴 돈이 날아가요."],
+      body: () => chapter("s-try", "직접 해보기.", "첫 목표에 닿으면 얼마나 팔까?", radios("part", "얼마나 팔까", [["all", "전부"], ["third", "3분의 1"], ["none", "안 팔기"]], "third") + out)
+        + chapter("s-rec", "기록.", "몇 번 이겼나보다 얼마를 벌었나.", `<div class="rows">${rowOf("", duo("<small>3% 먹고 버티기</small>", "<small>앱 규칙</small>"))}${rowOf("이익으로 끝남", duo(whole(L.TRAP.win) + "%", whole(L.OURS.win) + "%"))}${rowOf("이겼을 때", duo(`<b class="up">${pct(L.TRAP.gain, 0)}</b>`, `<b class="up">${pct(L.OURS.gain, 0)}</b>`))}${rowOf("졌을 때", duo(`<b class="down">${pct(L.TRAP.loss, 0)}</b>`, `<b class="down">${pct(L.OURS.loss, 0)}</b>`))}${rowOf("평균", duo(pct(L.TRAP.mean), pct(L.TAKES[1].mean)))}</div>
+          <p>자주 이기는 방법은 기분이 좋아요. 그런데 한 번 물리면 1년을 묶이거나 크게 잃어요.</p>`)
+        + chapter("s-do", "이렇게 하세요.", "조금 챙기고, 나머지는 따라가기.", steps([["첫 목표에 닿으면 3분의 1만 파세요", "목표는 산 가격에서 파는 가격까지의 거리만큼 위예요. 앱이 계산해요."], ["파는 가격을 산 가격으로 올리세요", "여기부터는 져도 본전 근처예요."], ["나머지는 최고가를 따라가세요", "오르면 파는 가격도 따라 올라가요. 내려오지는 않아요."]])),
+      wire: s => live(s, ({ part }) => { const t = L.TAKES.find(x => x.key === part);
+        return `${trio([[whole(t.win) + "%", "이익으로 끝남"], [`<span class="up">${pct(t.mean)}</span>`, "평균"], [`<span class="up">${pct(t.best, 0)}</span>`, "크게 벌 때"]])}<p>${{ all: "자주 이기지만 크게 오를 때 못 벌어요.", third: "<b>앱의 방법이에요.</b> 자주 이기면서 크게 벌 기회도 남겨요.", none: "가장 크게 벌지만, 벌었던 걸 도로 잃는 일이 잦아요." }[part]}</p>`; }),
+      mine: v => v.x ? ["목표 없이 가요", `${esc(v.u.name)}가 최고 종가에서 10% 내려올 때만 팔아요`] : v.s ? ["목표 없이 가요", "지수는 오래 들고 갈수록 좋았어요"] : v.m.signal ? ["팔 차례예요", "'오늘' 탭의 안내를 보세요"] : v.m.targetHit ? ["첫 목표에 닿았어요", `파는 가격이 ${usd(v.m.stop)}까지 올라왔어요`]
+        : [`${usd(v.m.target)}에 닿으면`, `${thirdOf(v.size) ? `${shares(thirdOf(v.size))} 파세요` : "1주라 안 팔고 파는 가격만 올려요"}. ${v.m.target > v.px ? `${share(v.m.target / v.px - 1)} 남았어요` : "거의 닿았어요"}`],
+      how: `${BOTH_SETS} '크게 벌 때'는 가장 잘 풀린 5%의 평균이에요. 가장 나빴던 5%는 셋 다 평균 16%를 잃었어요. '3% 먹고 버티기'는 1년까지 버틴 걸로 쳤고, 평균 38일 들고 있었어요(앱 규칙은 62일).`,
+    },
+    size: {
+      line: ["버는 돈은 비슷한데,", `<b>가장 깊이 빠진 폭</b>은 ${pct(L.SIZES[0].deep, 0)}에서 ${pct(L.SIZES[2].deep, 0)}로 줄었어요.`],
+      body: () => chapter("s-try", "직접 해보기.", "몇 종목으로 나눌까?", radios("w", "몇 종목으로 나눌까", [["1", "하나"], ["0.5", "둘"], ["0.25", "넷"], ["0.1", "열"]], "0.25", "four") + out)
+        + chapter("s-luck", "연달아 져도 정상이에요.", "20번 사고팔아 보세요.", `<p>${whole(E.WAYS.split)}% 이기는 방법으로 20번 사고팔아도, 중간에 <b>세 번 연달아 질 확률이 ${whole(L.ROW3)}%</b>예요. 방법이 틀린 게 아니에요.</p><div class="tries" data-tries role="img" aria-label="아직 안 해봤어요">${"<i></i>".repeat(20)}</div><p data-said aria-live="polite" class="sub">단추를 누르면 20번의 결과가 나와요.</p><div class="acts"><button type="button" class="primary" data-flip>20번 사고팔기</button></div>`)
+        + chapter("s-do", "이렇게 하세요.", "틀려도 괜찮을 만큼만.", steps([[`한 번 틀려도 계좌의 ${riskText(cfg().risk)}만 잃게 사세요`, `계좌가 1,000만원이면 ${commas(1000 * cfg().risk, 0)}만원이에요. 몇 주인지는 앱이 계산해요.`], ["네 종목 이상으로 나누세요", "많을수록 위기에 잘 버텨요. 같이 움직이는 주식은 하나로 쳐요. 테슬라와 테슬라 3배는 한 종목이에요."], ["연달아 져도 똑같이 사세요", "만회하려고 두 배로 사면, 다음에 질 때 두 배로 아파요."]])),
+      wire(s) {
+        live(s, ({ w }) => { const x = L.SIZES.find(z => z.w === w); return `${trio([[`<span class="up">${pct(x.year, 0)}</span>`, "1년에 번 돈"], [`<span class="down">${pct(x.deep, 0)}</span>`, "가장 깊이 빠진 폭"], [whole(x.red) + "%", "1년 뒤 손해"]])}<div class="rows">${rowOf("닷컴, 리먼 위기를 지나며<br>반토막 난 적이 있는 계좌", `<b>${whole(x.half)}%</b>`)}</div><p>${{ 1: "둘로 나눈 것과 똑같이 버는데 훨씬 많이 빠져요.", 0.5: "하나에 다 넣을 때와 똑같이 벌고 훨씬 덜 빠져요.", 0.25: "1년에 1% 덜 벌지만 위기에 더 잘 버텨요.", 0.1: "가장 덜 흔들려요. 많을수록 안전하지만, 챙길 수 있는 만큼만 하세요." }[w]}</p>`; });
+        s.querySelector("[data-flip]").onclick = () => {
+          const xs = L.flips(20, E.WAYS.split), win = xs.filter(Boolean).length, row = L.longestLoss(xs), box = s.querySelector("[data-tries]");
+          let run = 0, end = xs.findIndex((w, i) => (run = w ? 0 : run + 1) === row && row > 0) + 1;   // 가장 길게 진 구간에 테를 두른다
+          box.innerHTML = xs.map((w, i) => `<i class="${w ? "w" : "l"}${row > 1 && i >= end - row && i < end ? " run" : ""}" style="--i:${i}"></i>`).join("");
+          box.setAttribute("aria-label", `20번 중 ${win}번 이김`);
+          s.querySelector("[data-said]").innerHTML = `${win}번 이기고 ${20 - win}번 졌어요. ${row > 1 ? `가장 길게는 <b>${row}번</b> 연달아 졌어요.` : "연달아 진 적은 없어요. 운이 좋았네요."}`;
+          s.querySelector("[data-flip]").textContent = "한 번 더";
+        };
+      },
+      mine(v) {
+        const { c, account, lim } = riskNow();
+        if (!account) return null;
+        const cost = v.left * v.px, w = cost / account;
+        if (v.x) return [`계좌의 ${share(w, 0)}`, `${esc(v.u.name)} ${share(w * E.X3.times, 0)}어치처럼 움직여요`];
+        if (v.s) return [`계좌의 ${share(w, 0)}`, `${share(E.indexWeight(c.risk, true), 0)}까지가 적당해요`];
+        if (v.m.signal) return ["팔 차례예요", "'오늘' 탭의 안내를 보세요"];
+        const lose = v.m.stage > 1 ? 0 : E.stakeOf(v);
+        return [`계좌의 ${share(w, 0)}`, !lose ? "첫 목표를 넘겨서 져도 본전 근처예요" : `틀리면 계좌의 ${share(lose / account)}를 잃어요. ${lose > lim.one ? "너무 많아요" : "괜찮아요"}`];
+      },
+      how: "실제 날짜 순서대로, 그날 살 수 있는 종목을 무작위로 골라 앱 규칙으로 쉬지 않고 사고판 계좌를 나누는 수마다 1,600개씩 만들어 봤어요. 유명한 종목(2018년부터)과 미국 대형주(2013~2017년) 기록의 평균이고, 나온 값은 그 가운데 값이에요. 위기 때 반토막은 유명한 종목의 1999~2017년 기록으로 1,000개씩 만든 계좌예요.",
+    },
+    chart: {
+      line: ["아니요. <b>오를 확률은 비슷했어요.</b>", "크게 빠지는 일만 조금 적었어요."],
+      body: () => chapter("s-try", "직접 해보기.", "신호를 하나 골라보세요.", `${radios("sig", "차트 신호", L.CHARTS.map(x => [x.key, x.name]), "cloud", "pills")}<div data-stocks><p class="sub">시세를 받는 중…</p></div>${out}`)
+        + chapter("s-rec", "그래서.", "살까 말까가 아니라, 얼마나 살까.", `<p>신호는 오를지 말지를 못 맞혔어요. 대신 <b>크게 빠질 위험</b>은 조금 알려줘요.</p>
+          <div class="rows">${rowOf("", duo("<small>다 좋을 때</small>", "<small>다 나쁠 때</small>"))}${rowOf("한 달 뒤 오른 비율", duo(...L.BOTH.up.map(v => `<b>${whole(v)}%</b>`)))}${rowOf("한 달 안에 15% 넘게 빠진 비율", duo(...L.BOTH.drop.map(v => `<b>${whole(v)}%</b>`)))}</div>
+          <p>흐름이 약할 때 앱처럼 쉬거나 절반만 사면 1년에 ${share(L.REST.year[1] - L.REST.year[0])} 덜 버는 대신, 가장 깊이 빠진 폭이 ${pct(L.REST.deep[1], 0)}에서 ${pct(L.REST.deep[0], 0)}로 줄었어요.</p>
+          ${more("signals", "골든크로스 같은 다른 신호는요?", `<p>앞의 상태와 뒤의 상태에서 한 달 뒤 오른 비율이에요.</p><div class="rows">${L.OTHERS.map(x => rowOf(x.name, duo(`${whole(x.up[0])}%<small>${x.sides[0]}</small>`, `${whole(x.up[1])}%<small>${x.sides[1]}</small>`))).join("")}</div>
+          <p>신호가 나온 다음 날 사 보기도 했어요. 아무 날에나 산 것보다 100번 중 몇 번 더 이익이었는지예요.</p><div class="rows">${rowOf("", duo("<small>유명한 종목</small>", "<small>대형주</small>"))}${E.SIGNALS.map(([name, a, b]) => rowOf(name, duo(...[a, b].map(v => `<b class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${v ? sign(v) + Math.abs(v) : 0}번</b>`)))).join("")}</div>`)}`)
+        + chapter("s-do", "이렇게 하세요.", "신호보다 수량이에요.", steps([["신호가 뜨기를 기다리지 마세요", "골든크로스도 MACD도 오를 확률을 거의 못 바꿨어요."], ["흐름이 약하면 적게 사세요", "200일 평균 아래면 앱은 절반만, 50일 평균 아래면 잠시 쉬어요. 못 오른다는 뜻이 아니라 덜 빠지려는 거예요."], ["많이 움직이면 더 적게 사세요", "하루 움직이는 폭이 두 배면 수량은 절반이에요. 앱이 계산해요."]])),
+      wire(s) {
+        const stocks = pickStocks(s, "stock", () => show());
+        const show = live(s, ({ sig, stock }) => {
+          const t = stocks().find(t => t.ticker === stock), x = L.CHARTS.find(z => z.key === sig);
+          if (!t) return "";
+          const v = L.signals(t.b), side = L.sideOf(sig, t.b, v), i = t.b.n - 1, value = { rsi: ` <small>RSI ${v.rsi[i].toFixed(0)}</small>`, adx: ` <small>ADX ${v.adx[i].toFixed(0)}</small>` }[sig] || "";
+          return { html: `<p>${READ[sig]}</p><div data-chart></div><p class="hook">${josa(esc(t.name), "은는")} 지금 ${side == null ? "아직 몰라요" : side < 0 ? { cloud: "구름 속", adx: "힘이 약함", rsi: "가운데", band: "띠 안쪽" }[sig] : x.sides[side]}${value}</p>
+            <div class="rows">${rowOf("", duo(...x.sides.map(n => `<small>${n}</small>`)))}${rowOf("한 달 뒤 오른 비율", duo(...x.up.map(p => `<b>${whole(p)}%</b>`)))}${rowOf("한 달 안에 15% 넘게 빠진 비율", duo(...x.drop.map(p => `<b>${whole(p)}%</b>`)))}</div>`,
+            after: el => signalChart(el.querySelector("[data-chart]"), t, sig, v) };
+        });
+      },
+      mine(v) {
+        const t = v.u || v.t, xs = E.chartView(t.b), good = xs.filter(x => x.on), r = rateBuy(t);
+        return [`좋은 점 ${xs.length}개 중 ${good.length}개`, v.x ? `${esc(t.name)} 차트예요. 3배 상품은 원래 주식으로 봐요` : `${r[0] === BUY ? "더 산다면 계산된 수량까지" : r[0] === HALF ? "더 산다면 절반까지만" : "더 사는 건 잠시 쉬기"}`];
+      },
+      how: `같은 종목 안에서 신호가 좋은 날과 나쁜 날을 비교했어요. 다음 날 시가에 사서 21거래일 뒤를 봤고, 유명한 종목 39개(2018년부터)와 미국 대형주 489개(2013~2017년)의 평균이에요. '다 좋을 때'는 50일 평균, 200일 평균, 일목 구름, ADX 네 가지가 모두 좋은 날이에요.`,
+    },
+    triple: {
+      line: ["매일 3배로 다시 맞추는 상품이라,", "오르내릴 때마다 <b>조금씩 깎여요.</b>"],
+      body: () => chapter("s-try", "직접 해보기.", "10% 내렸다가 제자리로.", `<div data-bounce></div><div class="acts"><button type="button" class="primary" data-again>내렸다 오르기</button></div>`)
+        + chapter("s-rec", "기록.", "얼마나 들고 있었나요?", `${radios("days", "들고 있던 기간", L.TRIPLES.map(x => [x.days, x.name]), 21, "five")}${out}<p>2021년 3월부터 2026년 12월까지 테슬라는 67% 올랐는데, TSL3는 <b>99.6% 빠졌어요.</b></p>`)
+        + chapter("s-do", "이렇게 하세요.", "적게, 짧게.", steps([["며칠에서 몇 주만 들고 가세요", "길게 믿는다면 3배 상품 말고 테슬라를 사세요."], ["테슬라 살 돈의 3분의 1만 넣으세요", "3배로 움직이니까 그만큼이면 충분해요. 나눠 사도 도움이 안 됐어요."], ["원래 주식을 보고 파세요", "테슬라가 산 뒤 최고 종가에서 10% 내려오면 전부 팔아요."]])),
+      wire(s) {
+        let k = 0;
+        const box = s.querySelector("[data-bounce]"), draw = () => { const v = L.bounce(k), man = Math.round(v);
+          box.innerHTML = glue(`${[["테슬라", 100, "b-old"], ["테슬라 3배", v, "b-bad"]].map(([name, x, cls]) => `<div class="pair"><p>${name}</p><div><i class="${cls}" style="width:${(x * 0.72).toFixed(1)}%"></i>${Math.round(x)}만원</div></div>`).join("")}<p aria-live="polite">${!k ? "둘 다 100만원씩 샀어요. 단추를 눌러보세요." : `${k > 1 ? `${k}번 오르내리니 ` : "테슬라는 제자리인데 "}3배 상품은 <b>${100 - man}% 손해</b>예요.`}</p>`); };
+        s.querySelector("[data-again]").onclick = () => { k++; draw(); s.querySelector("[data-again]").textContent = "한 번 더"; };
+        draw();
+        live(s, ({ days }) => { const x = L.TRIPLES.find(z => z.days === days); return `<div class="bento">${card("테슬라가 산 값 그대로면", `<span class="down">${pct(x.same, 0)}</span>`, `${x.name} 뒤 TSL3`)}${card("테슬라는 올랐는데", whole(x.lost) + "%", "이만큼은 TSL3가 손해였어요")}</div>`; });
+      },
+      mine(v) {
+        if (!v.x) return null;
+        const b = v.t.b, u = v.u.b, was = E.closeOn(u, v.h.date), n = esc(v.u.name), p = L.samePrice(u, b);
+        if (was && v.h.date <= b.d[Math.max(0, b.n - 21)]) return [`${n} ${pct(u.c[u.n - 1] / was - 1)}`, `산 뒤 이 상품은 <b>${pct(v.px / v.h.entry - 1)}</b>`];
+        return p ? [`${usd(p.from[1])} → ${usd(p.to[1])}`, `${josa(n, "이가")} 지금과 같은 값이던 ${day(p.d)}과 견주면 <b>${pct(p.r, 0)}</b>`] : [`${n} ${usd(v.x.stop)}`, "이 아래로 끝나면 전부 파세요"];
+      },
+      how: "런던에 상장된 진짜 TSL3의 2021년 3월부터 2026년 12월까지 기록이에요. '산 값 그대로'는 위아래 3% 안이고, 그런 날들의 가운데 값이에요. 1년은 73번뿐이라 대략으로 보세요.",
+    },
+    saying: {
+      line: ["맞으면 O, 틀리면 X.", "30년 넘는 기록으로 재봤어요."],
+      body: () => `<section class="chap" id="s-ox"></section>`,
+      wire: s => oxGame(s.querySelector("#s-ox")),
+      how: "S&P500은 1993년, 나스닥100은 1999년부터 2026년 12월까지의 ETF 기록이고 배당을 넣었어요. 따로 말하지 않으면 S&P500이에요. 아무 날에나 사서 그만큼 지난 뒤 이익이었던 비율이에요.",
+    },
+  };
+  const READ = {
+    ma: "<b>지난 200일의 평균 가격</b>이에요. 위에 있으면 길게 봐서 오르는 흐름이에요. 주황 선은 50일 평균이에요.", cloud: "<b>지난 가격의 가운데를 모아 만든 띠</b>예요. 위에 있으면 오르는 흐름, 속에 있으면 방향을 못 정한 거예요.",
+    adx: "<b>한쪽으로 쏠린 힘의 세기</b>예요. 25를 넘으면 힘이 실린 거고, 방향은 따로 봐요.", rsi: "<b>최근 2주 동안 오른 힘의 비율</b>이에요. 70을 넘으면 많이 올랐다, 30 아래면 많이 빠졌다고 봐요.",
+    macd: "<b>12일 평균과 26일 평균의 차이</b>예요. 회색 신호선 위에 있으면 요즘 힘이 붙은 거예요.", band: "<b>보통 움직이는 폭만큼 위아래로 그은 띠</b>예요. 밖으로 나가면 평소보다 많이 움직인 거예요.",
+  };
+
+  // 고른 값이 바뀔 때마다 결과 칸을 다시 그린다. f(값들)은 html이나 { html, after }를 준다. 돌려주는 함수를 부르면 바로 다시 그린다
+  function live(s, f) {
+    const box = s.querySelector("[data-out]"), part = box.closest(".chap");
+    const draw = () => { const v = Object.fromEntries([...part.querySelectorAll("input:checked, input[type=range]")].map(x => [x.name, x.value !== "" && isFinite(x.value) ? +x.value : x.value])), r = f(v), o = typeof r === "string" ? { html: r } : r; box.innerHTML = glue(o.html); if (o.after) o.after(box); };
+    part.oninput = draw; draw();
+    return draw;
   }
-  function waysSheet() {
-    const W = E.WAYS, r = (a, b, s = "") => `<div><span>${a}${s ? ` <small>${s}</small>` : ""}</span><span>${b}</span></div>`, two = xs => xs.map(p => whole(p) + "%").join(" → ");
-    const duo = (a, b) => `<span class="duo">${a}${b}</span>`, more1 = v => `<b class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${v ? sign(v) + Math.abs(v) : 0}번</b>`;
-    openSheet("나눠 사기", glue(`${chapter("s-how", "이렇게 사요.", "순서만 지키면 돼요.", `<ol class="steps">
-        <li><b>먼저 절반만 사요</b><p>어디까지 떨어지면 더 살지, 어디서 팔지도 이때 정해져요.</p></li>
-        <li><b>떨어지면 1/4을 더 사요</b><p>정해둔 가격 아래로 끝난 다음 장이에요. 앱이 알려드려요.</p></li>
-        <li><b>더 떨어지면 마지막 1/4을 사요</b><p>평균 가격이 내려가서, 처음 산 가격까지 안 올라와도 이익이에요.</p></li></ol>
-        <p>한 달 안에 안 떨어지면 절반만 들고 가요. <b>물타기와는 달라요.</b> 몇 번 살지와 파는 가격을 처음부터 정해두고, 더 사도 안 바꿔요.</p>`)}
-      ${chapter("s-why", "왜 이 방법일까.", "이익으로 끝난 적이 가장 많았어요.", `${wayBars()}
-        <p>미국 주식 528개를 약 22만 번 샀을 때의 기록이에요. 규칙을 정할 때 안 쓴 기록으로만 쟀고, 파는 가격까지의 거리와 틀렸을 때 잃는 돈은 네 방법 모두 똑같이 맞췄어요.</p>
-        <p><b>대신 바로 크게 오르는 주식에서는 덜 벌어요.</b> 안 떨어지면 절반만 산 채로 끝나거든요. 유명한 종목의 평균 수익은 한 번에 살 때 3.9%, 나눠 살 때 2.9%였어요.</p>
-        <h4>예전 앱 방식과 비교하면</h4>
-        <div class="rows">${r("유명한 종목 39개", two(W.known), "2018년부터")}${r("미국 대형주 489개", two(W.unseen), "2013~2017년")}${r("평균", `<b>${two([W.was, W.split])}</b>`)}${r("크게 잃을 때", "<b>5분의 1 덜</b>", "가장 나빴던 5%")}</div>
-        <p class="sub">예전에는 한 번에 사고, 더 가까운 가격에서 팔라고 했어요. 늘어난 만큼의 절반 남짓은 파는 가격을 멀리 둔 덕(대신 적게 사요), 나머지는 나눠 산 덕이에요.</p>`)}
-      ${chapter("s-signal", "차트 신호는 어떨까.", "생각보다 차이가 없었어요.", `<p>골든크로스, MACD 같은 신호 ${E.SIGNALS.length}개가 나온 다음 날 사봤어요. 두 기록에서 다 나았던 건 <b>거래량이 2배로 늘며 크게 오른 날</b> 하나뿐이고, 그것도 100번 중 한두 번 차이예요.</p>
-        <p><b>그래서 신호를 기다리는 것보다 나눠 사는 게 더 믿을 만해요.</b> 한 번에 살 걸 나눠 사기만 해도 두 기록 모두 100번 중 두세 번이 늘었어요.</p>
-        ${more("signals", "신호별로 보기", `<p>아무 날에나 산 것보다 100번 중 몇 번 더 이익이었는지예요.</p><div class="rows">${r("", duo("<small>유명한 종목</small>", "<small>대형주</small>"))}${E.SIGNALS.map(([name, a, b]) => r(name, duo(more1(a), more1(b)))).join("")}</div>`)}`)}
-      ${chapter("s-kind", "상품마다 달라요.", "다 통하는 방법은 없어요.", `<div class="rows">${r("개별주", "<b>떨어지면 나눠 사기</b>")}${r("지수 ETF", "<b>한 달에 한 번씩 세 번</b>", "꼭대기만 피해요")}${r("3배 상품", "<b>처음부터 적게</b>", "나눠도 소용없어요")}${r("하루 매매", "<b>나누지 않기</b>", "그날 다 팔아요")}</div>
-        <p class="sub">수수료를 낸 것까지 계산한 지난 기록이에요. 앞으로도 똑같다는 보장은 없어요.</p>`)}`));
+  // 보기 주식을 받아서 고르는 단추를 만든다. 시트를 닫았거나 다른 강의로 넘어갔으면 아무 일도 하지 않는다
+  function pickStocks(s, name, ready) {
+    let xs = [];
+    const el = s.querySelector("[data-stocks]");
+    need(KNOWN).then(() => { if (!el.isConnected) return; xs = examples(); el.innerHTML = xs.length ? radios(name, "보기 주식", xs.map(t => [t.ticker, esc(t.name)]), xs[0].ticker, "pills") : `<p class="sub">시세를 받지 못했어요.</p>`; ready(); });
+    return () => xs;
   }
-  const SHEETS = { lever: leverSheet, night: () => nightSheet(false), nightBig: () => nightSheet(true), years: yearsSheet, ways: waysSheet };
+  // 최근 여섯 달 주가 위에 신호를 겹친다. ADX, RSI, MACD는 아래에 칸을 하나 더 둔다
+  function signalChart(el, t, key, v) {
+    const b = t.b, a = Math.max(0, b.n - 120), n = b.n - a, closes = b.c.slice(a), cut = x => x.slice(a, b.n), last = x => x[x.length - 1];
+    const over = { ma: [["50일", cut(b.maEntry), "l-ma"], ["200일", cut(b.maTrend), "l-mute"]], band: [["위쪽", cut(v.high), "l-mute"], ["아래쪽", cut(v.low), "l-mute"]] }[key] || [];
+    const band = key === "cloud" ? cut(v.cloud).map((x, i) => x && [i, ...x]).filter(Boolean) : [], ticks = [{ i: 0, text: month(b.d[a]) }, { i: n - 1, text: day(b.d[b.n - 1]) }];
+    const under = { rsi: { lines: [["RSI", cut(v.rsi), "l-price"]], refs: [70, 30], span: [0, 100] }, adx: { lines: [["ADX", cut(v.adx), "l-price"]], refs: [25], span: [0, Math.max(50, ...cut(v.adx))] }, macd: { lines: [["MACD", cut(v.macd), "l-price"], ["신호선", cut(v.signal), "l-mute"]], refs: [0] } }[key];
+    const path = (xs, cls, x, y) => `<path class="${cls}" d="${line(xs.map((z, i) => [i, z]).filter(p => p[1] != null), x, y)}"/>`;
+    el.innerHTML = "<div></div>" + (under ? "<div></div>" : "");
+    chart(el.firstChild, {
+      n, slots: n, height: under ? 160 : 210, gutter: 96, ...range([...closes, ...over.flatMap(l => l[1]), ...band.flatMap(x => [x[1], x[2]])]), ticks: under ? [] : ticks,
+      aria: `${t.name} 최근 여섯 달 주가와 ${L.CHARTS.find(x => x.key === key).name}`,
+      labels: [{ v: last(closes), name: "종가", text: price(last(closes)), cls: "l-price" }, ...over.filter(l => last(l[1]) != null).map(([name, xs, cls]) => ({ v: last(xs), name, text: price(last(xs)), cls }))],
+      marks: (x, y) => (band.length ? `<path class="cloud" d="${band.map(([i, , hi], k) => `${k ? "L" : "M"}${x(i).toFixed(1)} ${y(hi).toFixed(1)}`).join("")}${band.slice().reverse().map(([i, lo]) => `L${x(i).toFixed(1)} ${y(lo).toFixed(1)}`).join("")}Z"/>` : "") + over.map(l => path(l[1], l[2], x, y)).join("") + path(closes, "l-price", x, y),
+      dots: i => [{ v: closes[i], cls: "f-price" }], tip: i => `<b>${day(b.d[a + i])}</b><br>종가 ${usd(closes[i])}`,
+    });
+    if (!under) return;
+    const f = x => key === "macd" ? x.toFixed(2) : x.toFixed(0), [lo, hi] = under.span || [];
+    chart(el.lastChild, {
+      n, slots: n, height: 120, gutter: 96, ...(under.span ? { lo, hi } : range([0, ...under.lines.flatMap(l => l[1])])), ticks, aria: `${t.name} ${under.lines[0][0]} ${f(last(under.lines[0][1]))}`,
+      labels: under.lines.map(([name, xs, cls]) => ({ v: last(xs), name, text: f(last(xs)), cls })),
+      marks: (x, y, R) => under.refs.map(r => `<line class="ref" x1="0" x2="${R}" y1="${y(r)}" y2="${y(r)}"/>${r ? `<text x="2" y="${y(r) - 5}">${r}</text>` : ""}`).join("") + under.lines.slice().reverse().map(l => path(l[1], l[2], x, y)).join(""),
+      dots: i => under.lines.map(l => ({ v: l[1][i], cls: l[2].replace("l-", "f-") })), tip: i => `<b>${day(b.d[a + i])}</b>${under.lines.map(l => `<br>${l[0]} ${f(l[1][i])}`).join("")}`,
+    });
+  }
+
+  // ── 강의 한 편 ──
+  function lesson(key) {
+    const l = lessonOf(key), x = LESSON[key], q = L.QUIZ[key], mine = !x.mine ? [] : views.filter(v => v.t && v.t.b && (v.m || v.s || v.x)).map(v => [v, x.mine(v)]).filter(r => r[1]);
+    openSheet(`${noOf(key)}강 ${l.name}`, glue(`<div class="tile" style="--c:${l.color}">${adTop({ name: l.name, ticker: `${noOf(key)}강`, say: l.hook, line: x.line })}${ART[key]()}</div>
+      ${x.body()}
+      ${mine.length ? chapter("s-mine", "내 주식은?", demo ? "지금은 예시 주식이에요." : "지금 이래요.", `<div class="rows mine">${mine.map(([v, [a, s]]) => `<div><span>${esc(v.name)}</span><b>${a}</b><small>${s}</small></div>`).join("")}</div>${demo ? `<div class="acts"><button type="button" data-open="add">내 주식 추가하기</button></div>` : ""}`)
+        : key === "size" && !riskNow().account ? chapter("s-mine", "내 주식은?", "계좌 금액이 필요해요.", `<p>계좌 금액을 넣으면 종목마다 너무 많은지 바로 보여드려요.</p><div class="acts"><button type="button" data-open="settings">계좌 금액 넣기</button></div>`) : ""}
+      ${q ? chapter("s-quiz", "한 문제만.", "풀면 이 강의는 끝이에요.", `<div class="box" id="quiz"><p class="hook">${q.q}</p><div class="acts">${q.a.map((a, k) => `<button type="button" data-answer="${k}">${a}</button>`).join("")}</div><div data-said role="status"></div></div>`) : ""}
+      ${more("how-" + key, "어떻게 쟀어요?", `<p class="sub">${x.how}</p><p class="sub">지난 기록이라 앞으로도 똑같다는 보장은 없어요.</p>`)}`));
+    if (x.wire) x.wire(sheet);
+    if (q) sheet.querySelector("#quiz").onclick = e => {
+      const b = e.target.closest("[data-answer]"), box = e.currentTarget;
+      if (!b || b.disabled) return;
+      const right = +b.dataset.answer === q.ok;
+      box.querySelectorAll("[data-answer]").forEach((y, k) => { y.disabled = true; y.classList.toggle("primary", k === q.ok); });
+      finish(key);
+      box.querySelector("[data-said]").innerHTML = glue(`<p><b>${right ? "맞아요." : `아니에요. 정답은 '${q.a[q.ok]}'.`}</b> ${q.why}</p>${onward()}`);
+    };
+  }
+  const finish = key => { T.done[key] = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); keepStudy(); };
+  // 다 풀었을 때 이어서 갈 곳
+  const onward = (more = "") => { const now = nextLesson(); return `<div class="acts">${now ? `<button type="button" class="primary" data-lesson="${now.key}">다음은 ${noOf(now.key)}강 ${lessonOf(now.key).name}</button>` : `<button type="button" class="primary" data-practice>차트 연습하기</button>`}${more}</div>`; };
+
+  // 7강: 격언을 하나씩 묻는다. 답한 것은 기억해 두고 이어서 한다
+  function oxGame(el) {
+    const xs = L.SAYINGS, mark = yes => `<b class="mark ${yes ? "o" : "x"}">${yes ? "O" : "X"}</b>`;
+    const head = (a, b) => `<h3 class="ttl"><b>${a}</b> <span>${b}</span></h3>`;
+    const ask = () => {
+      const k = xs.findIndex(s => !(s.key in T.ox)), s = xs[k];
+      if (!s) return end();
+      el.innerHTML = glue(`${head("맞을까, 틀릴까.", `${xs.length}개 중 ${k + 1}번째`)}<div class="box ox"><p class="big">“${s.q}”</p><div class="acts"><button type="button" data-ox="1">O 맞다</button><button type="button" data-ox="0">X 틀리다</button></div><div data-said role="status"></div></div>`);
+      el.onclick = e => {
+        const b = e.target.closest("[data-ox]");
+        if (e.target.closest("[data-go-on]")) return ask();
+        if (!b || b.disabled) return;
+        const right = !!+b.dataset.ox === s.yes, now = s.key === "santa" && L.santa(market().date);
+        T.ox[s.key] = right;
+        el.querySelectorAll("[data-ox]").forEach(y => { y.disabled = true; y.classList.toggle("primary", !!+y.dataset.ox === s.yes); });
+        if (k === xs.length - 1) finish("saying"); else keepStudy();
+        el.querySelector("[data-said]").innerHTML = glue(`<p><b>${right ? "맞혔어요." : `아니에요. 답은 ${s.yes ? "O" : "X"}예요.`}</b> ${s.fact}</p><p>${s.so}${now ? ` <b>지금이 바로 그때예요.</b> ${day(now[0])}부터 ${day(now[1])}까지예요.` : ""}</p><div class="acts">${k < xs.length - 1 ? `<button type="button" class="primary" data-go-on>다음 격언</button>` : `<button type="button" class="primary" data-go-on>점수 보기</button>`}${s.key === "debt" ? `<button type="button" data-tab="crisis">위기 매수 보기</button>` : ""}</div>`);
+      };
+    };
+    const end = () => {
+      const n = xs.filter(s => T.ox[s.key]).length;
+      el.innerHTML = glue(`${head(`${xs.length}개 중 ${n}개를 맞혔어요.`, n > 6 ? "소문에 안 속겠어요." : n > 3 ? "절반은 속기 쉬운 말이에요." : "다들 많이 속는 말이에요.")}
+        <div class="rows says">${xs.map(s => `<div><span><b>${s.q}</b><small>${s.fact} ${s.so}</small></span><span>${mark(s.yes)}${T.ox[s.key] ? "" : `<small class="warn">속았어요</small>`}</span></div>`).join("")}</div>${onward(`<button type="button" data-redo>다시 풀기</button>`)}`);
+      el.onclick = e => { if (e.target.closest("[data-redo]")) { T.ox = {}; keepStudy(); ask(); } };
+    };
+    ask();
+  }
+
+  // ── 차트 연습: 이름과 날짜를 가린 진짜 차트를 보고 살지 말지 정하면, 가렸던 석 달이 나온다 ──
+  let game = null, waiting = null;   // 지금 판 { t: 종목, i: 고른 날, r: 결과, me: 내 선택(아직이면 "") }, 미리 받아 두는 다음 판
+  async function dealOne() {
+    const pool = DATA.search.filter(s => s.type === "stock");
+    for (let k = 0; k < 6 && pool.length; k++) {   // 상장한 지 얼마 안 된 종목이 걸리면 다시 고른다
+      const { ticker, name, type } = pool[Math.floor(Math.random() * pool.length)], t = DATA.map.get(ticker) || await read({ ticker, name, type }, DATA.market), i = t.b ? L.deal(t.b) : -1, r = i < 0 ? null : L.play(t.b, i);
+      if (r) return { t, i, r, me: "" };
+    }
+    return null;
+  }
+  async function practice() {
+    openSheet("차트 연습", `<div id="game"><p class="sub">차트를 고르는 중…</p></div>`);
+    // 보고 닫은 차트는 그대로 다시 나온다. 마음에 드는 차트가 나올 때까지 넘기면 연습이 안 된다. 받는 동안 닫았다 다시 열어도 같은 판을 기다린다
+    if (!game || game.me) { const next = await (waiting ??= dealOne().catch(() => null)); waiting = null; game = next; }
+    const el = $("#game");
+    if (!el) return;
+    if (!game) { el.innerHTML = `<p>시세를 받지 못했어요. 인터넷 연결을 확인하고 다시 눌러주세요.</p>`; return; }
+    el.onclick = e => {
+      const b = e.target.closest("[data-me],[data-next],[data-forget]"), d = b && b.dataset;
+      if (!b) return;
+      if ("next" in d) return practice();
+      if ("forget" in d) { if (!d.forget) { d.forget = 1; b.textContent = "한 번 더 누르면 지워져요"; return; } T.plays = []; keepStudy(); return practice(); }
+      if (game.me) return;
+      const { t, i, r } = game;
+      game.me = d.me;
+      T.plays = [...T.plays, { t: t.ticker, d: t.b.d[i], me: d.me, once: +r.once.ret.toFixed(4), split: +r.split.ret.toFixed(4) }].slice(-L.KEEP);
+      keepStudy(); drawGame(el); sheet.scrollTop = 0;
+      const said = el.querySelector(".hook"); said.tabIndex = -1; said.focus({ preventScroll: true });   // 화면을 읽어 주는 기능이 결과부터 읽게
+    };
+    drawGame(el);
+    waiting ??= dealOne().catch(() => null);
+  }
+  const PICKS = { once: "한 번에 산다", split: "나눠 산다", skip: "안 산다" };
+  function drawGame(el) {
+    const { t, i, r, me } = game, b = t.b, s = L.tally(T.plays), h = L.habit(T.plays), count = DATA.search.filter(x => x.type === "stock").length;
+    const row = (key, name, v) => `<div${key === me ? ' class="me"' : ""}><span>${name}${key === me ? ` <span class="badge b-hold">내 선택</span>` : ""}</span><span><b class="${tone(v)}">${v ? pct(v) : "0%"}</b></span></div>`;
+    const habits = { once: h && `산 ${h.n}판 중 ${h.k}판을 한 번에 샀어요. 나눠 사면 이익으로 끝난 비율이 ${whole(E.WAYS.once)}%에서 ${whole(E.WAYS.split)}%로 올랐어요. <button type="button" class="link inline" data-lesson="split">1강 보기</button>`,
+      shy: h && `${h.n}판 중 ${h.k}판을 안 샀어요. 안 사면 안 잃지만 벌 수도 없어요. 무서우면 적게 사 보세요. <button type="button" class="link inline" data-lesson="size">4강 보기</button>`, good: "나눠 사는 습관이 잡혔어요. 그대로 하면 돼요." };
+    el.innerHTML = glue(`<div data-chart></div><p class="legend"><span><i class="ln k-price"></i>주가</span><span><i class="ln k-ma"></i>50일 평균</span><span><i class="ln k-mute"></i>200일 평균</span></p>` + (!me
+      ? `${chartGood({ b: L.upTo(b, i) }) || `<p class="sub">차트에서 좋은 점이 하나도 없는 날이에요.</p>`}
+        <p class="hook">여기서 어떻게 할까요?</p><div class="acts grow">${Object.entries(PICKS).map(([k, name]) => `<button type="button" data-me="${k}">${name}</button>`).join("")}</div>
+        <p class="sub">미국 주식 ${count}개의 최근 10년 중 아무 날이에요. 이 날 가격을 100으로 바꿨어요. 산 다음 파는 건 앱 규칙대로 해요.</p>`
+      : `<div class="late"><p class="hook">${esc(t.name)}, ${+b.d[i].slice(0, 4)}년 ${+b.d[i].slice(5, 7)}월 ${+b.d[i].slice(8)}일이었어요</p><p>${L.say(me, r)}</p>
+        <div class="rows">${row("once", "한 번에 샀다면", r.once.ret)}${row("split", "나눠 샀다면", r.split.ret)}${row("skip", "안 샀다면", 0)}${row("", "안 팔고 석 달 들고 있었다면", r.hold)}</div>
+        <div class="acts"><button type="button" class="primary" data-next>다음 차트</button></div>
+        <div class="box score"><p class="sub">내 성적, ${s.n}판</p>${trio([[s.bought ? `${s.win}/${s.bought}` : "-", "산 판 중 이김"], [`<span class="${tone(s.me)}">${pct(s.me)}</span>`, "내 평균"], [`<span class="${tone(s.always)}">${pct(s.always)}</span>`, "매번 나눠 샀다면"]])}
+        <p>${h ? habits[h.key] : `${L.PRACTICE.enough}판을 하면 내 습관을 알려드려요.`}</p><p class="sub">${s.n < 20 ? "20판은 넘어야 실력인지 운인지 보여요. " : ""}<button type="button" class="link inline" data-forget>성적 지우기</button></p></div>
+        <p class="sub">준비한 돈 전체에 견준 수익이에요. 지금까지 살아남은 회사들이라 실제보다 조금 좋게 나와요.</p></div>`));
+    practiceChart(el.querySelector("[data-chart]"), game);
+  }
+  function practiceChart(el, { t, i, r, me }) {
+    const b = t.b, P = L.PRACTICE, a = i - P.past + 1, n = P.past + (me ? P.next : 0), k = 100 / b.c[i], cut = (xs, m) => xs.slice(a, a + m).map(x => x == null ? null : x * k);
+    const closes = cut(b.c, n), mas = [[cut(b.maEntry, P.past), "l-ma"], [cut(b.maTrend, P.past), "l-mute"]], now = P.past - 1, my = me && me !== "skip" ? r[me] : null;
+    chart(el, {   // 가격 범위는 보이는 값으로만 정한다. 아직 안 골랐으면 앞날이 눈금으로도 새지 않게
+      n, slots: P.past + P.next, height: 250, gutter: 1, ...range([...closes, ...mas.flatMap(m => m[0])], 0.08), labels: [],
+      aria: me ? `${t.name} 주가. 고른 날부터 석 달 뒤까지 ${pct(closes[n - 1] / 100 - 1)}` : `이름을 가린 주가. 여섯 달 동안 ${pct(100 / closes[0] - 1)} 움직였고, 앞으로 석 달은 가려져 있어요`,
+      ticks: [{ i: 0, text: me ? month(b.d[a]) : "여섯 달 전" }, { i: now, text: me ? day(b.d[i]) : "오늘", keep: true }, { i: P.past + P.next - 1, text: me ? month(b.d[a + n - 1]) : "석 달 뒤" }],
+      marks: (x, y, R) => (me ? `<line class="ref" x1="${x(now)}" x2="${x(now)}" y1="8" y2="226"/>` : `<rect class="veil" x="${x(now)}" y="8" width="${R - x(now)}" height="218" rx="16"/><text class="q" x="${(x(now) + R) / 2}" y="134" text-anchor="middle">?</text>`)
+        + mas.map(([xs, cls]) => `<path class="${cls}" d="${line(xs.map((v, j) => [j, v]).filter(p => p[1] != null), x, y)}"/>`).join("")
+        + `<path class="l-price" d="${line(closes.slice(0, P.past).map((v, j) => [j, v]), x, y)}"/>` + (me ? `<path class="l-price future" pathLength="1" d="${line(closes.slice(now).map((v, j) => [now + j, v]), x, y)}"/>` : "")
+        + `<circle class="f-price" cx="${x(now)}" cy="${y(100)}" r="5"/>` + (my ? my.buys.map(z => `<circle class="f-safe late" cx="${x(z.i - a)}" cy="${y(z.px * k)}" r="6"/>`).join("") + (my.end ? `<circle class="f-risk late" cx="${x(my.end - a)}" cy="${y(b.o[my.end] * k)}" r="6"/>` : "") : ""),
+      dots: j => [{ v: closes[j], cls: "f-price" }],
+      tip: j => me ? `<b>${b.d[a + j].replaceAll("-", ".")}</b><br>종가 ${usd(b.c[a + j])}` : `<b>${j === now ? "오늘" : `${now - j}거래일 전`}</b><br>${closes[j].toFixed(1)}`,
+    });
+    if (my) el.nextElementSibling.insertAdjacentHTML("afterbegin", `<span><i class="b-new"></i>산 날</span><span>${my.end ? `<i class="b-bad"></i>${my.left < 1e-9 ? "다 판 날" : "판 날"}` : "석 달 뒤에도 갖고 있어요"}</span>`);
+  }
 
   function calc(t, p) {
     const b = t.b, i = b.n - 1, { mine, c, account, ...z } = plan(t, p);
@@ -1793,7 +2138,7 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), 2600);
   }
   // ── 탭 ────────────────────────────────────────────────
-  const TABS = ["today", "stocks", "mine", "crisis"], scrolled = {};
+  const TABS = ["today", "stocks", "mine", "study", "crisis"], scrolled = {};
   let tab = "today";
   function showTab(name, y) {
     const same = name === tab;
@@ -1822,12 +2167,14 @@
     const to = e.target.closest("[data-tab]");
     if (to) { if (sheet.open) sheet.close(); return showTab(to.dataset.tab); }
     if (e.target === sheet || e.target.closest("[data-close]")) return sheet.close();
-    const b = e.target.closest("[data-open],[data-act],[data-detail],[data-add],[data-find],[data-go],[data-jump],[data-more],[data-ring]");
+    const b = e.target.closest("[data-open],[data-act],[data-detail],[data-add],[data-find],[data-go],[data-jump],[data-more],[data-ring],[data-lesson],[data-practice]");
     if (!b || !DATA.list.length) return;
     const d = b.dataset, i = +d.i;
     if (d.go) return go(d.go);
     if (d.jump) return glide(document.getElementById(d.jump));
     if (d.more) return SHEETS[d.more]();
+    if (d.lesson) return lesson(d.lesson);
+    if ("practice" in d) return practice();
     if (d.ring) return RINGS[d.ring]();
     if (d.find) return find(d.find, d.at);
     if (d.detail) return detail(d.detail, d.at);
@@ -1860,9 +2207,9 @@
     if (Date.now() - loadedAt > 6e5 && !sheet.open) start();
     readRing();   // 그사이 온 알림, 폰 설정에서 바꾼 것
   });
-  addEventListener("storage", () => { readStore(); render(); need(S.holdings.map(h => h.ticker)).then(more => more && render()); });
+  addEventListener("storage", () => { readStore(); readStudy(); render(); need(S.holdings.map(h => h.ticker)).then(more => more && render()); });
 
-  readStore();
+  readStore(); readStudy();
   if (RING.ok) navigator.serviceWorker.addEventListener("message", readRing);   // 화면을 열어둔 사이에 알림이 왔다
   start().then(importFromLink).then(readRing);
 })();

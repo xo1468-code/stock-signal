@@ -362,7 +362,7 @@ def build_search(items, done, now):
 
 def stamp_assets(site):
     """코드를 고쳐 배포했을 때 폰에 남아 있던 예전 파일과 섞이지 않게, 내용이 바뀌면 주소도 바뀌게 한다."""
-    names = ("style.css", "copy.js", "engine.js", "note.js", "app.js")
+    names = ("style.css", "copy.js", "engine.js", "study.js", "note.js", "app.js")
     version = {name: hashlib.sha256((site / name).read_bytes()).hexdigest()[:8] for name in names}
     for page in (site / "index.html", site / "sw.js"):   # 알림(sw.js)도 규칙이 바뀌면 폰이 새로 받는다
         text = page.read_text(encoding="utf-8")

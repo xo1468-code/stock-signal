@@ -22,6 +22,7 @@
   <button type="button" role="tab" id="t-today" data-tab="today" aria-controls="p-today" aria-selected="true">오늘</button>
   <button type="button" role="tab" id="t-stocks" data-tab="stocks" aria-controls="p-stocks" aria-selected="false" tabindex="-1">종목</button>
   <button type="button" role="tab" id="t-mine" data-tab="mine" aria-controls="p-mine" aria-selected="false" tabindex="-1">내 주식</button>
+  <button type="button" role="tab" id="t-study" data-tab="study" aria-controls="p-study" aria-selected="false" tabindex="-1">전략 교육</button>
   <button type="button" role="tab" id="t-crisis" data-tab="crisis" aria-controls="p-crisis" aria-selected="false" tabindex="-1">위기 매수<i id="crisisDot" hidden><span class="sr">위기 단계 도달</span></i></button>
 </nav>
 
@@ -36,7 +37,7 @@
   </div>
   <div id="feed" hidden>
     <nav class="jump wrap" aria-label="얼마나 오래 둘 돈인가요">
-      <button type="button" data-go="ch-month">한 달</button><button type="button" data-go="ch-day">하루</button><button type="button" data-go="ch-years">3년 넘게</button><button type="button" data-go="ch-ways">기법</button><button type="button" data-go="ch-market">시장</button>
+      <button type="button" data-go="ch-month">한 달</button><button type="button" data-go="ch-day">하루</button><button type="button" data-go="ch-years">3년 넘게</button><button type="button" data-go="ch-market">시장</button>
     </nav>
 
     <section class="chap" id="ch-month" aria-labelledby="h-month">
@@ -64,12 +65,6 @@
         <div id="years"></div>
       </div>
       <div class="wrap bento" id="yearsMore"></div>
-    </section>
-
-    <section class="chap" id="ch-ways" aria-labelledby="h-ways">
-      <h2 class="wrap" id="h-ways"><b>투자 기법.</b> <span>이길 확률로 골랐어요.</span></h2>
-      <div class="tile"><div id="ways"></div></div>
-      <div class="wrap bento" id="waysMore"></div>
     </section>
 
     <section class="chap" id="ch-market" aria-labelledby="h-market">
@@ -127,6 +122,23 @@
     <div class="wrap slim"><div class="card" id="closed"></div></div>
   </section>
   <div class="wrap slim acts"><button type="button" data-open="move">다른 기기로 옮기기</button></div>
+</div>
+
+<!-- 전략 교육: 지금 들을 강의 하나, 차트 연습, 강의 전체 -->
+<div id="p-study" role="tabpanel" aria-labelledby="t-study" hidden>
+  <div class="wrap lead"><h2>전략 교육.</h2><p>지난 기록으로 배우는 심화 과정.</p></div>
+  <section class="chap" aria-labelledby="h-now">
+    <h2 class="wrap" id="h-now"><b>지금 들을 강의.</b> <span>딱 하나만.</span></h2>
+    <div class="tile"><div id="lesson"></div></div>
+  </section>
+  <section class="chap night" id="ch-play" aria-labelledby="h-play">
+    <h2 class="wrap" id="h-play"><b>차트 연습.</b> <span>미래를 가렸어요.</span></h2>
+    <div class="tile"><div id="practice"></div></div>
+  </section>
+  <section class="chap" id="ch-course" aria-labelledby="h-course">
+    <h2 class="wrap" id="h-course"><b>심화 과정.</b> <span>모두 7강이에요.</span></h2>
+    <div class="wrap bento" id="course"></div>
+  </section>
 </div>
 
 <!-- 위기 매수: 늘 검은 화면 -->
@@ -210,6 +222,7 @@
 
 <script src="copy.js"></script>
 <script src="engine.js"></script>
+<script src="study.js"></script>
 <script src="note.js"></script>
 <script src="app.js"></script>
 </body>

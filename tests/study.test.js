@@ -1,0 +1,193 @@
+// 실행: node --test tests/study.test.js
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const E = require("../static/engine.js"), S = require("../static/study.js");
+const near = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) < tol, `${a} ≈ ${b}`);
+const pct = v => Math.round(v * 100) + "%";
+
+function bars(closes, from = "2020-01-01") {
+  const b = { d: [], o: [], h: [], l: [], c: [] };
+  let d = from;
+  closes.forEach((c, i) => { d = E.shiftSession(d, 1); const o = i ? closes[i - 1] : c; b.d.push(d); b.o.push(o); b.c.push(c); b.h.push(Math.max(o, c) * 1.005); b.l.push(Math.min(o, c) * 0.995); });
+  return E.prepare(b);
+}
+function randomBars(seed, n = 900) {   // 재현 가능한 가짜 시세
+  let s = seed, p = 100; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  return bars(Array.from({ length: n }, () => p *= 1 + (rnd() - 0.485) * 0.06));
+}
+
+test("강의 카드의 큰 숫자는 자료의 숫자와 같다", () => {
+  const fig = Object.fromEntries(S.LESSONS.map(l => [l.key, l.fig]));
+  assert.equal(fig.split, pct(E.WAYS.split));
+  assert.equal(fig.stop, pct(S.STOPS[0].back));
+  assert.equal(fig.take, pct(S.TRAP.win));
+  assert.equal(fig.size, `${pct(S.SIZES[0].year)}와 ${pct(S.SIZES[2].year)}`);
+  for (const k of ["red", "half"]) assert.ok(S.SIZES.every((x, i) => !i || x[k] < S.SIZES[i - 1][k]), "많이 나눌수록 줄어든다: " + k);
+  assert.equal(fig.chart, pct(S.BOTH.up[0]));
+  assert.equal(fig.triple, pct(S.TRIPLES.at(-1).same).replace("-", "−"));
+  assert.ok(S.LESSONS[0].small.includes(pct(E.WAYS.once)) && S.LESSONS[4].small.includes(pct(S.BOTH.up[1])));
+  assert.equal(S.OURS.win, E.WAYS.split);
+  assert.equal(S.TAKES.find(t => t.key === "third").win, E.WAYS.split);   // 앱 규칙은 강의마다 같은 숫자로 말한다
+});
+
+test("격언을 뺀 모든 강의에 문제가 하나씩 있고, 답은 보기 안에 있다", () => {
+  assert.deepEqual(Object.keys(S.QUIZ), S.LESSONS.map(l => l.key).filter(k => k !== "saying"));
+  for (const q of Object.values(S.QUIZ)) assert.ok(q.a[q.ok] && q.why);
+  assert.equal(new Set(Object.values(S.QUIZ).map(q => q.ok)).size, 2, "맞는 답이 늘 같은 자리에 있으면 안 읽고도 맞힌다");
+  assert.equal(new Set(S.SAYINGS.map(s => s.key)).size, S.SAYINGS.length);
+});
+
+test("세 번 연달아 질 확률은 실제로 계산한 값과 같다", () => {
+  const run = (p, n, k) => { let s = [1, ...Array(k - 1).fill(0)], hit = 0; for (let i = 0; i < n; i++) { const t = Array(k).fill(0); s.forEach((v, j) => { t[0] += v * p; if (j + 1 >= k) hit += v * (1 - p); else t[j + 1] += v * (1 - p); }); s = t; } return hit; };
+  near(S.ROW3, run(E.WAYS.split, 20, 3), 0.005);
+  assert.equal(S.longestLoss([true, false, false, true, false, false, false, true]), 3);
+  assert.equal(S.longestLoss([true, true]), 0);
+  assert.equal(S.flips(20, 0.63, () => 0.5).filter(Boolean).length, 20);
+});
+
+test("파는 가격에 닿은 비율은 산 뒤 한 달 안의 종가로만 센다", () => {
+  assert.equal(S.touch(bars(Array(200).fill(100)), 0.03), null);         // 기록이 짧다
+  assert.deepEqual(S.touch(bars(Array(600).fill(100)), 0.03).hit, 0);
+  const dip = Array(600).fill(100); dip[300] = 95;                       // 하루 빠졌다가 다음 날 돌아온다
+  const r = S.touch(bars(dip), 0.03), half = S.touch(bars(dip), 0.06);
+  near(r.hit * r.n, 21);                                                 // 그날을 한 달 안에 둔 21번. 빠진 다음 날 시가(95)에 산 날은 세지 않는다
+  assert.equal(r.back, 1);
+  assert.equal(half.hit, 0); assert.equal(half.back, null);
+});
+
+test("차트 신호의 마지막 값은 앱이 쓰는 값과 같다", () => {
+  for (const seed of [7, 21, 99]) {
+    const b = randomBars(seed), x = S.signals(b), a = E.adx(b), i = b.n - 1;
+    near(x.adx[i], a.value); assert.equal(x.up[i], a.up);
+    for (const k of ["rsi", "adx", "up", "macd", "signal", "mid", "high", "low"]) assert.equal(x[k].length, b.n, k);
+    assert.ok(x.rsi.slice(1).every(v => v >= 0 && v <= 100));
+    near(x.mid[i], b.c.slice(-20).reduce((s, v) => s + v, 0) / 20, 1e-6);
+    near(x.high[i] - x.mid[i], x.mid[i] - x.low[i], 1e-6);
+    assert.equal(S.sideOf("ma", b, x), b.c[i] > b.maTrend[i] ? 0 : 1);
+    for (const { key } of S.CHARTS) assert.ok([0, 1, -1].includes(S.sideOf(key, b, x)), key);
+    const on = E.chartView(b).find(v => v.name === "일목 구름 위").on;
+    assert.equal(S.sideOf("cloud", b, x) === 0, on);
+  }
+  const up = bars(Array.from({ length: 300 }, (_, i) => 100 * 1.004 ** i)), x = S.signals(up);
+  near(x.rsi[299], 100, 1e-6);
+  assert.equal(S.sideOf("rsi", up, x), 0); assert.equal(S.sideOf("adx", up, x), 0); assert.equal(S.sideOf("macd", up, x), 0);
+  assert.equal(S.sideOf("ma", bars(Array(40).fill(100)), S.signals(bars(Array(40).fill(100)))), null);   // 갓 상장
+});
+
+test("3배 상품은 내렸다 제자리로 와도 덜 돌아온다", () => {
+  assert.equal(S.bounce(0), 100);
+  near(S.bounce(1), 93.3333, 1e-3);
+  near(S.bounce(5), 100 * 0.933333 ** 5, 1e-3);
+});
+
+test("원래 주식이 같은 가격이던 가장 오래된 날을 찾는다", () => {
+  const n = 400, u = bars(Array.from({ length: n }, (_, i) => i < 200 ? 100 : i < 300 ? 130 : i < n - 1 ? 90 : 100)), b = bars(Array.from({ length: n }, (_, i) => 50 - i * 0.1));
+  const r = S.samePrice(u, b);
+  assert.equal(r.d, u.d[n - 1 - 252]);                                  // 1년 안에서 가장 오래된 날
+  near(r.from[0], 100); near(r.to[0], 100);
+  near(r.r, b.c[n - 1] / b.c[n - 1 - 252] - 1);
+  assert.equal(S.samePrice(bars(Array.from({ length: n }, (_, i) => 100 + i)), b), null);
+});
+
+test("들을 강의는 내 주식의 급한 것부터 고르고, 들은 강의는 건너뛴다", () => {
+  const lim = E.limitsOf(40000, 0.01), weak = bars(Array.from({ length: 400 }, (_, i) => 200 - i * 0.3)), calm = bars(Array.from({ length: 400 }, (_, i) => 100 + i * 0.2));
+  const m = { r: 10, stop: 90, entry: 100, target: 110, targetHit: false, stage: 1, signal: null };
+  const stock = more => ({ t: { b: calm }, m, px: 101, left: 1, size: 1, adds: [], todo: null, ...more });
+  const pick = (views, done = {}) => { const r = S.suggest(views, lim, done); return r && [r.key, r.why]; };
+  assert.deepEqual(pick([]), ["split", "next"]);
+  assert.deepEqual(pick([], { split: "2026-12-24" }), ["stop", "next"]);
+  const lever = { x: { signal: null }, u: { b: calm }, t: { b: calm }, m: null, adds: [], left: 1, px: 5 }, selling = stock({ todo: { kind: "sell" } });
+  assert.deepEqual(pick([stock(), lever]), ["triple", "lever"]);
+  assert.deepEqual(pick([lever, selling]), ["stop", "sell"]);
+  assert.deepEqual(pick([stock({ todo: { kind: "late" } })]), ["stop", "sell"]);   // 파는 날이 지났는데 아직 들고 있다
+  assert.deepEqual(pick([lever, selling], { stop: "2026-12-24" }), ["triple", "lever"]);
+  assert.deepEqual(pick([stock({ px: 108 })]), ["take", "goal"]);
+  assert.deepEqual(pick([stock({ left: 500, size: 500 })]), ["size", "big"]);
+  assert.deepEqual(pick([stock({ adds: [{ qty: 1, line: 95 }] })]), ["split", "adds"]);
+  assert.deepEqual(pick([stock({ t: { b: weak } })]), ["chart", "weak"]);
+  assert.deepEqual(pick([stock()]), ["split", "next"]);
+  assert.deepEqual(pick([{ t: undefined, adds: undefined }]), ["split", "next"]);   // 시세를 못 받은 주식
+  assert.equal(pick([], Object.fromEntries(S.LESSONS.map(l => [l.key, "2026-12-24"]))), null);
+});
+
+test("연습할 날은 앞으로 1년, 뒤로 석 달이 있는 날만 고른다", () => {
+  assert.equal(S.deal(randomBars(3, 312)), -1);
+  assert.equal(S.deal(randomBars(3, 313), () => 0.7), 252);
+  const b = randomBars(3, 900);
+  assert.equal(S.deal(b, () => 0), 252);
+  assert.equal(S.deal(b, () => 0.999999), 900 - 1 - S.PRACTICE.next);
+  assert.equal(S.deal(b, () => 1), 900 - 1 - S.PRACTICE.next);
+});
+
+test("연습 결과는 가린 석 달 안의 시세로만 정해지고, 그 안에 끝난 거래는 앱의 기록과 같다", () => {
+  let ended = 0, open = 0;
+  for (const seed of [5, 11, 23]) {
+    const b = randomBars(seed);
+    for (let i = 260; i < b.n - 61; i += 17) {
+      const r = S.play(b, i), last = i + S.PRACTICE.next, changed = { ...b, o: b.o.slice(), h: b.h.slice(), l: b.l.slice(), c: b.c.slice() };
+      for (let j = last + 1; j < b.n; j++) for (const k of ["o", "h", "l", "c"]) changed[k][j] *= 3;
+      const again = S.play(changed, i);
+      near(again.once.ret, r.once.ret); near(again.split.ret, r.split.ret); near(r.hold, b.c[last] / b.o[i + 1] - 1);
+      for (const [mode, parts] of [["once", [1]], ["split", E.SPLIT.parts]]) if (r[mode].end) { near(r[mode].ret, E.tradeFrom(b, i, parts).ret); ended++; } else { assert.ok(r[mode].left > 0); open++; }
+    }
+  }
+  assert.ok(ended > 20 && open > 20, `${ended} ${open}`);
+});
+
+test("연습 결과의 한마디는 그 판에서 정말 있었던 일이다", () => {
+  const seen = new Set();
+  for (const seed of [3, 5, 8, 11, 23, 42]) {
+    const b = randomBars(seed);
+    for (let i = 252; i < b.n - 61; i += 3) {
+      const r = S.play(b, i);
+      for (const me of ["once", "split", "skip"]) {
+        const t = S.say(me, r), my = r[me] || { ret: 0, buys: [] }, other = me === "once" ? r.split : r.once, dip = r.split.buys.length > 1;
+        const only = (words, fact) => { if (words.test(t)) assert.ok(fact, `${me}: ${t} ${JSON.stringify(r)}`); };
+        seen.add(t.replace(/\d+/, ""));
+        only(/이겼어요/, my.ret >= 0.0005); only(/^졌|는 졌어요|아직 손해/, my.ret < 0);
+        only(/여기서 멈췄어요/, my.end && r.hold < my.ret); only(/팔고 나서 다시 올랐어요/, my.end && r.hold > 0); only(/계속 갖고 있어요/, !my.end && my.left > 0);
+        only(/덜 벌었어요/, my.ret < other.ret); only(/나눠 샀으면 더/, other.ret > my.ret); only(/더 벌었어요|덕을 봤어요/, /나눠 샀으면/.test(t) || my.ret > other.ret);
+        only(/바로 올라서/, !dip); only(/잠깐 떨어졌다가|떨어질 때 더 산/, dip); only(/나눠 산 덕에 덜 빠졌어요/, r.hold < my.ret); only(/일부를 팔았어요/, my.left < 1);
+        only(/손해를 피했어요/, r.split.ret < 0); only(/놓쳤지만/, r.split.ret > 0);
+      }
+    }
+  }
+  assert.ok(seen.size > 14, "나온 말 " + seen.size);
+});
+
+test("가린 차트에는 뒤의 값이 새어 나오지 않는다", () => {
+  const b = randomBars(8), i = 500, cut = S.upTo(b, i), later = bars([...b.c.slice(0, i + 1), ...Array(200).fill(b.c[i] * 5)]);   // 그 뒤에 다섯 배로 뛴 주식
+  assert.equal(cut.n, i + 1);
+  for (const k of ["d", "o", "h", "l", "c", "atr", "maEntry", "maTrend"]) assert.equal(cut[k].length, i + 1, k);
+  assert.deepEqual(E.chartView(cut), E.chartView(S.upTo(later, i)));
+  assert.deepEqual(E.entryState(cut), E.entryAt(b, i));
+  assert.equal(b.c.length, b.n);   // 원래 시세는 그대로
+});
+
+test("전적은 안 산 판을 0%로 치고, 이긴 판은 산 판에서만 센다", () => {
+  const p = (me, once, split) => ({ t: "AAPL", d: "2024-01-02", me, once, split });
+  const r = S.tally([p("once", 0.1, 0.05), p("skip", 0.2, 0.1), p("split", -0.2, -0.08)]);
+  assert.deepEqual([r.n, r.bought, r.win], [3, 2, 1]);
+  near(r.me, 0.02 / 3); near(r.always, 0.07 / 3); near(r.worst, -0.08);
+  assert.deepEqual(S.tally([]), { n: 0, bought: 0, win: 0, me: 0, always: 0, worst: 0 });
+  const of = (...xs) => S.habit(xs.flatMap(([me, k]) => Array(k).fill(p(me, 0, 0))));
+  assert.equal(of(["once", 4]), null);                                   // 네 판으로는 말하지 않는다
+  assert.deepEqual(of(["once", 5]), { key: "once", k: 5, n: 5 });
+  assert.deepEqual(of(["skip", 4], ["once", 2]), { key: "shy", k: 4, n: 6 });
+  assert.equal(of(["split", 4], ["once", 2]).key, "good");
+  assert.equal(of(["skip", 3], ["split", 3]).key, "good");
+});
+
+test("저장된 진도는 아는 항목만 받는다", () => {
+  assert.deepEqual(S.clean(null), { done: {}, ox: {}, plays: [] });
+  assert.deepEqual(S.clean({ done: "x", ox: 3, plays: {} }), { done: {}, ox: {}, plays: [] });
+  const ok = { t: "KO", d: "2024-01-02", me: "split", once: 0.1, split: 0.05 };
+  const c = S.clean({ done: { stop: "2026-12-24", hack: "2026-12-24", take: "<b>" }, ox: { may: false, x: true, santa: "yes" }, plays: [ok, { ...ok, me: "all" }, { ...ok, once: "1" }, null, { ...ok, extra: 1 }] });
+  assert.deepEqual(c, { done: { stop: "2026-12-24" }, ox: { may: false }, plays: [ok, ok] });
+  assert.equal(S.clean({ plays: Array(150).fill(ok) }).plays.length, S.KEEP);
+});
+
+test("산타 랠리는 마지막 5거래일과 새해 첫 2거래일이다", () => {
+  for (const d of ["2026-12-24", "2026-12-31", "2027-01-05"]) assert.deepEqual(S.santa(d), ["2026-12-24", "2027-01-05"], d);
+  for (const d of ["2026-12-23", "2027-01-06", "2026-07-01"]) assert.equal(S.santa(d), null, d);
+});
