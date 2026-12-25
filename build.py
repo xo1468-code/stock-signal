@@ -355,12 +355,13 @@ def build_search(items, done, now):
 
 def stamp_assets(site):
     """코드를 고쳐 배포했을 때 폰에 남아 있던 예전 파일과 섞이지 않게, 내용이 바뀌면 주소도 바뀌게 한다."""
-    page = site / "index.html"
-    html = page.read_text(encoding="utf-8")
-    for name in ("style.css", "copy.js", "engine.js", "app.js"):
-        version = hashlib.sha256((site / name).read_bytes()).hexdigest()[:8]
-        html = html.replace(f'"{name}"', f'"{name}?v={version}"')
-    page.write_text(html, encoding="utf-8")
+    names = ("style.css", "copy.js", "engine.js", "note.js", "app.js")
+    version = {name: hashlib.sha256((site / name).read_bytes()).hexdigest()[:8] for name in names}
+    for page in (site / "index.html", site / "sw.js"):   # 알림(sw.js)도 규칙이 바뀌면 폰이 새로 받는다
+        text = page.read_text(encoding="utf-8")
+        for name in names:
+            text = text.replace(f'"{name}"', f'"{name}?v={version[name]}"')
+        page.write_text(text, encoding="utf-8")
 
 
 def main():

@@ -8,6 +8,7 @@ on:
     - cron: "11 22-23 * * 1-5"       # 한국 07:11, 08:11
     - cron: "37 1,5,9,12 * * 2-6"    # 한국 10:37, 14:37, 18:37, 21:37 — 아침에 빠졌을 때 대비
     - cron: "53 15,18 * * 1-5"       # 한국 00:53, 03:53 — 장중 참고가
+    - cron: "37 1,4 * * 1"           # 월요일 한국 10:37, 13:37 — 금요일 종가로 나온 할 일을 파는 날 아침에 한 번 더 알린다
   # 관심종목(watchlist.txt)이나 코드를 고치면 바로 다시 계산
   push:
     branches: [main]
@@ -26,6 +27,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.site.outputs.updated }}
+      date: ${{ steps.site.outputs.date }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,9 +38,16 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       # 규칙이 깨진 채로 배포되지 않게 먼저 검사한다. 실패하면 지금 화면이 그대로 유지된다
-      - run: node --test tests/engine.test.js
+      - run: node --test tests/*.test.js
       - run: python -m unittest discover tests
       - run: python build.py
+      # 화면이 "이 폰은 연결됐어요"를 알 수 있게 이름표만 남긴다. 열쇠나 알림 주소는 들어가지 않는다
+      - run: node push.js mark site/data/alert.json
+        continue-on-error: true
+        env:
+          ALERT: ${{ secrets.ALERT }}
+      - id: site
+        run: jq -r '"updated=\(.updated)", "date=\([.tickers[].date // empty] | max)"' site/data/index.json >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
@@ -47,6 +58,42 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # 아침 알림. 앱에서 만든 열쇠를 Secrets에 ALERT라는 이름으로 넣은 사람만 쓴다. 실패해도 화면은 이미 배포됐다
+  alert:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - id: day
+        run: echo "key=alert-$(TZ=Asia/Seoul date +%F)-$DATE" >> "$GITHUB_OUTPUT"
+        env:
+          DATE: ${{ needs.build.outputs.date }}
+      # 같은 종가로는 하루에 한 번만 울린다. 보낸 날은 캐시에 표시해 둔다
+      - id: sent
+        uses: actions/cache/restore@v4
+        with:
+          path: .sent
+          key: ${{ steps.day.outputs.key }}
+      - id: send
+        if: github.event_name == 'workflow_dispatch' || steps.sent.outputs.cache-hit != 'true'
+        run: node push.js send "$SITE" "$UPDATED" "$DATE" && date > .sent
+        env:
+          ALERT: ${{ secrets.ALERT }}
+          SITE: ${{ needs.deploy.outputs.url }}
+          UPDATED: ${{ needs.build.outputs.updated }}
+          DATE: ${{ needs.build.outputs.date }}
+      - if: steps.send.outputs.sent == 'true' && steps.sent.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .sent
+          key: ${{ steps.day.outputs.key }}

@@ -606,19 +606,113 @@
     return !r ? 0 : x > 1 ? r : 1 / r;
   }
 
+  // ── 내 주식 하나: 지금 상태와 오늘 할 일 ──────────────────────
+  // 화면(app.js)과 아침 알림(sw.js)이 같은 계산을 쓴다. 여기서는 할 일의 종류와 수량만 정하고, 문장은 app.js와 note.js가 붙인다
+  const add = (xs, f) => xs.reduce((s, x) => s + f(x), 0);
+  // 산 날(휴장일이면 그 앞 거래일)의 종가. 아직 그날 종가가 없으면 0
+  const closeOn = (b, d) => d >= b.d[0] && d <= b.d[b.n - 1] ? b.c[b.d.filter(x => x <= d).length - 1] : 0;
+  // 산 뒤 1주가 몇 주가 됐나. 그대로거나 산 가격을 이미 새 단위로 고쳤으면 1, 알 수 없으면 0
+  function splitSince(h, b) {
+    const c = closeOn(b, h.date), gap = x => Math.abs(Math.log(h.entry / x));
+    return h.ref && c && gap(h.ref) < gap(c) ? splitOf(h.ref / c) : 1;
+  }
+  // 나눠 팔 수량. 1주면 나누지 않고, 소수점 보유면 0.01주 단위
+  const partOf = (q, part) => !Number.isInteger(q) ? Math.floor(q * part * 100) / 100 : q > 1 ? Math.max(1, Math.round(q * part)) : 0;
+  const thirdOf = q => partOf(q, RULES.targetPart);
+  const halfOf = q => Number.isInteger(q) ? Math.floor(q / 2) : partOf(q, 0.5);
+
+  // h = 보유 내역, t = {type, b, live}, u = 3배 상품의 원래 주식. far = 파는 가격까지 남은 비율
+  // todo.kind: fix 수량 고치기 / date 매수일 넣기 / sell 전부 팔기 / late 지난 매도 신호 / touch 비상 주문 확인 / eve 실적 전 절반 / third 1/3 익절 / half 지수 절반 / refill 지수 다시 채우기
+  function check(h, t, u, now = new Date()) {
+    const v = { h, t, left: +(h.qty - add(h.sold, s => s.qty)).toFixed(4) };
+    if (!t || !t.b) return v;
+    const b = t.b, last = b.n - 1, todo = x => Object.assign(v, { todo: x });
+    if (splitSince(h, b) !== 1) return todo({ kind: "fix" });
+    // 오늘 산 종목은 어제 종가와 비교하면 안 되니 장중 참고가(없으면 매수가)로 본다
+    v.px = h.date > b.d[last] ? (t.live ? t.live.price : h.entry) : b.c[last];
+    v.cost = h.qty * h.entry;
+    v.got = add(h.sold, s => s.qty * s.price);
+    v.pl = v.got + v.left * v.px - v.cost;
+    if (t.type === "lever") {
+      const k = u && u.b;
+      if (!k) return v;
+      if (!(h.restart || h.date)) return todo({ kind: "date" });
+      const c = k.c[k.n - 1], x = x3Hold(k, h.restart || h.date), s = x.signal;
+      Object.assign(v, { u, x, at: p => v.px * x3Move(k, p / c, 1),   // 원래 주식이 하루 만에 p가 되면 이 상품은 약 얼마
+        risk: s ? 0 : v.left * v.px * Math.min(1, X3.times * Math.max(0, 1 - (x.stop - RULES.emergencyATR * k.atr[k.n - 1]) / c)), far: s ? null : Math.max(0, 1 - x.stop / c) });
+      return todo(s ? { kind: k.d[k.n - 1] < londonAfter(s.date) ? "sell" : "late", qty: v.left } : null);   // 신호 뒤로 런던장이 한 번도 안 열렸으면 아직 '오늘 팔 것'이다
+    }
+    if (t.type === "index") {
+      v.s = indexState(b);
+      v.risk = v.left * v.px * RULES.indexStress;
+      return todo(indexTodo(v));
+    }
+    // '오늘부터 새로 관리'를 고른 주식은 그날 종가에 다시 산 것으로 보고 손절선을 잡는다. 손익은 실제 매수가 그대로
+    const k = b.d.indexOf(h.restart);
+    v.base = k < 0 ? h : { ...h, entry: b.c[k], date: shiftSession(h.restart, 1) };
+    v.after = h.sold.filter(s => s.date > h.restart);
+    v.size = v.left + add(v.after, s => s.qty);
+    v.m = v.base.date ? manage(b, v.base) : null;
+    if (!v.m) return todo({ kind: "date" });
+    v.end = v.got + v.left * v.m.stop - v.cost;        // 손절선에서 끝났을 때 손익
+    v.risk = v.m.signal ? 0 : v.left * Math.max(0, v.px - v.m.emergency);
+    v.far = v.m.signal ? null : Math.max(0, 1 - v.m.stop / v.px);
+    return todo(stockTodo(v, now));
+  }
+  function stockTodo({ h, t, m, left, after, size }, now) {
+    const b = t.b, last = b.n - 1, s = m.signal, D = b.earnings, cut = halfOf(left), part = thirdOf(size);
+    if (s) return { kind: s.date < b.d[last] ? "late" : "sell", qty: left };   // 하루 이상 지난 신호는 이미 팔았을 수도 있다
+    if (t.live && t.live.price <= m.emergency) return { kind: "touch", qty: left, price: m.emergency };
+    // 다음 거래일 마감 뒤에 실적이 나온다. 쿠션이 얇으면 발표 전에 절반을 줄인다
+    if (cut && b.toEarnings[last] === 1 && +now < nyTime(D, EARLY.has(D) ? 13 : 16) && h.eve !== D && h.date < D && h.restart < D && !h.sold.some(x => x.date === D) && thinCushion(b, last, m.entry)) return { kind: "eve", qty: cut, date: D };
+    if (m.targetHit && part && !after.length && !h.kept) return { kind: "third", qty: part, price: m.target, date: m.targetDate };
+    return null;
+  }
+  // 월말 판정이 바뀌었는데 아직 처리하지 않은 경우만
+  function indexTodo({ h, s, left }) {
+    if (!s.since || h.date > s.since || (h.done || "") >= s.since) return null;
+    const sold = add(h.sold, x => x.qty), half = halfOf(left);
+    if (!s.full && half && !h.sold.some(x => x.date > s.since)) return { kind: "half", qty: half };
+    return s.full && sold ? { kind: "refill", qty: sold } : null;
+  }
+
+  // ── 왜 움직였나: 그날 등락 = 시장 몫 + 종목 몫 ─────────────────────
+  // 시장 몫 = 시장 등락 × 그전 1년 동안 시장이 1% 움직일 때 이 종목이 움직인 폭. 시장은 S&P500과 나스닥100 중 이 종목과 더 비슷하게 움직인 쪽이다.
+  // z = 종목 몫이 평소 종목 몫의 몇 배인가. 2를 넘으면 뉴스를 찾아볼 만한 날이다
+  const FORCE = { days: 250, min: 60, big: 2 };
+  function force(b, market, i = b.n - 1) {
+    if (!market || i < FORCE.min + 1) return null;
+    const own = k => b.c[k] / b.c[k - 1] - 1, from = Math.max(1, i - FORCE.days);
+    let best = null;
+    for (const key of ["spy", "qqq"]) {
+      const m = b[key] ??= align(b.d, market.d, market[key] || []), mv = k => m[k] > 0 && m[k - 1] > 0 ? m[k] / m[k - 1] - 1 : null;
+      const xs = [], ys = [];
+      for (let k = from; k < i; k++) { const x = mv(k); if (x != null) { xs.push(x); ys.push(own(k)); } }
+      const now = mv(i), n = xs.length;
+      if (now == null || n < FORCE.min) continue;
+      const mx = add(xs, x => x) / n, my = add(ys, y => y) / n;
+      let xx = 0, xy = 0, yy = 0;
+      for (let k = 0; k < n; k++) { xx += (xs[k] - mx) ** 2; yy += (ys[k] - my) ** 2; xy += (xs[k] - mx) * (ys[k] - my); }
+      const fit = xx > 0 && yy > 0 ? xy / Math.sqrt(xx * yy) : 0, beta = xx > 0 ? xy / xx : 0;
+      if (!best || fit > best.fit) best = { fit, beta, mk: beta * now, sd: Math.sqrt(Math.max(0, yy - beta * xy) / (n - 2)) };
+    }
+    if (!best) return null;
+    const r = own(i);
+    return { d: b.d[i], r, mk: best.mk, own: r - best.mk, z: best.sd > 0 ? (r - best.mk) / best.sd : 0, beta: best.beta };
+  }
+
   // 런던증시 휴장일 (평일만). 해마다 이어 적으면 된다
   const LONDON_OFF = new Set(["2026-12-25", "2026-12-28", "2027-01-01", "2027-03-26", "2027-03-29", "2027-05-03", "2027-05-31", "2027-08-30", "2027-12-27", "2027-12-28",
     "2028-01-03", "2028-04-14", "2028-04-17", "2028-05-01", "2028-05-29", "2028-08-28", "2028-12-25", "2028-12-26"]);
   const isLondon = d => new Date(d + "T00:00:00Z").getUTCDay() % 6 !== 0 && !LONDON_OFF.has(d);
+  const londonAfter = d => { do d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10); while (!isLondon(d)); return d; };   // d 다음으로 런던장이 열리는 날
   // 런던장(현지 8시~16시 30분)이 열려 있는지, 아니면 다음에 언제 열리는지
   function london(now) {
     const f = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     const at = t => { const p = Object.fromEntries(f.formatToParts(t).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, min: p.hour * 60 + +p.minute }; };
     const n = at(now), half = /-12-(24|31)$/.test(n.date);
     const open = isLondon(n.date) && n.min >= 480 && n.min < (half ? 750 : 990);
-    let d = n.date;
-    if (!(isLondon(d) && n.min < 480)) do { d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10); } while (!isLondon(d));
-    const t = new Date(d + "T08:00:00Z");
+    const t = new Date((isLondon(n.date) && n.min < 480 ? n.date : londonAfter(n.date)) + "T08:00:00Z");
     return { open, nextOpen: at(t).min === 480 ? t : new Date(+t - 36e5) };
   }
 
@@ -629,7 +723,7 @@
   }
 
   return {
-    RULES, PROFILES, splitOf, worstDay, prepare, shape, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
+    RULES, PROFILES, splitOf, closeOn, splitSince, thirdOf, halfOf, check, FORCE, force, worstDay, prepare, shape, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
     upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, BEST, LEVER, lever, goals, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, X3, x3Hold, x3Move, x3Need, x3Odds, isLondon, london, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

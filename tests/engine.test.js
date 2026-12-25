@@ -227,7 +227,7 @@ test("오를 확률: 지수가 개별주보다, 개별주가 신규 상장주보
 });
 
 test("오를 확률: 한동안 오르기만 했거나 내리기만 한 종목도 100%나 0%가 되지 않는다", () => {
-  const line = k => { const b = flat(0), c = Array.from({ length: 2500 }, (_, i) => 100 * k ** i); let d = "2016-01-01"; return E.prepare({ d: c.map(() => d = E.shiftSession(d, 1)), o: c, h: c, l: c, c }); };
+  const line = k => { const c = Array.from({ length: 2500 }, (_, i) => 100 * k ** i); let d = "2016-01-01"; return E.prepare({ d: c.map(() => d = E.shiftSession(d, 1)), o: c, h: c, l: c, c }); };
   const up = E.upOdds(line(1.001), "stock"), down = E.upOdds(line(0.999), "stock");
   assert.ok(up > 0.6 && up < 0.8, `${up}`); assert.ok(down > 0.25 && down < 0.45, `${down}`);
 });

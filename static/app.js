@@ -1,9 +1,10 @@
-/* 화면. 매매 계산은 전부 engine.js가 하고, 여기서는 보여주기와 이 기기에 저장하기만 한다. */
+/* 화면. 매매 계산은 engine.js, 글자와 시간은 note.js가 하고, 여기서는 보여주기와 이 기기에 저장하기만 한다. */
 (() => {
   "use strict";
-  const E = window.Engine;
+  const E = window.Engine, { commas, price, usd, pct, share, shares, sign, PERCENT, josa, market, when, night, londonTime, sellTime, why, make } = window.Note;
   const RUN_URL = "https://github.com/xo1468-code/stock-signal/actions/workflows/update.yml";
   const LIST_URL = "https://github.com/xo1468-code/stock-signal/edit/main/watchlist.txt";
+  const SECRET_URL = "https://github.com/xo1468-code/stock-signal/settings/secrets/actions";
   const SAMPLE = { account: 5000, currency: "KRW", risk: 0.01 };   // 예시 화면: 5,000만원, 1회 위험 1%
   const RISKS = [[0.005, "안전"], [0.01, "보통"], [0.02, "적극"]];
 
@@ -12,24 +13,12 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const num = v => +String(v ?? "").replace(/[,\s$]/g, "") || 0;
   const sum = (xs, f) => (xs || []).reduce((s, x) => s + f(x), 0);
-  const commas = (v, d) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-  const price = v => commas(v, v >= 1000 ? 0 : 2);
-  const usd = v => "$" + price(v);
-  const sign = v => v > 0 ? "+" : v < 0 ? "−" : "";
-  const PERCENT = "%\u2060";   // 뒤에 붙는 조사("10%까지")가 다음 줄로 떨어지지 않게 하는 보이지 않는 글자
   const glue = html => html.replace(/%(?=[가-힣])/g, PERCENT);
-  const pct = (v, d = 1) => { const r = +(v * 100).toFixed(d); return sign(r) + commas(Math.abs(r), d) + PERCENT; };
-  const share = (v, d = 1) => commas(v * 100, d) + PERCENT;
   const tone = v => v >= 0.0005 ? "up" : v <= -0.0005 ? "down" : "";   // 0.0%로 보이는 값은 무채색
   const whole = p => Math.round(p * 100);
   // 확률 막대. 가운데 눈금이 반반(50%)이고, 더 그럴듯한 쪽을 진하게 칠한다
   const oddsBar = (p, win, lose, cls = "") => `<span class="odds ${cls} ${whole(p) > 50 ? "win" : whole(p) < 50 ? "lose" : ""}"><span><span>${win} <b>${whole(p)}${PERCENT}</b></span><span>${lose} <b>${100 - whole(p)}${PERCENT}</b></span></span><span class="track" aria-hidden="true"><i style="width:${whole(p)}%"></i><i></i></span></span>`;
-  const shares = v => commas(v, 2).replace(/\.?0+$/, "") + "주";
-  // 12/21(월). 열 달 넘게 지난 날짜에는 연도도 붙인다
-  const day = d => {
-    const t = new Date(d + "T00:00:00Z"), far = (Date.parse(DATA.date) - t) / 864e5 > 300;
-    return `${far ? d.slice(2, 4) + "년 " : ""}${t.getUTCMonth() + 1}/${t.getUTCDate()}(${"일월화수목금토"[t.getUTCDay()]})`;
-  };
+  const day = d => window.Note.day(d, DATA.date);
   const month = d => d.slice(0, 7).replace("-", ".");
   const clock = iso => { const t = new Date(+new Date(iso) + 9 * 36e5).toISOString(); return t.slice(11, 16); };
   // 달러 금액을 설정한 통화로
@@ -74,21 +63,14 @@
     render();
     need(S.holdings.map(h => h.ticker)).then(more => { if (settle() || more) render(); });
   }
-  // 산 날(휴장일이면 그 앞 거래일)의 종가. 아직 그날 종가가 없으면 0
-  const closeOn = (b, d) => d >= b.d[0] && d <= b.d[b.n - 1] ? b.c[b.d.filter(x => x <= d).length - 1] : 0;
-  // 산 뒤 1주가 몇 주가 됐나. 그대로거나 산 가격을 이미 새 단위로 고쳤으면 1, 알 수 없으면 0
-  function splitSince(h, b) {
-    const c = closeOn(b, h.date), gap = x => Math.abs(Math.log(h.entry / x));
-    return h.ref && c && gap(h.ref) < gap(c) ? E.splitOf(h.ref / c) : 1;
-  }
   // 주식이 나뉘거나(분할) 합쳐지면(병합) 지난 시세가 통째로 바뀐다. 산 가격과 수량도 같이 맞추지 않으면 −90% 손실과 가짜 매도 신호가 나온다.
   // 1주가 2주, 10주처럼 딱 나뉜 주식만 여기서 맞춘다. 합쳐졌거나 3배 상품이면 정확한 수량을 알 수 없어서 look()이 직접 고쳐달라고 한다
   function settle() {
     const was = JSON.stringify(S.holdings), said = [], fit = v => +v.toFixed(4);
     for (const h of S.holdings) {
-      const t = DATA.map.get(h.ticker), c = t && t.b ? closeOn(t.b, h.date) : 0;
+      const t = DATA.map.get(h.ticker), c = t && t.b ? E.closeOn(t.b, h.date) : 0;
       if (!c) continue;
-      const r = splitSince(h, t.b);
+      const r = E.splitSince(h, t.b);
       if (r > 1 && Number.isInteger(r) && t.type !== "lever") {
         Object.assign(h, { entry: fit(h.entry / r), qty: fit(h.qty * r), stop: fit(h.stop / r), target: fit(h.target / r), sold: h.sold.map(s => ({ ...s, qty: fit(s.qty * r), price: fit(s.price / r) })) });
         said.push(`${t.name} 1주가 ${r}주로 나뉘어서 산 가격과 수량을 맞췄어요`);
@@ -106,31 +88,6 @@
   const inUsd = c => !c.account ? 0 : c.currency === "KRW" ? DATA.usdkrw ? c.account * 1e4 / DATA.usdkrw : 0 : c.account;
   const riskText = r => share(r, r * 100 % 1 ? 1 : 0);
   const accountName = c => c.currency === "KRW" ? commas(c.account, 0) + "만원" : "$" + commas(c.account, 0);
-
-  // ── 시간: 장은 뉴욕, 화면은 한국시간 ────────────────────
-  const NY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  function ny(t) {
-    const p = Object.fromEntries(NY.formatToParts(t).map(x => [x.type, x.value]));
-    return { date: `${p.year}-${p.month}-${p.day}`, min: p.hour * 60 + +p.minute };
-  }
-  const nyTime = (d, hh, mm) => [4, 5].map(z => new Date(`${d}T${hh}:${mm}:00-0${z}:00`)).find(t => ny(t).min === hh * 60 + +mm);
-  const OPEN = 9 * 60 + 30, CLOSE = 16 * 60;
-  function market() {
-    const n = ny(new Date()), on = E.isSession(n.date), next = E.shiftSession(n.date, 1);
-    const g = ny(new Date(Date.now() - 4 * 36e5));   // 마감 뒤 4시간까지는 갱신을 기다려 준다
-    return {
-      date: n.date, open: on && n.min >= OPEN && n.min < CLOSE,
-      nextOpen: nyTime(on && n.min < OPEN ? n.date : next, "09", "30"),
-      nextUpdate: nyTime(on && n.min < CLOSE ? n.date : next, "17", "00"),
-      closed: on && n.min >= CLOSE ? n.date : E.shiftSession(n.date, -1),   // 마지막으로 끝난 장
-      expected: E.isSession(g.date) && g.min >= CLOSE ? g.date : E.shiftSession(g.date, -1),
-    };
-  }
-  function when(t) {
-    const a = new Date(+t + 9 * 36e5), gap = Math.floor(a / 864e5) - Math.floor((Date.now() + 9 * 36e5) / 864e5), h = a.getUTCHours(), m = a.getUTCMinutes();
-    const d = gap === 0 ? "오늘" : gap === 1 ? "내일" : day(a.toISOString().slice(0, 10));
-    return { day: `${d} ${h < 5 ? "새벽" : h < 12 ? "아침" : h < 18 ? "낮" : "밤"}`, time: `${h % 12 || 12}시${m ? ` ${m}분` : ""}` };
-  }
 
   // ── 데이터 ────────────────────────────────────────────
   // list = 화면에 늘 보이는 관심종목, cands = 추천 후보의 확률만 담은 요약, map = 시세까지 받은 종목
@@ -178,88 +135,67 @@
   const wonLine = w => w ? `<p class="sub">환율까지 넣으면 <b>${money(w.pl, true)}</b>. ${w.why}</p>` : "";
 
   // ── 주식 하나의 상태와 할 일 ─────────────────────────
-  // 나눠 팔 수량. 1주면 나누지 않고, 소수점 보유면 0.01주 단위
-  const partOf = (q, part) => !Number.isInteger(q) ? Math.floor(q * part * 100) / 100 : q > 1 ? Math.max(1, Math.round(q * part)) : 0;
-  const thirdOf = q => partOf(q, E.RULES.targetPart);
-  const halfOf = q => Number.isInteger(q) ? Math.floor(q / 2) : partOf(q, 0.5);
-
+  // 상태와 할 일의 종류는 engine.js의 check()가 정하고(아침 알림도 같은 계산을 쓴다), 여기서는 문장과 버튼만 붙인다
+  const { thirdOf, halfOf } = E;
   function look(h, i) {
-    const t = DATA.map.get(h.ticker), v = { h, i, t, name: t ? t.name : h.ticker, left: +(h.qty - sum(h.sold, s => s.qty)).toFixed(4) };
-    if (!t || !t.b) return v;
-    const b = t.b, last = b.n - 1;
-    if (splitSince(h, b) !== 1) { v.todo = recount(v); return v; }
-    // 오늘 산 종목은 어제 종가와 비교하면 안 되니 장중 참고가(없으면 매수가)로 본다
-    v.px = h.date > b.d[last] ? (t.live ? t.live.price : h.entry) : b.c[last];
-    v.cost = h.qty * h.entry;
-    v.got = sum(h.sold, s => s.qty * s.price);
-    v.pl = v.got + v.left * v.px - v.cost;
-    v.won = inWon(h, v.left, v.px);
-    if (t.type === "lever") {
-      const u = DATA.map.get(t.of), k = u && u.b;
-      if (!k) return v;
-      if (!(h.restart || h.date)) { v.todo = noDate(v); return v; }
-      v.u = u;
-      v.x = E.x3Hold(k, h.restart || h.date);
-      const now = k.c[k.n - 1];
-      v.at = p => v.px * E.x3Move(k, p / now, 1);        // 테슬라가 하루 만에 p가 되면 이 상품은 약 얼마
-      v.risk = v.x.signal ? 0 : v.left * v.px * Math.min(1, E.X3.times * Math.max(0, 1 - (v.x.stop - E.RULES.emergencyATR * k.atr[k.n - 1]) / now));
-      v.todo = leverTodo(v);
-    } else if (t.type === "index") {
-      v.s = E.indexState(b);
-      v.risk = v.left * v.px * E.RULES.indexStress;
-      v.todo = indexTodo(v);
-    } else {
-      // '오늘부터 새로 관리'를 고른 주식은 그날 종가에 다시 산 것으로 보고 손절선을 잡는다. 손익은 실제 매수가 그대로
-      const k = b.d.indexOf(h.restart);
-      v.base = k < 0 ? h : { ...h, entry: b.c[k], date: E.shiftSession(h.restart, 1) };
-      v.after = h.sold.filter(s => s.date > h.restart);
-      v.size = v.left + sum(v.after, s => s.qty);
-      v.m = v.base.date ? E.manage(b, v.base) : null;
-      if (!v.m) {
-        v.todo = noDate(v);
-        return v;
-      }
-      v.end = v.got + v.left * v.m.stop - v.cost;        // 손절선에서 끝났을 때 손익
-      v.risk = v.m.signal ? 0 : v.left * Math.max(0, v.px - v.m.emergency);
-      v.todo = stockTodo(v);
-    }
+    const t = DATA.map.get(h.ticker), v = { ...E.check(h, t, t && DATA.map.get(t.of)), i, name: t ? t.name : h.ticker };
+    if (v.cost) v.won = inWon(h, v.left, v.px);
+    if (v.todo) v.todo = { ...v.todo, ...SAY[v.todo.kind](v, v.x ? londonTime() : sellTime()) };
     return v;
   }
-
-  const noDate = v => ({
-    act: "edit", label: "매수일 넣기", alt: ["restart", "오늘부터 새로 관리"], head: `${v.name}, 매수일 넣기`,
-    why: "매수일이 없는 주식이에요. 매수일을 넣어야 손절선이 어디까지 올라왔는지 계산돼요. 기억나지 않으면 오늘부터 새로 관리해도 돼요.",
-  });
-
-  const recount = v => ({
-    act: "edit", label: "가격과 수량 고치기", urgent: true, head: `${v.name}, 가격과 수량 고치기`,
-    why: "주식을 합치거나 나누는 일(병합·분할)이 있었어요. 가진 돈은 그대로인데 1주 가격과 수량이 바뀌어요. 증권사 앱에 나온 평균 가격과 수량으로 고쳐주세요. 이미 맞으면 저장만 누르세요.",
-  });
-
+  const SAY = {
+    fix: v => ({
+      act: "edit", label: "가격과 수량 고치기", urgent: true, head: `${v.name}, 가격과 수량 고치기`,
+      why: "주식을 합치거나 나누는 일(병합·분할)이 있었어요. 가진 돈은 그대로인데 1주 가격과 수량이 바뀌어요. 증권사 앱에 나온 평균 가격과 수량으로 고쳐주세요. 이미 맞으면 저장만 누르세요.",
+    }),
+    date: v => ({
+      act: "edit", label: "매수일 넣기", alt: ["restart", "오늘부터 새로 관리"], head: `${v.name}, 매수일 넣기`,
+      why: "매수일이 없는 주식이에요. 매수일을 넣어야 손절선이 어디까지 올라왔는지 계산돼요. 기억나지 않으면 오늘부터 새로 관리해도 돼요.",
+    }),
+    // 하루 이상 지난 신호: 이미 팔았으면 기록, 아직이면 "지금 없다면 새로 살 자리인가"로 다시 판단한다
+    late: (v, at) => ({
+      rate: SELL, short: v.x ? "매도 신호가 이미 지났어요" : "매도 신호가 이미 지난 주식이 있어요", urgent: true, act: "sell", label: "매도 기록", alt: ["restart", "오늘부터 새로 관리"], head: `${v.name}, 지난 매도 신호 확인`,
+      why: v.x ? `${fell(v)} 이때가 파는 자리였어요. 팔았다면 기록해 주세요. 아직 들고 있다면, ${E.entryState(v.u.b).ok
+        ? `지금은 ${v.u.name} 흐름이 다시 좋아졌으니 오늘 가격부터 새로 관리해도 돼요.`
+        : `${josa(v.u.name, "이가")} 아직 새로 살 자리가 아니에요(${rateBuy(v.u)[1]}). ${at.text} 전부 파는 쪽을 권해요.`}`
+        : `${day(v.m.signal.date)}에 매도 신호가 나왔던 주식이에요. 팔았다면 기록해 주세요. 아직 들고 있다면, ${E.entryState(v.t.b).ok
+          ? "지금은 새로 사도 되는 자리니 지금 종가 기준으로 손절선을 다시 잡아 이어갈 수 있어요."
+          : `지금은 새로 살 자리가 아니에요(${rateBuy(v.t)[1]}). 규칙은 ${at.text} 파는 쪽이에요.`}`,
+    }),
+    sell: (v, at) => {
+      const s = (v.x || v.m).signal, back = backOdds(v), comeback = back == null ? "" : ` 버텨서 한 달 안에 본전이 된 건 지난 기록에서 100번 중 ${whole(back)}번이었어요.`;
+      return {
+        rate: SELL, urgent: true, act: "sell", label: "매도 기록", head: `${v.name}, ${at.head} 전량 매도`,
+        short: v.x ? `${josa(v.u.name, "이가")} 고점에서 10% 넘게 내려왔어요` : s.type === "emergency" ? "비상 주문 가격까지 내려갔어요" : s.stage > 1 ? "수익을 지키는 손절선 아래로 마감했어요" : "손절선 아래로 마감했어요",
+        why: v.x ? `${fell(v)} ${at.text} ${shares(v.left)}를 전부 파세요.`
+          : s.type === "emergency"
+            ? `${day(s.date)} 장중에 비상 주문 가격 ${usd(s.line)}까지 내려갔어요. 걸어둔 주문이 체결됐으면 기록하고, 안 걸어뒀다면 ${at.text} ${shares(v.left)}를 전부 파세요.${comeback}`
+            : `${day(s.date)} 종가 ${usd(s.close)}, 손절선 ${usd(s.line)} 아래로 마감했어요. ${at.text} ${shares(v.left)}를 전부 시장가로 파세요.${comeback}`,
+      };
+    },
+    touch: v => ({
+      rate: SELL, short: "비상 주문 가격까지 내려갔어요", urgent: true, act: "sell", label: "매도 기록", head: `${v.name}, 비상 주문 확인`,
+      why: `장중 가격이 비상 주문 가격 ${usd(v.m.emergency)} 아래로 내려왔어요. 걸어둔 주문이 체결됐는지 증권사 앱에서 확인하세요.`,
+    }),
+    eve: (v, at) => ({
+      rate: ["절반 매도", "b-sell"], short: "실적 발표에서는 위아래 어느 쪽으로든 크게 튀어요", urgent: true, act: "sell", label: "매도 기록", alt: ["eve", "그대로 둘게요"], head: `${v.name}, ${at.head} 절반 매도`,
+      why: `${day(v.todo.date)} 미국장이 끝나면 실적이 나와요. 지금 수익이 ${pct(v.t.b.c[v.t.b.n - 1] / v.m.entry - 1)}라 실적 다음 날 평균 변동폭 ${share(v.t.b.profile.cushion, 0)}를 못 버텨요. ${at.text} ${shares(v.todo.qty)}를 팔고 절반만 들고 넘어가세요.`,
+    }),
+    third: v => ({
+      rate: ["1/3 매도", "b-sell"], short: "1차 목표에 닿아 1/3만 익절할 차례예요", act: "sell", label: "익절 기록", alt: ["skip", "안 팔고 둘게요"], head: `${v.name}, 1/3 익절 확인`,
+      why: `${day(v.m.targetDate)}에 1차 목표 ${usd(v.m.target)}에 닿았어요. ${shares(v.todo.qty)} 지정가 주문이 체결됐으면 기록해 주세요. 손절선은 이미 본전 위로 올렸어요.`,
+    }),
+    half: (v, at) => ({
+      rate: ["절반 매도", "b-sell"], short: DIP, act: "sell", label: "매도 기록", alt: ["skip", "그대로 둘게요"], head: `${v.name}, 절반으로 줄이기`,
+      why: `${day(v.s.since)} 월말 종가가 200일선 아래로 내려왔어요. ${at.text} ${shares(v.todo.qty)}를 팔아 절반만 남기세요. 급하진 않아요. ${day(v.s.nextCheck)} 점검 전까지만 하면 돼요.`,
+    }),
+    refill: (v, at) => ({
+      rate: ["다시 매수", "b-buy"], act: "buy", label: "매수 기록", alt: ["skip", "그대로 둘게요"], head: `${v.name}, 다시 채우기`,
+      why: `${day(v.s.since)} ${v.s.fear ? `월말 공포지수(VIX)가 ${v.t.b.profile.fear}을 넘었어요. 이럴 때 산 결과가 가장 좋았어요.` : "월말 종가가 200일선 위로 올라왔어요."} 줄였던 ${shares(v.todo.qty)}를 ${at.text} 다시 사세요.`,
+    }),
+  };
   // 3배 상품: 파는 신호는 원래 주식의 종가로, 파는 곳은 런던
-  function londonTime() {
-    const l = E.london(new Date()), a = new Date(+l.nextOpen + 9 * 36e5), k = when(l.nextOpen).day.split(" ")[0];
-    return l.open ? { head: "지금", text: "지금 런던장이 열려 있으니 바로" } : { head: k, text: `${k} 오후 ${a.getUTCHours() - 12}시 런던장이 열리면` };
-  }
-  function leverTodo({ x, u, left, name }) {
-    const s = x.signal, at = londonTime(), late = s && s.date < u.b.d[u.b.n - 1];
-    if (!s) return null;
-    const fell = `${day(s.date)}에 ${esc(u.name)}가 ${usd(s.close)}로 마감해, 산 뒤 최고 종가 ${usd(x.top)}에서 ${share(1 - s.close / x.top, 0)} 내려왔어요.`;
-    return late ? {
-      rate: SELL, short: "매도 신호가 이미 지났어요", urgent: true, act: "sell", qty: left, label: "매도 기록", alt: ["restart", "오늘부터 새로 관리"], head: `${name}, 지난 매도 신호 확인`,
-      why: `${fell} 이때가 파는 자리였어요. 팔았다면 기록해 주세요. 아직 들고 있다면, ${E.entryState(u.b).ok
-        ? `지금은 ${esc(u.name)} 흐름이 다시 좋아졌으니 오늘 가격부터 새로 관리해도 돼요.`
-        : `${esc(u.name)}가 아직 새로 살 자리가 아니에요(${rateBuy(u)[1]}). ${at.text} 전부 파는 쪽을 권해요.`}`,
-    } : {
-      rate: SELL, short: `${u.name}가 고점에서 10% 넘게 내려왔어요`, urgent: true, act: "sell", qty: left, label: "매도 기록", head: `${name}, ${at.head} 전량 매도`,
-      why: `${fell} ${at.text} ${shares(left)}를 전부 파세요.`,
-    };
-  }
-
-  function sellTime() {
-    const k = market(), w = when(k.nextOpen);
-    return k.open ? { head: "지금", text: "지금 미국장이 열려 있으니 바로" } : { head: w.day, text: `${w.day} ${w.time} 개장하면` };
-  }
+  const fell = ({ x, u }) => `${day(x.signal.date)}에 ${josa(u.name, "이가")} ${usd(x.signal.close)}로 마감해, 산 뒤 최고 종가 ${usd(x.top)}에서 ${share(1 - x.signal.close / x.top, 0)} 내려왔어요.`;
 
   // 팔고 나면 바로 오를까 봐 걱정될 때: 방금 첫 손절선에 걸린 주식이 한 달 안에 매수가를 회복할 확률.
   // 손절선을 직접 정했거나 새로 관리하는 주식은 기록과 조건이 달라서 말하지 않는다
@@ -267,59 +203,6 @@
     const s = m && m.signal;
     if (!s || s.stage > 1 || s.date < t.b.d[t.b.n - 1] || base !== h || h.stop > 0) return null;
     return t.back ??= E.backOdds(t.b);
-  }
-
-  function stockTodo(v) {
-    const { h, t, m, left, name, after, size } = v, s = m.signal, at = sellTime(), back = backOdds(v);
-    const comeback = back == null ? "" : ` 버텨서 한 달 안에 본전이 된 건 지난 기록에서 100번 중 ${whole(back)}번이었어요.`;
-    // 하루 이상 지난 신호: 이미 팔았으면 기록, 아직이면 "지금 없다면 새로 살 자리인가"로 다시 판단한다
-    if (s && s.date < t.b.d[t.b.n - 1]) return {
-      rate: SELL, short: "매도 신호가 이미 지난 주식이 있어요", urgent: true, act: "sell", qty: left, label: "매도 기록", alt: ["restart", "오늘부터 새로 관리"], head: `${name}, 지난 매도 신호 확인`,
-      why: `${day(s.date)}에 매도 신호가 나왔던 주식이에요. 팔았다면 기록해 주세요. 아직 들고 있다면, ${E.entryState(t.b).ok
-        ? "지금은 새로 사도 되는 자리니 지금 종가 기준으로 손절선을 다시 잡아 이어갈 수 있어요."
-        : `지금은 새로 살 자리가 아니에요(${rateBuy(t)[1]}). 규칙은 ${at.text} 파는 쪽이에요.`}`,
-    };
-    if (s) {
-      return {
-        rate: SELL, short: s.type === "emergency" ? "비상 주문 가격까지 내려갔어요" : s.stage > 1 ? "수익을 지키는 손절선 아래로 마감했어요" : "손절선 아래로 마감했어요",
-        urgent: true, act: "sell", qty: left, label: "매도 기록",
-        head: `${name}, ${at.head} 전량 매도`,
-        why: s.type === "emergency"
-          ? `${day(s.date)} 장중에 비상 주문 가격 ${usd(s.line)}까지 내려갔어요. 걸어둔 주문이 체결됐으면 기록하고, 안 걸어뒀다면 ${at.text} ${shares(left)}를 전부 파세요.${comeback}`
-          : `${day(s.date)} 종가 ${usd(s.close)}, 손절선 ${usd(s.line)} 아래로 마감했어요. ${at.text} ${shares(left)}를 전부 시장가로 파세요.${comeback}`,
-      };
-    }
-    if (t.live && t.live.price <= m.emergency) return {
-      rate: SELL, short: "비상 주문 가격까지 내려갔어요", urgent: true, act: "sell", qty: left, price: m.emergency, label: "매도 기록", head: `${name}, 비상 주문 확인`,
-      why: `장중 가격이 비상 주문 가격 ${usd(m.emergency)} 아래로 내려왔어요. 걸어둔 주문이 체결됐는지 증권사 앱에서 확인하세요.`,
-    };
-    // 다음 거래일 마감 뒤에 실적이 나온다. 쿠션이 얇으면 발표 전에 절반을 줄인다
-    const D = t.b.earnings, cut = halfOf(left), k = market();
-    if (cut && (k.open || ny(k.nextOpen).date <= D) && t.b.toEarnings[t.b.n - 1] === 1 && h.eve !== D && h.date < D && h.restart < D && !h.sold.some(x => x.date === D) && E.thinCushion(t.b, t.b.n - 1, m.entry)) return {
-      rate: ["절반 매도", "b-sell"], short: "실적 발표에서는 위아래 어느 쪽으로든 크게 튀어요", urgent: true, act: "sell", qty: cut, date: D, label: "매도 기록", alt: ["eve", "그대로 둘게요"], head: `${name}, ${at.head} 절반 매도`,
-      why: `${day(D)} 미국장이 끝나면 실적이 나와요. 지금 수익이 ${pct(t.b.c[t.b.n - 1] / m.entry - 1)}라 실적 다음 날 평균 변동폭 ${share(t.b.profile.cushion, 0)}를 못 버텨요. ${at.text} ${shares(cut)}를 팔고 절반만 들고 넘어가세요.`,
-    };
-    const part = thirdOf(size);
-    if (m.targetHit && part && !after.length && !h.kept) return {
-      rate: ["1/3 매도", "b-sell"], short: "1차 목표에 닿아 1/3만 익절할 차례예요", act: "sell", qty: part, price: m.target, date: m.targetDate, label: "익절 기록", alt: ["skip", "안 팔고 둘게요"], head: `${name}, 1/3 익절 확인`,
-      why: `${day(m.targetDate)}에 1차 목표 ${usd(m.target)}에 닿았어요. ${shares(part)} 지정가 주문이 체결됐으면 기록해 주세요. 손절선은 이미 본전 위로 올렸어요.`,
-    };
-    return null;
-  }
-
-  // 월말 판정이 바뀌었는데 아직 처리하지 않은 경우만
-  function indexTodo({ h, t, s, left, name }) {
-    if (!s.since || h.date > s.since || (h.done || "") >= s.since) return null;
-    const at = sellTime(), sold = sum(h.sold, x => x.qty), half = halfOf(left);
-    if (!s.full && half && !h.sold.some(x => x.date > s.since)) return {
-      rate: ["절반 매도", "b-sell"], short: DIP, act: "sell", qty: half, label: "매도 기록", alt: ["skip", "그대로 둘게요"], head: `${name}, 절반으로 줄이기`,
-      why: `${day(s.since)} 월말 종가가 200일선 아래로 내려왔어요. ${at.text} ${shares(half)}를 팔아 절반만 남기세요. 급하진 않아요. ${day(s.nextCheck)} 점검 전까지만 하면 돼요.`,
-    };
-    if (s.full && sold) return {
-      rate: ["다시 매수", "b-buy"], act: "buy", qty: sold, label: "매수 기록", alt: ["skip", "그대로 둘게요"], head: `${name}, 다시 채우기`,
-      why: `${day(s.since)} ${s.fear ? `월말 공포지수(VIX)가 ${t.b.profile.fear}을 넘었어요. 이럴 때 산 결과가 가장 좋았어요.` : "월말 종가가 200일선 위로 올라왔어요."} 줄였던 ${shares(sold)}를 ${at.text} 다시 사세요.`,
-    };
-    return null;
   }
 
   // 내 주식이 없을 때 보여줄 예시: 실제 시세로 "며칠 전 시가에 규칙대로 샀다면"
@@ -353,6 +236,7 @@
     views = (demo ? samples() : S.holdings).map(look);
     renderHero(); renderMonth(); renderDay(); renderYears(); renderMarket();
     renderStocks(); renderMine(); renderRisk(); renderClosed(); renderCrisis();
+    renderRing();
     $("#feed").hidden = false;
     paintBar();
   }
@@ -385,7 +269,7 @@
       + (say ? `<p><b>${say[1]}.</b> ${say[2]}</p><div class="acts"><button type="button" data-go="ch-market">시장 더 보기</button></div>` : "")));
     // 내 주식은 한 줄로만. 누르면 '내 주식' 탭으로 간다
     const cost = sum(views, v => v.cost || 0), pl = sum(views, v => v.pl || 0);
-    put($("#glance"), demo || !cost ? "" : `<button type="button" class="mini" data-tab="mine"><span>내 주식 ${views.length}개 <small>${todos.length || risk.over ? "할 일이 있어요" : "그대로 두세요"}</small></span><b class="${tone(pl / cost)}">${pct(pl / cost)}</b></button>`);
+    put($("#glance"), demo || !cost ? "" : `<button type="button" class="mini" data-tab="mine"><span>내 주식 ${views.length}개 <small>${todos.length || risk.over ? "할 일이 있어요" : "그대로 두세요"}</small></span><b class="${tone(pl / cost)}">${pct(pl / cost)}</b></button>${ringRow(["half", "bad", "lost"])}`);
   }
 
   // ── 광고 한 장: 평가, 이름, 한 줄, 가격, 버튼, 주가로 빚은 리본 ──
@@ -572,8 +456,8 @@
     $("#demo").hidden = !demo;
     $("#homeTip").hidden = navigator.standalone !== false || window !== top;   // 아이폰 사파리에서만 false
     // 둘 이상이면 손절선에 가장 가까운 것부터 알려준다
-    const near = demo || views.length < 2 ? null : views.filter(v => v.m ? !v.m.signal : v.x && !v.x.signal).map(v => ({ v, left: Math.max(0, 1 - (v.x ? v.x.stop / v.u.b.c[v.u.b.n - 1] : v.m.stop / v.px)) })).sort((a, b) => a.left - b.left)[0];
-    put($("#close"), near ? `<button type="button" class="mini" data-go="pos${near.v.i}"><span>${esc(near.v.name)} <small>${near.v.x ? `${esc(near.v.u.name)}가 파는 가격에` : "손절선에"} 가장 가까워요</small></span><b>${share(near.left)} 남음</b></button>` : "");
+    const near = demo || views.length < 2 ? null : views.filter(v => v.far != null).sort((a, b) => a.far - b.far)[0];
+    put($("#close"), near ? `<button type="button" class="mini" data-go="pos${near.i}"><span>${esc(near.name)} <small>${near.x ? `${esc(josa(near.u.name, "이가"))} 파는 가격에` : "손절선에"} 가장 가까워요</small></span><b>${share(near.far)} 남음</b></button>` : "");
     const html = views.map(v => !v.t || !v.t.b ? missingCard(v) : v.s ? indexCard(v) : v.x ? leverCard(v) : v.m ? stockCard(v) : missingCard(v)).join("");
     if (!put($("#positions"), glue(html))) return;
     views.forEach((v, k) => {
@@ -621,7 +505,7 @@
       m.stop > m.initialStop + 0.005 ? `손절선 ${usd(m.initialStop)}에서 ${usd(m.stop)}로 상승` : "",
     ].filter(Boolean).join(" · ");
     return pos(v, `${cardHead(v)}
-      ${m.signal ? "" : `<p class="hook">${m.stop >= m.entry ? "번 돈을 지키는 중이에요" : "그대로 두세요"}</p>${heldBest(v)}<p class="sub">${usd(m.stop)} 아래로 마감하면 그때 파세요.</p>`}
+      ${m.signal ? "" : `<p class="hook">${m.stop >= m.entry ? "번 돈을 지키는 중이에요" : "그대로 두세요"}</p>${heldBest(v)}<p class="sub">${usd(m.stop)} 아래로 마감하면 그때 파세요.</p>`}${moveLine(v)}
       ${heldOdds(v)}
       ${m.signal ? `<p class="warn">매도 신호가 나왔어요. '오늘' 탭 맨 위 안내를 확인하세요.</p>` : near(t) ? `<p class="warn">${nearText(t)}</p>` : ""}
       ${more("pos" + h.ticker + h.date, "그래프와 파는 계획 보기", `<ol class="stages" aria-label="진행 단계">${stages}</ol>
@@ -647,7 +531,7 @@
     return pos(v, `${cardHead(v)}
       ${x.signal ? `<p class="warn">매도 신호가 나왔어요. '오늘' 탭 맨 위 안내를 확인하세요.</p>` : `<p class="hook">그대로 두세요</p>
       ${best ? `<p>잘 풀리면 한 달 안에 <b>약 ${usd(best)}</b>, ${pl < 0 ? "손실이" : "내 수익"} <b class="${tone(pl)}">${money(pl, true)}</b>${pl < 0 ? "까지 줄어요" : ""}. <span class="sub">확률 ${whole(g.p)}%</span></p>` : ""}
-      <p><b>${un}가 ${usd(x.stop)} 아래로 마감하면 전부 파세요.</b> <span class="sub">지금 ${usd(now)}, ${share(Math.max(0, far))} 남았어요.</span></p>
+      <p><b>${un}가 ${usd(x.stop)} 아래로 마감하면 전부 파세요.</b> <span class="sub">지금 ${usd(now)}, ${share(Math.max(0, far))} 남았어요.</span></p>${moveLine(v)}
       ${need ? `<p class="sub">본전은 한 달 안에 ${un}가 약 ${usd(now * need)}(${pct(need - 1, 0)})까지 오를 때예요.${best && best < even ? " 한 달 안에는 쉽지 않아요." : ""}</p>` : ""}`}
       ${heldOdds(v)}
       ${more("pos" + h.ticker + h.date, "그래프와 파는 계획 보기", `<p class="sub">${un} 주가와 파는 가격이에요.</p><div data-chart></div>
@@ -691,6 +575,135 @@
     return pos(v, `${v.cost ? cardHead(v) : `<header><h3>${esc(v.name)}</h3></header>`}
       <p class="line">${v.cost ? "매수일을 넣으면 손절선과 단계를 계산해요." : v.todo ? "1주 가격과 수량이 바뀌었어요. 증권사 앱에 나온 숫자로 고쳐주세요." : v.t ? "시세를 받지 못했어요. 다음 갱신 때 다시 시도해요." : `관심종목 파일에 없어서 계산하지 못해요. <a href="${LIST_URL}" target="_blank" rel="noopener">watchlist.txt</a>에 ${esc(v.h.ticker)}를 추가하면 몇 분 뒤 나와요.`}</p>
       ${cardButtons(v)}`);
+  }
+
+  // ── 왜 움직였나: 시장을 따라간 몫과 종목 혼자 움직인 몫 ──────
+  // 이유를 지어내지 않는다. 숫자로 나눠 보여주고, 혼자 크게 움직인 날은 그날 뉴스로 보낸다
+  function moveLine(v) {
+    const t = v.u || v.t, f = E.force(t.b, DATA.market);
+    return f && (Math.abs(f.r) >= 0.01 || Math.abs(f.z) >= 1) ? `
+      <p class="sub">${night(f.d)} ${v.u ? esc(t.name) + " " : ""}<b class="${tone(f.r)}">${pct(f.r)}</b>, ${why(f)}. <button type="button" class="link inline" data-detail="${esc(t.ticker)}" data-at="s-why">${Math.abs(f.z) >= E.FORCE.big ? "이유 찾기" : "자세히"}</button></p>` : "";
+  }
+  function newsUrl(name, d) {
+    const e = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10), phone = innerWidth < 735, dot = x => x.replace(/-/g, "."), bare = x => x.replace(/-/g, "");   // 미국 밤은 한국 다음 날이라 이틀치를 찾는다
+    return `https://${phone ? "m." : ""}search.naver.com/search.naver?where=${phone ? "m_" : ""}news&query=${encodeURIComponent(name + " 주가")}&sort=0&pd=3&ds=${dot(d)}&de=${dot(e)}&nso=${encodeURIComponent(`so:r,p:from${bare(d)}to${bare(e)}`)}`;
+  }
+  function forcePart({ b, name }) {
+    const f = E.force(b, DATA.market), n = esc(name);
+    if (!f) return "";
+    const round = v => Math.round(v * 1000) / 1000, all = round(f.r), mk = round(f.mk), part = (label, v) => `<span>${label}<b class="${tone(v)}">${pct(v)}</b></span>`;   // 둘을 더하면 화면의 등락과 딱 맞게
+    const days = [];
+    for (let i = b.n - 1; i > b.n - 22; i--) { const x = E.force(b, DATA.market, i); if (x && Math.abs(x.z) >= E.FORCE.big) days.push({ ...x, report: b.toEarnings[i - 1] === 0 }); }
+    return chapter("s-why", "왜 움직였나.", `${why(f)}.`, `<div class="eq" role="group" aria-label="${day(f.d)} 등락 나누기">${part("시장 따라", mk)}<i>+</i>${part(`${n} 혼자`, all - mk)}<i>=</i>${part(day(f.d), all)}</div>
+      <p class="sub">시장이 1% 움직이면 ${josa(n, "은는")} 보통 ${commas(f.beta, 1)}% 움직여요. 그만큼은 시장을 따라간 걸로 쳐요.</p>
+      <h3>최근 한 달, 혼자 크게 움직인 날</h3>
+      ${days.slice(0, 5).map(x => `<a class="tick" href="${esc(newsUrl(name, x.d))}" target="_blank" rel="noopener"><b>${day(x.d)}</b><span class="r ${tone(x.r)}">${pct(x.r)}</span><small>${x.report ? "실적 발표 다음 날" : why(x)}</small><small class="r">그날 뉴스 ›</small></a>`).join("") || `<p>없어요. 대부분 시장을 따라갔어요.</p>`}
+      ${more("force", "크게 움직이면 더 가나요?", `<p><b>아니요.</b> 42개 종목의 지난 기록에서 혼자 크게 오른 날 뒤 한 달을 보면, 오른 비율이 55%로 평소(56%)와 비슷했어요. 혼자 크게 내린 날 뒤에도 54%로 평소(55%)와 비슷했고요.</p><p>그래서 이유는 알아만 두고, 파는 건 정해둔 가격대로 하세요.</p>`)}`);
+  }
+
+  // ── 아침 알림 ─────────────────────────────────────────
+  // GitHub는 "새 종가가 나왔다"는 신호만 보내고, 무엇을 할지는 폰이 계산한다(sw.js). 보유 내역은 이 기기의 상자(BOX)에 넣어둘 뿐 밖으로 보내지 않는다
+  const BOX = "alert", IPHONE = "standalone" in navigator;
+  const RING = { ok: window === top && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window, read: false, sub: null, key: null, last: null, on: null, used: false, bad: false };
+  // on 연결됨 / off 안 켬 / half 폰만 준비됨 / bad 열쇠가 잘림 / lost 폰이 연결을 끊음 / denied 폰 설정에서 막음 / old 옛 아이폰 / "" 알림을 못 쓰는 곳
+  function ringState() {
+    if (!RING.ok) return navigator.standalone === true && window === top ? "old" : "";
+    if (!RING.read) return "";
+    if (Notification.permission === "denied") return "denied";
+    if (!RING.sub) return RING.key ? "lost" : "off";
+    return RING.on || (RING.on == null && RING.last) ? "on" : RING.bad ? "bad" : "half";
+  }
+  async function readRing() {
+    if (!RING.ok) return;
+    const was = ringState();
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      RING.key = JSON.parse(localStorage.getItem("alarm"));
+      RING.sub = RING.key && reg ? await reg.pushManager.getSubscription() : null;
+      if (RING.sub) {
+        navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});   // 규칙을 고쳐 배포했으면 알림도 새 규칙으로
+        const last = await (await caches.open(BOX)).match("last"), site = await get("alert").catch(() => null);
+        const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(RING.sub.endpoint + RING.key.x)), id = [...new Uint8Array(hash)].slice(0, 4).map(x => x.toString(16).padStart(2, "0")).join("");
+        Object.assign(RING, { last: last ? await last.json() : null, on: site ? site.on.includes(id) : null, used: !!site && (site.bad || site.on.length > 0), bad: !!site && site.bad });
+      }
+    } catch (e) { console.warn("알림 상태를 읽지 못했어요", e); }
+    RING.read = true;
+    if (DATA.list.length) { renderHero(); renderRing(); }
+    if (sheet.open && sheet.querySelector(".steps") && was !== ringState()) ringSheet();   // 시험 알림이 도착하면 안내 창도 바로 "켜졌어요"로
+  }
+  // 알림이 읽을 보유 내역을 상자에 넣어둔다. 앱 아이콘의 숫자는 남은 할 일 수
+  let mirrored = "";
+  function mirror() {
+    if (!RING.sub) return;
+    const n = views.filter(v => v.todo).length, text = JSON.stringify(S.holdings.map(h => { const t = DATA.map.get(h.ticker) || DATA.search.find(s => s.ticker === h.ticker) || {}; return { ...h, name: t.name || h.ticker, of: t.of }; }));
+    if (navigator.setAppBadge) (n && !demo ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+    if (text === mirrored) return;
+    caches.open(BOX).then(box => box.put("mine", new Response(text))).then(() => { mirrored = text; }, () => {});
+  }
+  const agoText = at => { const w = when(new Date(at)); return `${w.day} ${w.time}`; };
+  const bubble = (n, at) => `<div class="bubble"><img src="icon-180.png" alt="" width="40" height="40"><p><b>${esc(n.title)}</b><small>${at}</small></p><p>${esc(n.body)}</p></div>`;
+  const quiet = () => RING.last ? Date.now() - RING.last.at > 5 * 864e5 : false;   // 연휴를 빼고도 닷새 넘게 안 왔으면 끊긴 것이다
+  // 한 줄로 보여주고, 누르면 자세히. '오늘' 탭에는 켜다 말았거나 끊겼을 때만 나온다. 알림만 믿고 있다가 파는 날을 놓치면 안 된다
+  function ringRow(only) {
+    const st = ringState(), late = st === "on" && quiet();
+    if (!st || (only && !late && !only.includes(st))) return "";
+    const [text, small] = late ? ["알림이 며칠째 안 왔어요", "눌러서 시험해 보세요"] : {
+      on: ["아침 알림 켜짐", RING.last ? `마지막 알림 ${agoText(RING.last.at)}` : "첫 알림을 기다리는 중이에요"],
+      off: ["파는 날, 폰이 먼저 알려드려요", "할 일이 생긴 날만 소리가 나요"],
+      half: ["알림 연결이 한 단계 남았어요", "GitHub에 열쇠를 넣으면 끝이에요"],
+      bad: ["알림 열쇠를 다시 넣어주세요", "GitHub에 넣은 열쇠가 잘렸어요"],
+      lost: ["알림이 꺼졌어요", "폰이 연결을 끊었어요. 다시 켜주세요"],
+      denied: ["알림이 막혀 있어요", "눌러서 푸는 방법 보기"],
+      old: ["파는 날 알림은 iOS 16.4부터 돼요", "눌러서 올리는 방법 보기"],
+    }[st];
+    return `<button type="button" class="mini" data-ring="sheet"><span>${text} <small>${small}</small></span><b>›</b></button>`;
+  }
+  const renderRing = () => { mirror(); put($("#ring"), ringRow()); };
+  function ringSheet() {
+    const st = ringState(), link = (url, text) => `<div class="acts"><a class="btn" href="${url}" target="_blank" rel="noopener">${text}</a></div>`, button = (text, attr) => `<div class="acts"><button type="button" class="primary" ${attr}>${text}</button></div>`;
+    const steps = `<ol class="steps">
+      <li class="done"><b>알림 켜기</b><p>이 폰은 준비됐어요.</p></li>
+      <li id="keyStep"><b>열쇠 복사</b><p>GitHub가 이 폰에 알림을 보낼 때 쓰는 열쇠예요. 내 주식은 들어 있지 않아요. 남에게는 보여주지 마세요.</p><div class="acts"><button type="button" class="primary" data-ring="copy">열쇠 복사</button></div><textarea id="f-key" rows="3" readonly hidden aria-label="열쇠"></textarea></li>
+      <li><b>GitHub에 붙여넣기</b><p>${RING.used ? "<b>ALERT</b> 옆 연필을 누르고, 새 열쇠를 붙여넣어 바꾸세요." : "Name 칸에 <b>ALERT</b>, Secret 칸에 열쇠를 붙여넣고 'Add secret'을 누르세요."}</p>${link(SECRET_URL + (RING.used ? "" : "/new"), "GitHub 열기")}</li>
+      <li><b>시험하기</b><p>'Run workflow'를 누르고, 한 번 더 누르세요. 3~5분 뒤에 첫 알림이 와요.</p>${link(RUN_URL, "시험하러 가기")}</li></ol>`;
+    openSheet("아침 알림", {
+      off: `${bubble(make(views, { market: DATA.market }), "지금")}<p class="hook">할 일이 생긴 날만 소리가 나요.</p><p>팔아야 할 때, 그리고 시장이 크게 무너져 살 때예요. 다른 날은 조용히 한 줄만 와요.</p>
+        <p class="sub">내 주식은 이 폰 밖으로 나가지 않아요. 알림에 적을 말은 폰이 직접 계산해요.</p>${demo ? `<p class="sub">위는 예시 주식으로 만든 알림이에요. 내 종목을 넣으면 켤 수 있어요.</p>${button("내 종목 추가", 'data-open="add"')}` : button("알림 켜기", 'data-ring="on"')}`,
+      lost: `<p class="hook">폰이 연결을 끊었어요.</p><p>다시 켜고, 새 열쇠를 GitHub에 바꿔 넣어주세요.</p>${button("다시 켜기", 'data-ring="on"')}`,
+      half: steps,
+      bad: `<p class="warn">GitHub에 넣은 열쇠가 잘렸어요. 다시 복사해서 바꿔주세요.</p>${steps}`,
+      denied: `<p class="hook">이 폰이 알림을 막고 있어요.</p><p>${IPHONE ? "아이폰 설정 > 알림 > 신호알리미에서 '알림 허용'을 켜고 돌아오세요." : "브라우저의 사이트 설정에서 알림을 허용하고 돌아오세요."}</p>`,
+      old: `<p class="hook">아이폰을 먼저 올려주세요.</p><p>아이폰 설정 > 일반 > 소프트웨어 업데이트에서 올리면 켤 수 있어요.</p>`,
+      on: `${RING.last ? bubble(RING.last, agoText(RING.last.at)) : ""}
+        <div class="rows"><div><span>언제</span><span>미국장이 끝난 다음 날 아침, 8시에서 10시 사이</span></div><div><span>소리</span><span>할 일이 생긴 날만</span></div><div><span>안 오면</span><span>10시 넘어서 앱을 열어보세요</span></div></div>
+        <p class="sub">애플이나 GitHub 사정으로 늦거나 빠질 수 있어요. 파는 날을 놓치지 않게 저녁에 한 번은 앱을 여세요.</p>${link(RUN_URL, "시험 알림 보내기")}
+        ${more("ringKey", "열쇠 다시 넣기", steps)}`,
+    }[st]);
+    if (RING.sub) confirmButton(sheet.querySelector(".sheet"), "알림 끄기", "한 번 더 누르면 꺼져요", ringOff);
+  }
+  const RINGS = { on: ringOn, sheet: ringSheet, copy: async () => { const { endpoint: e, keys: { p256dh: p, auth: a } } = RING.sub.toJSON(); if (await copy(pack({ e, p, a, ...RING.key }), $("#f-key"))) $("#keyStep").classList.add("done"); } };
+  async function ringOn() {
+    const answer = await Notification.requestPermission();   // 단추를 누른 그 순간에만 물어볼 수 있다
+    if (answer !== "granted") { renderRing(); if (answer === "denied") ringSheet(); return toast("알림을 허용해야 켤 수 있어요"); }
+    try {
+      await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+      const reg = await navigator.serviceWorker.ready, old = await reg.pushManager.getSubscription();
+      if (old) await old.unsubscribe();
+      const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]), { x, y, d } = await crypto.subtle.exportKey("jwk", pair.privateKey);
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: await crypto.subtle.exportKey("raw", pair.publicKey) });
+      localStorage.setItem("alarm", JSON.stringify({ x, y, d }));
+      await (await caches.open(BOX)).delete("last");
+      RING.sub = sub; await readRing();   // GitHub에 전에 넣은 열쇠가 있으면 새로 넣지 말고 바꾸라고 안내한다
+      const n = make(views, { market: DATA.market });
+      await reg.showNotification("이렇게 알려드려요", { body: `${n.title}. ${n.body}`, lang: "ko", tag: "today", icon: "icon-180.png", navigate: reg.scope });
+    } catch (e) { console.warn("알림을 켜지 못했어요", e); return toast("알림을 켜지 못했어요. 잠시 뒤 다시 눌러주세요"); }
+    render(); ringSheet();
+  }
+  async function ringOff() {
+    try { await RING.sub.unsubscribe(); await caches.delete(BOX); localStorage.removeItem("alarm"); } catch { /* 이미 끊긴 연결 */ }
+    if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+    Object.assign(RING, { sub: null, key: null, last: null, on: null }); mirrored = "";
+    render(); toast("알림을 껐어요");
   }
 
   // ── 계좌 전체 위험 ─────────────────────────────────────
@@ -878,6 +891,23 @@
 
   // ── 지난 거래 ──────────────────────────────────────────
   const result = x => { const cost = x.qty * x.entry, pl = sum(x.sold, s => s.qty * s.price) - cost; return { pl, r: pl / cost }; };
+  // 해외주식 세금: 1년 동안 원화로 번 돈에서 250만원을 빼고 남은 돈의 22%. 산 돈은 산 날, 판 돈은 판 날 환율로 바꾼다.
+  // 해는 판 날이 아니라 돈이 들어온 날로 나눈다. 미국 주식은 하루 이틀 뒤에 들어와서, 그해 마지막 거래일 이틀 전까지 판 것이 그해 것이다
+  const TAX = { free: 250, rate: 0.22, until: y => E.shiftSession(`${y}-12-31`, -2) };
+  function taxPart() {
+    const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), y = +today.slice(0, 4), at = d => rateOn(d) || DATA.usdkrw, man = v => `${commas(Math.abs(Math.round(v)), 0)}만원`;
+    const sells = [...S.closed, ...S.holdings].flatMap(x => x.sold.map(s => ({ d: s.date, won: s.qty * (s.price * at(s.date) - x.entry * at(x.date)) / 1e4 })));
+    const line = (y, name, due) => {
+      const xs = sells.filter(s => s.d > TAX.until(y - 1) && s.d <= TAX.until(y)), won = sum(xs, s => s.won), tax = Math.round((won - TAX.free) * TAX.rate);
+      return !xs.length ? "" : `<p>환율까지 넣으면 ${won < 0 ? `${name} ${man(won)} 손해라 세금이 없어요.` : `${name} 번 돈은 <b>${man(won)}</b>. ${tax > 0 ? `${due} <b>약&nbsp;${man(tax)}</b>이에요.` : won < TAX.free - 1 ? `${man(TAX.free - won)}을 더 벌어도 세금이 없어요.` : "세금은 없어요."}`}</p>`;
+    };
+    const rows = !DATA.usdkrw ? "" : (today.slice(5, 7) < "06" ? line(y - 1, "작년에", "5월에 낼 세금은") : "") + line(y, "올해", "세금은"), last = TAX.until(y);
+    return rows && `${rows}
+      ${more("tax", "세금은 어떻게 나와요?", `<p>해외주식은 1년 동안 번 돈에서 ${TAX.free}만원을 빼고, 남은 돈의 22%를 내요. 손해 본 것도 같이 합쳐요. 신고는 다음 해 5월이에요.</p>
+      <p>세금은 원화로 계산해요. 산 날과 판 날의 환율이 다르면 달러로 번 돈과 차이가 나요.</p>
+      ${today.slice(5, 7) === "12" && market().date <= last ? `<p><b>올해 것으로 넣으려면</b> 미국 주식은 ${day(last)} 밤 장까지 팔아야 해요. 돈이 들어오는 데 하루 이틀 걸려서, 그 뒤에 팔면 내년 것이 돼요.</p>` : ""}
+      <p class="sub">수수료를 빼지 않은 대략의 계산이에요. 런던 상품은 기준이 다를 수 있어요. 정확한 금액은 증권사 앱에서 확인하세요.</p>`)}`;
+  }
   function renderClosed() {
     const xs = S.closed.map((x, i) => ({ x, i, ...result(x) })).reverse();
     $("#closedSec").hidden = !xs.length;
@@ -886,7 +916,7 @@
     $("#closed").innerHTML = `<p>${xs.length}번 거래해서 <b class="${tone(sum(xs, v => v.pl))}">${money(sum(xs, v => v.pl), true)}</b>.
       ${win.length && lose.length ? `벌 때 평균 ${pct(avg(win))}, 잃을 때 평균 ${pct(avg(lose))}.` : ""}</p>
       ${xs.slice(0, 20).map(v => `<button type="button" class="tick" data-act="closed" data-i="${v.i}"><b>${esc(v.x.ticker)}</b><span class="r ${tone(v.pl)}">${pct(v.r)}</span>
-        <small>${v.x.date ? day(v.x.date) + " ~ " : ""}${day(v.x.sold[v.x.sold.length - 1].date)}</small><small class="r">${money(v.pl, true)}</small></button>`).join("")}`;
+        <small>${v.x.date ? day(v.x.date) + " ~ " : ""}${day(v.x.sold[v.x.sold.length - 1].date)}</small><small class="r">${money(v.pl, true)}</small></button>`).join("")}${taxPart()}`;
   }
 
   // ── 그래프 ────────────────────────────────────────────
@@ -908,7 +938,6 @@
       const labels = s.labels.map(l => ({ ...l, y0: y(l.v), y: y(l.v) })).sort((a, b) => a.y - b.y);
       labels.forEach((l, k) => { if (k) l.y = Math.max(l.y, labels[k - 1].y + 18); });
       for (let k = labels.length - 1, max = H - B; k >= 0; k--) { labels[k].y = Math.min(labels[k].y, max); max = labels[k].y - 18; }
-      let edge = -99;
       const ticks = s.ticks.map(t => ({ ...t, px: x(t.i) })).sort((a, b) => !!b.keep - !!a.keep).reduce((ok, t) => {
         const w = t.text.length * 7.5, left = Math.min(Math.max(0, t.px - w / 2), R - w);
         return ok.some(o => left < o.left + o.w + 10 && o.left < left + w + 10) ? ok : [...ok, { ...t, left, w }];
@@ -1202,6 +1231,7 @@
       <div class="bento">${g ? bestCard(gain, "한 달 안에 여기까지 오를 확률") : ""}
         ${card("한 달 뒤 오를 확률", `${whole(odds)}%`, `${track(odds)}내릴 확률 ${100 - whole(odds)}%`)}${card(`${un}가 하루 1% 움직이면`, "약 3%", "오를 때도 내릴 때도")}</div>
       ${chapter("s-chart", "주가.", `${usd(b.c[b.n - 1])} <span class="${tone(ch)}">${pct(ch)}</span>`, `<div data-chart></div><p class="sub">${day(b.d[b.n - 1])} 런던 종가, 달러 기준</p>`)}
+      ${forcePart(u)}
       ${chapter("s-buy", "사는 방법.", "적게, 짧게.", `<div class="rows"><div><span>얼마나</span><span>${un} 살 돈의 <b>1/3만</b></span></div><div><span>언제 파나</span><span>${un}가 산 뒤 최고 종가에서 <b>10% 내려와 마감하면</b></span></div><div><span>어디서</span><span>런던장, 한국 오후 5시부터 <small>여름은 4시</small></span></div><div><span>가장 나빴던 하루</span><span>${un} ${pct(bad.r, 0)}, 이 상품은 약 <b>${pct(bad.r * E.X3.times, 0)}</b></span></div></div>
         ${leverWhy(u)}<div class="acts"><button type="button" class="primary" ${mine ? `data-tab="mine">내 주식에서 보기` : `data-add="${esc(t.ticker)}" data-price="" data-qty="">가지고 있으면 내 주식에 추가`}</button></div>`)}`));
     shot(sheet.querySelector(".shot"), { line: E.shape(b), color: c.color }, "sheet");
@@ -1222,6 +1252,7 @@
         ${drop == null ? "" : `<p class="foot-note">한 달 안에 10% 넘게 빠질 확률은 ${whole(drop)}%예요.</p>`}</div>
       ${chapter("s-chart", "주가.", `${px} <span class="${tone(ch)}">${pct(ch)}</span>`, `<p><b>${esc(why)}.</b>${next ? ` ${esc(next)}.` : ""}</p><div data-chart></div>
         <p class="sub">${day(b.d[b.n - 1])} 종가${t.live ? `, ${clock(t.live.at)} 장중 참고가 ${usd(t.live.price)}` : ""}. ${isIndex ? "점은 월말 점검 결과(초록 = 200일선 위, 주황 = 아래)" : b.profile.gate ? "50일선 위에 있을 때만 새로 사요" : "50일선은 참고용이에요. 이 종목은 사는 조건으로 쓰지 않아요"}</p>`)}
+      ${isIndex ? "" : forcePart(t)}
       ${E.goals(b, t.type) ? chapter("s-goal", "어디까지 갈까.", "잘 풀렸을 때부터.", `<div data-hope></div>${goalRows(t)}${chartGood(t)}${goalNote()}`) : ""}
       ${chapter("s-buy", "사는 방법.", "몇 주까지, 어디서 팔지.", `${isIndex ? "" : earningsLine(t)}
         <form><label class="full" for="f-buy">살 가격 ($)<input id="f-buy" inputmode="decimal" autocomplete="off" value="${start.toFixed(2)}"></label></form>
@@ -1617,18 +1648,19 @@
       <div class="acts"><button type="button" class="primary" id="doImport">가져오기</button><button type="button" data-close>취소</button></div>`);
     $("#doImport").onclick = () => { Object.assign(S, n); sheet.close(); save("가져왔어요"); };
   }
+  async function copy(s, box) {
+    try { await navigator.clipboard.writeText(s); toast("복사했어요"); return true; }
+    catch { box.hidden = false; box.value = s; box.select(); toast("아래 칸의 내용을 길게 눌러 복사하세요"); }   // 클립보드가 막힌 브라우저
+  }
   function moveSheet() {
     const canLink = /github\.io$|^localhost$|^127\./.test(location.hostname), text = JSON.stringify(S);
     openSheet("다른 기기로 옮기기", `<p>보유 내역은 이 기기에만 있어요. 복사해서 카카오톡 '나와의 채팅'으로 보낸 다음, 받는 기기에서 이 화면을 열어 아래 '가져오기' 칸에 붙여넣으세요.</p>
       <p class="sub">${canLink ? "PC에서는 링크를 바로 눌러도 돼요. " : ""}보유 내역이 그대로 들어 있으니 남에게는 보내지 마세요.</p>
       <div class="acts">${canLink ? `<button type="button" class="primary" id="copyLink">링크 복사</button>` : ""}<button type="button" id="copyText">내용 복사</button></div>
       <h3>가져오기</h3><form><label class="full" for="f-paste">복사한 내용 붙여넣기<textarea id="f-paste" rows="4"></textarea></label><p class="warn" role="alert" hidden>내용을 읽지 못했어요. 처음부터 끝까지 복사했는지 확인해 주세요.</p><button class="full">가져오기</button></form>`);
-    const copy = async s => {
-      try { await navigator.clipboard.writeText(s); toast("복사했어요"); }
-      catch { const a = $("#f-paste"); a.value = s; a.select(); toast("아래 칸의 내용을 길게 눌러 복사하세요"); }
-    };
-    if (canLink) $("#copyLink").onclick = () => copy(`${location.origin}${location.pathname}#p=${pack(S)}`);
-    $("#copyText").onclick = () => copy(text);
+    const box = $("#f-paste");
+    if (canLink) $("#copyLink").onclick = () => copy(`${location.origin}${location.pathname}#p=${pack(S)}`, box);
+    $("#copyText").onclick = () => copy(text, box);
     const f = sheet.querySelector("form");
     f.onsubmit = e => {
       e.preventDefault();
@@ -1683,12 +1715,13 @@
     const to = e.target.closest("[data-tab]");
     if (to) { if (sheet.open) sheet.close(); return showTab(to.dataset.tab); }
     if (e.target === sheet || e.target.closest("[data-close]")) return sheet.close();
-    const b = e.target.closest("[data-open],[data-act],[data-detail],[data-add],[data-find],[data-go],[data-jump],[data-more]");
+    const b = e.target.closest("[data-open],[data-act],[data-detail],[data-add],[data-find],[data-go],[data-jump],[data-more],[data-ring]");
     if (!b || !DATA.list.length) return;
     const d = b.dataset, i = +d.i;
     if (d.go) return go(d.go);
     if (d.jump) return glide(document.getElementById(d.jump));
     if (d.more) return SHEETS[d.more]();
+    if (d.ring) return RINGS[d.ring]();
     if (d.find) return find(d.find, d.at);
     if (d.detail) return detail(d.detail, d.at);
     if (d.add) return editForm(-1, { ticker: d.add, entry: +d.price, qty: +d.qty });
@@ -1714,9 +1747,14 @@
     }
   }
   // 폰에서 앱을 다시 열었을 때 어제 화면이 그대로 있지 않게
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - loadedAt > 6e5 && !sheet.open) start(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    if (Date.now() - loadedAt > 6e5 && !sheet.open) start();
+    readRing();   // 그사이 온 알림, 폰 설정에서 바꾼 것
+  });
   addEventListener("storage", () => { readStore(); render(); need(S.holdings.map(h => h.ticker)).then(more => more && render()); });
 
   readStore();
-  start().then(importFromLink);
+  if (RING.ok) navigator.serviceWorker.addEventListener("message", readRing);   // 화면을 열어둔 사이에 알림이 왔다
+  start().then(importFromLink).then(readRing);
 })();

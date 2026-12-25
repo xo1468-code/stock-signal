@@ -2,8 +2,10 @@
 import contextlib
 import io
 import json
-import tempfile
+import re
+import shutil
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -234,6 +236,32 @@ class Events(unittest.TestCase):
         self.assertEqual(build.merge_events(self.SAVED, [], "2027-01-27")["next"], "2027-01-27")
         got = build.merge_events(self.SAVED, [], "2027-01-28")
         self.assertEqual((got["past"][-1], got["next"]), ("2027-01-27", None))
+
+
+class StampAssets(unittest.TestCase):
+    """화면(index.html)과 알림(sw.js)이 불러오는 파일은 모두 내용이 바뀌면 주소도 바뀌어야 한다"""
+    def stamp(self, change=""):
+        with tempfile.TemporaryDirectory() as d:
+            site = Path(d) / "site"
+            shutil.copytree(build.BASE / "static", site)
+            with open(site / "note.js", "a", encoding="utf-8") as f:
+                f.write(change)
+            build.stamp_assets(site)
+            return [(site / f).read_text(encoding="utf-8") for f in ("index.html", "sw.js")]
+
+    def test_불러오는_파일마다_이름표가_붙는다(self):
+        page, worker = self.stamp()
+        used = re.findall(r'(?:src|href)="([^":]+\.(?:js|css)(?:\?[^"]*)?)"', page) + re.findall(r'"([^"]+\.js(?:\?[^"]*)?)"', re.search(r"importScripts\((.*?)\)", worker).group(1))
+        self.assertGreaterEqual(len(used), 7)
+        for url in used:
+            self.assertRegex(url, r"^[a-z]+\.(js|css)\?v=[0-9a-f]{8}$")
+
+    def test_규칙을_고치면_알림도_새로_받는다(self):
+        (page, worker), (page2, worker2) = self.stamp(), self.stamp("// 고침")
+        self.assertNotEqual(worker, worker2)
+        note = re.compile(r"note\.js\?v=[0-9a-f]{8}")
+        self.assertEqual(note.findall(page2), note.findall(worker2))
+        self.assertEqual(note.sub("", worker), note.sub("", worker2))   # 고치지 않은 파일은 그대로
 
 
 if __name__ == "__main__":
