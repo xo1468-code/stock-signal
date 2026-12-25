@@ -1985,7 +1985,7 @@
       if (game.me) return;
       const { t, i, r } = game;
       game.me = d.me;
-      T.plays = [...T.plays, { t: t.ticker, d: t.b.d[i], me: d.me, once: +r.once.ret.toFixed(4), split: +r.split.ret.toFixed(4) }].slice(-L.KEEP);
+      T.plays = [...T.plays, { t: t.ticker, d: t.b.d[i], me: d.me, once: +r.once.ret.toFixed(7), split: +r.split.ret.toFixed(7) }].slice(-L.KEEP);
       keepStudy(); drawGame(el); sheet.scrollTop = 0;
       const said = el.querySelector(".hook"); said.tabIndex = -1; said.focus({ preventScroll: true });   // 화면을 읽어 주는 기능이 결과부터 읽게
     };

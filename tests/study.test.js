@@ -134,25 +134,27 @@ test("연습 결과는 가린 석 달 안의 시세로만 정해지고, 그 안�
   assert.ok(ended > 20 && open > 20, `${ended} ${open}`);
 });
 
-test("연습 결과의 한마디는 그 판에서 정말 있었던 일이다", () => {
+test("연습 결과의 한마디는 그 판에서 정말 있었던 일이고, 옆에 나오는 숫자와 어긋나지 않는다", () => {
   const seen = new Set();
   for (const seed of [3, 5, 8, 11, 23, 42]) {
     const b = randomBars(seed);
     for (let i = 252; i < b.n - 61; i += 3) {
-      const r = S.play(b, i);
+      const r = S.play(b, i), { once, split, hold } = r, dip = split.buys.length > 1, top = Math.max(once.ret, split.ret), low = Math.min(once.ret, split.ret);
       for (const me of ["once", "split", "skip"]) {
-        const t = S.say(me, r), my = r[me] || { ret: 0, buys: [] }, other = me === "once" ? r.split : r.once, dip = r.split.buys.length > 1;
+        const t = S.say(me, r), my = r[me] || { ret: 0 }, other = me === "once" ? split : once;
         const only = (words, fact) => { if (words.test(t)) assert.ok(fact, `${me}: ${t} ${JSON.stringify(r)}`); };
         seen.add(t.replace(/\d+/, ""));
-        only(/이겼어요/, my.ret >= 0.0005); only(/^졌|는 졌어요|아직 손해/, my.ret < 0);
-        only(/여기서 멈췄어요/, my.end && r.hold < my.ret); only(/팔고 나서 다시 올랐어요/, my.end && r.hold > 0); only(/계속 갖고 있어요/, !my.end && my.left > 0);
-        only(/덜 벌었어요/, my.ret < other.ret); only(/나눠 샀으면 더/, other.ret > my.ret); only(/더 벌었어요|덕을 봤어요/, /나눠 샀으면/.test(t) || my.ret > other.ret);
-        only(/바로 올라서/, !dip); only(/잠깐 떨어졌다가|떨어질 때 더 산/, dip); only(/나눠 산 덕에 덜 빠졌어요/, r.hold < my.ret); only(/일부를 팔았어요/, my.left < 1);
-        only(/손해를 피했어요/, r.split.ret < 0); only(/놓쳤지만/, r.split.ret > 0);
+        only(/^이겼어요|^본전/, my.ret > -0.0005); only(/^졌|는 졌어요|손해예요|손해지만/, my.ret < 0);
+        only(/여기서 멈췄어요/, my.end && hold < my.ret); only(/팔고 나서 다시 올랐어요/, my.end && hold > 0); only(/계속 갖고 있어요/, !my.end && my.left > 0);
+        only(/바로 올라서/, !dip); only(/잠깐 떨어졌다가|떨어질 때 더 산/, dip); only(/일부를 팔았어요/, my.left < 1 && split.ret < 0);
+        only(/한 번에 산 게 더|덕을 봤어요/, my.ret > other.ret); only(/덜 벌었어요|나눠 샀으면 더/, my.ret < other.ret);
+        only(/한 번에 산 쪽이 나았어요/, once.ret > split.ret && once.left < 1 && (!split.end || !once.end || once.end <= split.end)); only(/나눠 산 덕에 덜 빠졌어요/, hold < my.ret && once.ret < my.ret + 0.021);
+        only(/나눠 샀으면 이겼어요/, split.ret > 0); only(/버텼거든요/, !split.end || split.end > once.end); only(/평균 가격이 낮거든요/, dip); only(/벌써 이익이에요/, split.ret > 0 && dip && !once.end);
+        only(/손해를 피했어요/, low < 0 && top <= 0.01); only(/놓쳤지만/, top > 0 && low >= -0.01); only(/갈렸을 판/, top > 0 && low < 0);
       }
     }
   }
-  assert.ok(seen.size > 14, "나온 말 " + seen.size);
+  assert.ok(seen.size > 17, "나온 말 " + seen.size);
 });
 
 test("가린 차트에는 뒤의 값이 새어 나오지 않는다", () => {

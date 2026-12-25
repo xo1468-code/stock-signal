@@ -175,12 +175,21 @@
     const once = run([1]), split = run(E.SPLIT.parts);
     return once && split ? { once, split, hold: b.c[last] / b.o[i + 1] - 1 } : null;
   }
-  // 결과 한마디: 왜 그렇게 됐는지 한 가지만. 한 번에 사면 목표와 파는 가격이 가깝고, 나눠 사면 둘 다 멀다. 문장마다 그 판의 사실과 맞는지 tests/study.test.js가 확인한다
+  // 결과 한마디: 왜 그렇게 됐는지 한 가지만. 한 번에 사면 목표와 파는 가격이 가깝고, 나눠 사면 둘 다 멀다.
+  // 나눠 산 쪽이 진 판이면 졌다고 말한다. 문장마다 그 판의 사실과 맞는지 tests/study.test.js가 확인한다
   function say(me, { once, split, hold }) {
-    if (me === "skip") return split.ret > 0.01 ? "이번에는 놓쳤지만 잃은 것도 없어요. 기회는 또 와요." : split.ret < -0.01 ? "안 사서 손해를 피했어요." : "샀어도 거의 그대로였어요.";
     const my = me === "once" ? once : split, gap = once.ret - split.ret, added = split.buys.length > 1;
-    if (my.ret < -0.0005 && !my.end) return me === "split" && hold < my.ret - 0.02 ? "아직 손해지만, 나눠 산 덕에 덜 빠졌어요. 파는 가격까지는 안 내려와서 계속 갖고 있어요." : "아직 손해예요. 파는 가격까지는 안 내려와서 계속 갖고 있어요.";
-    if (my.ret < -0.0005) return hold < my.ret - 0.02 ? "졌지만 여기서 멈췄어요. 파는 가격을 정해 둔 덕분이에요." : hold > 0 ? `팔고 나서 다시 올랐어요. 앱 규칙으로 팔아도 ${Math.round(OURS.back * 100)}%쯤은 한 달 안에 이렇게 돌아와요.` : "이번에는 졌어요. 틀려도 괜찮을 만큼만 사면 다음 기회가 있어요.";
+    if (me === "skip") {
+      const top = Math.max(once.ret, split.ret), low = Math.min(once.ret, split.ret);
+      return top > 0.01 && low < -0.01 ? "어떻게 샀느냐에 따라 갈렸을 판이에요." : top > 0.01 ? "이번에는 놓쳤지만 잃은 것도 없어요. 기회는 또 와요." : low < -0.01 ? "안 사서 손해를 피했어요." : "샀어도 거의 그대로였어요.";
+    }
+    if (my.ret < -0.0005) {
+      if (me === "split" && gap > 0.02 && once.left < 1) return `${my.end ? "이번에는 졌어요." : "아직 손해예요."} 한 번에 산 쪽이 나았어요. 목표와 파는 가격이 가까워서 먼저 팔았거든요.`;
+      if (me === "once" && split.ret > 0.005) return !my.end ? "아직 손해예요. 나눠 샀으면 평균 가격이 내려가서 벌써 이익이에요."
+        : `이번에는 졌어요. 나눠 샀으면 이겼어요. ${split.end && split.end <= my.end ? "떨어졌을 때 더 사서 평균 가격이 낮거든요." : "파는 가격이 멀어서 안 팔리고 버텼거든요."}`;
+      if (!my.end) return me === "split" && hold < my.ret - 0.02 ? "아직 손해지만, 나눠 산 덕에 덜 빠졌어요. 파는 가격까지는 안 내려와서 계속 갖고 있어요." : "아직 손해예요. 파는 가격까지는 안 내려와서 계속 갖고 있어요.";
+      return hold < my.ret - 0.02 ? "졌지만 여기서 멈췄어요. 파는 가격을 정해 둔 덕분이에요." : hold > 0 ? `팔고 나서 다시 올랐어요. 앱 규칙으로 팔아도 ${Math.round(OURS.back * 100)}%쯤은 한 달 안에 이렇게 돌아와요.` : "이번에는 졌어요. 틀려도 괜찮을 만큼만 사면 다음 기회가 있어요.";
+    }
     if (my.ret < 0.0005) return "본전이에요. 잃지 않은 것도 잘한 거예요.";
     if (Math.abs(gap) < 0.005) return "이겼어요. 어떻게 사도 비슷한 판이었어요.";
     if (me === "once") return gap < 0 ? "이겼어요. 나눠 샀으면 더 벌었어요." : split.ret < 0 ? "이겼어요. 떨어지기 전에 목표에 닿아서 일부를 팔았어요." : added ? "이겼어요. 잠깐 떨어졌다가 올라서, 한 번에 산 게 더 벌었어요." : "이겼어요. 바로 올라서 한 번에 산 게 더 벌었어요.";
