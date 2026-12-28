@@ -107,7 +107,7 @@
       soft("lever", []),         // 없으면 '하루'에서 개별주만 보여준다
       soft("pulse", null)]);     // 없으면 '오늘의 시장'에 분위기만 나온다
     const list = await Promise.all(index.tickers.map(t => t.error ? t : read(t, market)));
-    const search = names.map(([ticker, name, alias, type, of]) => ({ ticker, name, alias, type, of }));
+    const search = names.map(([ticker, name, alias, type, of, us]) => ({ ticker, name, alias, type, of, us: !!us }));
     for (const t of [...list, ...cands]) if (!search.some(s => s.ticker === t.ticker)) search.push({ ticker: t.ticker, name: t.name, alias: "", type: t.type });
     DATA = { ...index, market, list, cands, search, pulse, lever, map: new Map(list.map(t => [t.ticker, t])), date: list.map(t => t.b ? t.b.d[t.b.n - 1] : "").sort().pop() };
     loadedAt = Date.now();
@@ -119,7 +119,7 @@
     tickers = tickers.flatMap(x => [x, (DATA.search.find(s => s.ticker === x) || {}).of || x]);   // 3배 상품은 원래 주식도 같이
     const D = DATA, all = [...D.cands, ...D.search.filter(s => !D.cands.some(c => c.ticker === s.ticker))];
     const xs = all.filter(c => tickers.includes(c.ticker) && !D.map.has(c.ticker));
-    for (const t of await Promise.all(xs.map(({ ticker, name, type, of }) => read({ ticker, name, type, of }, D.market)))) D.map.set(t.ticker, t);
+    for (const t of await Promise.all(xs.map(({ ticker, name, type, of, us }) => read({ ticker, name, type, of, us }, D.market)))) D.map.set(t.ticker, t);
     return xs.length > 0 && D === DATA;
   }
 
@@ -141,7 +141,7 @@
   function look(h, i) {
     const t = DATA.map.get(h.ticker), v = { ...E.check(h, t, t && DATA.map.get(t.of)), i, name: t ? t.name : h.ticker };
     if (v.cost) v.won = inWon(h, v.left, v.px);
-    if (v.todo) v.todo = { ...v.todo, ...SAY[v.todo.kind](v, v.x ? londonTime() : sellTime()) };
+    if (v.todo) v.todo = { ...v.todo, ...SAY[v.todo.kind](v, v.x && !v.t.us ? londonTime() : sellTime()) };
     return v;
   }
   const SAY = {
@@ -204,7 +204,7 @@
       why: `${day(v.s.since)} ${v.s.fear ? `월말 공포지수가 ${v.t.b.profile.fear}을 넘었어요. 이럴 때 산 결과가 가장 좋았어요.` : "월말 가격가 200일 평균 위로 올라왔어요."} 줄였던 ${shares(v.todo.qty)}를 ${at.text} 다시 사세요.`,
     }),
   };
-  // 3배 상품: 파는 신호는 원래 주식의 종가로, 파는 곳은 런던
+  // 3배 상품: 파는 신호는 원래 주식의 종가로, 파는 곳은 런던(SOXL은 미국)
   const fell = ({ x, u }) => `${day(x.signal.date)}에 ${josa(u.name, "이가")} ${usd(x.signal.close)}로 마감했어요. 산 뒤 가장 높았던 ${usd(x.top)}에서 ${share(1 - x.signal.close / x.top, 0)} 내려왔어요.`;
 
   // 팔고 나면 바로 오를까 봐 걱정될 때: 방금 첫 손절선에 걸린 주식이 한 달 안에 매수가를 회복할 확률.
@@ -557,13 +557,14 @@
 
   // 3배 상품 카드. 가격은 이 상품으로, 언제 팔지는 원래 주식으로 말한다
   const MONTH = 20;
+  const place = t => t.us ? "미국장" : "런던장";
   function leverCard(v) {
     const { h, u, x, left } = v, b = u.b, bad = E.worstDay(b), now = b.c[b.n - 1], un = esc(u.name), sold = h.qty - left, far = 1 - x.stop / now;
     const g = E.reach(b, u.type), best = g && v.px * E.x3Move(b, 1 + g.gain, MONTH), pl = best && v.pl + left * (best - v.px);
     const even = (v.cost - v.got) / left, need = v.pl < 0 && even > v.px ? E.x3Need(b, even / v.px, MONTH) : 0;
     const rows = [
-      row(`${un} ${usd(x.stop)} <small>아래로 끝나면</small>`, "다음 런던장에서 전부 팔기", `이때 ${esc(h.ticker)} 가격은 약 ${usd(v.at(x.stop))}. ${un}가 산 뒤 가장 높았던 ${usd(x.top)}보다 10% 아래예요. 더 오르면 파는 가격도 올라가요`),
-      row("파는 시간", "한국시간 오후 5시부터 새벽 1시 30분", "런던장이에요. 여름에는 한 시간씩 빨라요"),
+      row(`${un} ${usd(x.stop)} <small>아래로 끝나면</small>`, `다음 ${place(v.t)}에서 전부 팔기`, `이때 ${esc(h.ticker)} 가격은 약 ${usd(v.at(x.stop))}. ${un}가 산 뒤 가장 높았던 ${usd(x.top)}보다 ${share(x.drop, 0)} 아래예요. 더 오르면 파는 가격도 올라가요`),
+      row("파는 시간", v.t.us ? "한국시간 밤 11시 30분부터 새벽 6시" : "한국시간 오후 5시부터 새벽 1시 30분", `${place(v.t)}이에요. 여름에는 한 시간씩 빨라요`),
       row("갑자기 빠지면", "파는 가격보다 더 아래에서 팔릴 수 있어요", `${un}가 가장 크게 빠진 날은 ${day(bad.d)} ${pct(bad.r, 0)}였어요. 3배면 ${pct(bad.r * E.X3.times, 0)}쯤이에요`),
       row("더 사고 싶을 때", `${esc(h.ticker)} 말고 ${un}로`, `이 상품은 떨어질 때 나눠 사도 소용없었어요. ${un}가 제자리로 와도 본전이 안 될 수 있어요`),
       b.earnings && b.toEarnings[b.n - 1] <= 15 ? row(`${day(b.earnings)} <small>${un} 실적</small>`, "발표 전에 절반은 파는 게 안전해요", `실적 다음 날 ${un}는 평균 ${share(b.profile.cushion, 0)} 움직였어요. 3배면 ${share(b.profile.cushion * 3, 0)}쯤이에요`) : "",
@@ -575,14 +576,14 @@
       ${need ? `<p class="sub">본전은 한 달 안에 ${un}가 약 ${usd(now * need)}(${pct(need - 1, 0)})까지 오를 때예요. 그럴 확률은 ${whole((E.reach(b, u.type, need - 1) || { p: 0 }).p)}%예요.</p>` : ""}`}
       ${heldOdds(v)}
       ${more("pos" + h.ticker + h.date, "그래프와 파는 계획 보기", `<p class="sub">${un} 주가와 파는 가격이에요.</p><div data-chart></div>
-      <p class="line">지금 ${money(left * v.px)}어치가 ${un} 주식 <b>약 ${money(left * v.px * E.X3.times)}어치</b>처럼 움직여요.<br><span class="sub">${sold > 0 ? `${shares(sold)} 매도, ` : ""}${shares(left)} 보유 · 런던 마감 ${usd(v.px)}${h.restart ? ` · ${day(h.restart)}부터 새로 관리` : ""}${old(v.t)}</span></p>${wonLine(v.won)}
+      <p class="line">지금 ${money(left * v.px)}어치가 ${un}${v.t.us ? "" : " 주식"} <b>약 ${money(left * v.px * E.X3.times)}어치</b>처럼 움직여요.<br><span class="sub">${sold > 0 ? `${shares(sold)} 매도, ` : ""}${shares(left)} 보유 · ${v.t.us ? "미국" : "런던"} 마감 ${usd(v.px)}${h.restart ? ` · ${day(h.restart)}부터 새로 관리` : ""}${old(v.t)}</span></p>${wonLine(v.won)}
       ${x.signal ? "" : `<dl class="next">${rows}</dl>`}${leverWhy(u)}`)}
       ${cardButtons(v)}${shotBox(`${v.name} 최근 반년 주가`)}`);
   }
-  const leverWhy = u => { const young = u.b.n < 500, { hold, rule } = young ? E.X3.fresh : E.X3, r = (a, x, y) => `<div><span>${a}</span><span>${x}</span><b>${y}</b></div>`;
-    return more("x3", "왜 10%에서 파나요?", `<p><b>오래 들수록 깎이는 상품이라서예요.</b> ${esc(u.name)}가 10% 빠졌다가 제자리로 와도 이 상품은 약 7% 손해예요.</p>
+  const leverWhy = u => { const young = u.b.n < 500, { hold, rule, drop } = E.x3Rule(u.b), chip = drop === E.X3.chip.drop, r = (a, x, y) => `<div><span>${a}</span><span>${x}</span><b>${y}</b></div>`;
+    return more("x3", `왜 ${share(drop, 0)}에서 파나요?`, `<p><b>오래 들수록 깎이는 상품이라서예요.</b> ${esc(u.name)}가 10% 빠졌다가 제자리로 와도 이 상품은 약 7% 손해예요.</p>
       <div class="goals x3">${r("1년 동안", "버티면", "규칙대로")}${r("반토막 넘게 날 확률", whole(hold.half) + "%", whole(rule.half) + "%")}${r("이익일 확률", whole(hold.win) + "%", whole(rule.win) + "%")}${r("가장 잘된 20%는", pct(hold.best, 0), pct(rule.best, 0))}</div>
-      <p class="sub">이길 확률을 올려주는 규칙은 아니에요. 크게 잃는 걸 막아줘요. ${young ? `${esc(u.name)}는 상장한 지 얼마 안 돼서, 에어비앤비·코인베이스 같은 신규 상장주 20개로` : "2010년부터의 테슬라 시세로"} 3배 상품을 만들어 계산한 값이에요(비용 연 12% 가정). 실제 상품 기록과는 조금 달라요.</p>`); };
+      <p class="sub">이길 확률을 올려주는 규칙은 아니에요. 크게 잃는 걸 막아줘요. ${chip ? "반도체는 자주 출렁여서, 10%로 하면 너무 일찍 팔려 평균이 더 나빴어요. 2001년부터의 반도체 ETF 시세로" : young ? `${esc(u.name)}는 상장한 지 얼마 안 돼서, 에어비앤비·코인베이스 같은 신규 상장주 20개로` : "2010년부터의 테슬라 시세로"} 3배 상품을 만들어 계산한 값이에요(비용 연 12% 가정). 실제 상품 기록과는 조금 달라요.</p>`); };
 
   const soon = t => t.b.profile.cushion > 0 && t.b.toEarnings[t.b.n - 1] > 0 && t.b.toEarnings[t.b.n - 1] <= 15;   // 실적 발표가 3주 안쪽
   const fearText = t => t.b.profile.fear ? `공포지수(지금 ${commas(t.b.vix[t.b.n - 1] || 0, 1)})가 ${t.b.profile.fear}을 넘으면 팔지 않고 전부 들고 있기` : "";
@@ -676,7 +677,7 @@
   let mirrored = "";
   function mirror() {
     if (!RING.sub) return;
-    const n = views.filter(v => v.todo).length, text = JSON.stringify({ lim: demo ? null : riskNow().lim, xs: S.holdings.map(h => { const t = DATA.map.get(h.ticker) || DATA.search.find(s => s.ticker === h.ticker) || {}; return { ...h, name: t.name || h.ticker, of: t.of }; }) });
+    const n = views.filter(v => v.todo).length, text = JSON.stringify({ lim: demo ? null : riskNow().lim, xs: S.holdings.map(h => { const t = DATA.map.get(h.ticker) || DATA.search.find(s => s.ticker === h.ticker) || {}; return { ...h, name: t.name || h.ticker, of: t.of, us: t.us }; }) });
     if (navigator.setAppBadge) (n && !demo ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
     if (text === mirrored) return;
     caches.open(BOX).then(box => box.put("mine", new Response(text))).then(() => { mirrored = text; }, () => {});
@@ -883,7 +884,7 @@
   }
   // { xs: 찾은 종목, guess: 비슷한 이름으로 짐작한 것이면 true }
   function search(text) {
-    const q = plain(text.trim().replace(/\.l$/i, "")), z = jamo(q), sort = (f, max) => DATA.search.map(t => [f(keysOf(t)), t]).filter(x => x[0] < max).sort((a, b) => a[0] - b[0] || a[1].name.length - b[1].name.length).map(x => x[1]);
+    const q = plain(text.trim().replace(/\.l$/i, "")), z = jamo(q), sort = (f, max) => DATA.search.filter(t => !DATA.search.some(s => s.us && s.of === t.ticker)).map(t => [f(keysOf(t)), t]).filter(x => x[0] < max).sort((a, b) => a[0] - b[0] || a[1].name.length - b[1].name.length).map(x => x[1]);
     if (!q) return { xs: [] };
     if (/^[ㄱ-ㅎ]+$/.test(q)) return { xs: sort(k => k.first === q ? 0 : k.first.startsWith(q) ? 1 : 9, 9) };
     const xs = LEVERAGE.test(q) ? [] : sort(k => k.id === q || k.name === q ? 0 : k.words.includes(q) ? 1 : k.name.startsWith(q) ? 2 : k.id.startsWith(q) ? 3 : k.words.some(w => w.startsWith(q)) || k.alias.startsWith(q) ? 4
@@ -896,7 +897,8 @@
     return { xs: max ? sort(k => Math.min(...k.jamo.filter(w => w.length > 3).map(w => typos(z, w))), max + 1).slice(0, 3) : [], guess: true };
   }
   // 목록에 없는 게 당연한 것들은 이유를 말해준다
-  const LEVERAGE = /^(soxl|tqqq|upro|tsll|nvdl|속슬|티큐|레버리지)/;
+  const LEVERAGE = /^(tqqq|upro|tsll|nvdl|티큐|레버리지)/;
+  // SOXL의 기준이 되는 반도체 ETF(SOXX)는 시세만 쓰고 찾기에는 안 나온다. 개별 매매 규칙이 맞는지 확인하지 않았다
   const NOPE = [
     [/^(삼성|lg|현대|카카오|네이버|기아|셀트리온|한화|포스코|에코프로|두산|코스피|코스닥|\d{6}$)/, "한국 주식은 아직 없어요. 미국에 상장된 주식만 볼 수 있어요."],
     [/^(금|금값|골드|gld|iau|은|slv|채권|국채|tlt|달러|환율|원유|석유|유가|uso)$/, "금, 채권, 원유는 주식과 다르게 움직여서 이 규칙으로 볼 수 없어요."],
@@ -1167,7 +1169,7 @@
       const b = DATA.map.get(n.ticker) && DATA.map.get(n.ticker).b, k = b ? b.d.indexOf(n.date) : -1, key = JSON.stringify([n.ticker, n.entry, n.date]);
       if (asked !== key) {
         asked = key;
-        const lever = DATA.search.some(t => t.ticker === n.ticker && t.type === "lever");
+        const lever = DATA.search.some(t => t.ticker === n.ticker && t.type === "lever" && !t.us);
         if (!(lever ? E.isLondon : E.isSession)(n.date)) return `${day(n.date)}은 ${lever ? "런던" : "미국"} 휴장일이에요. 날짜를 확인해 주세요. 맞으면 저장을 한 번 더 누르세요.`;
         if (k >= 0 && (n.entry > b.h[k] * 1.005 || n.entry < b.l[k] * 0.995))
           return `${day(n.date)} 가격 범위는 ${usd(b.l[k])}~${usd(b.h[k])}였어요. 날짜나 매수가를 확인해 주세요. 맞으면 저장을 한 번 더 누르세요.`;
@@ -1290,12 +1292,12 @@
     const bad = E.worstDay(u.b), r = rate(u), ok = canBuy(r[0]), g = ok && E.reach(u.b, u.type), gain = g && E.x3Move(u.b, 1 + g.gain, MONTH) - 1, odds = E.x3Odds(u.b), mine = !demo && views.find(v => v.h.ticker === t.ticker);
     openSheet(t.name, glue(`
       <div class="tile${c.dark ? " dark" : ""}" style="--c:${c.color}">${adTop({ name: t.name, ticker: t.ticker, mark: badge(ok ? ["짧게만", "b-half"] : HOLD), say: c.say,
-        line: ok ? ["<b>며칠에서 몇 주만.</b>", `길게 믿는다면 ${un} 주식이 나아요.`] : ["<b>지금은 참으세요.</b>", `${un}: ${esc(r[3] || r[1])}.`] })}${shotBox(shotLabel(t.name))}</div>
+        line: ok ? ["<b>며칠에서 몇 주만.</b>", `길게 믿는다면 ${un}${t.us ? "가" : " 주식이"} 나아요.`] : ["<b>지금은 참으세요.</b>", `${un}: ${esc(r[3] || r[1])}.`] })}${shotBox(shotLabel(t.name))}</div>
       <div class="bento">${g ? bestCard(`${un}가 ${share(g.gain, 0)} 오르면`, gain, g.p, "한 달 안에 그럴 확률", basis(g)) : ""}
         ${card("한 달 뒤 오를 확률", `${whole(odds)}%`, `${track(odds)}내릴 확률 ${100 - whole(odds)}%`)}${card(`${un}가 하루 1% 움직이면`, "약 3%", "오를 때도 내릴 때도")}</div>
-      ${chapter("s-chart", "주가.", `${usd(b.c[b.n - 1])} <span class="${tone(ch)}">${pct(ch)}</span>`, `<div data-chart></div><p class="sub">${day(b.d[b.n - 1])} 런던 마감 가격, 달러 기준</p>`)}
+      ${chapter("s-chart", "주가.", `${usd(b.c[b.n - 1])} <span class="${tone(ch)}">${pct(ch)}</span>`, `<div data-chart></div><p class="sub">${day(b.d[b.n - 1])} ${t.us ? "미국" : "런던"} 마감 가격, 달러 기준</p>`)}
       ${forcePart(u)}
-      ${chapter("s-buy", "사는 방법.", "적게, 짧게.", `<div class="rows"><div><span>얼마나</span><span>${un} 살 돈의 <b>1/3만</b></span></div><div><span>나눠 사면</span><span>도움이 안 됐어요. 처음부터 적게</span></div><div><span>언제 파나</span><span>${un}가 산 뒤 가장 높았던 가격보다 <b>10% 낮게 마감하면</b></span></div><div><span>어디서</span><span>런던장, 한국 오후 5시부터 <small>여름은 4시</small></span></div><div><span>가장 나빴던 하루</span><span>${un} ${pct(bad.r, 0)}, 이 상품은 약 <b>${pct(bad.r * E.X3.times, 0)}</b></span></div></div>
+      ${chapter("s-buy", "사는 방법.", "적게, 짧게.", `<div class="rows"><div><span>얼마나</span><span>${un} 살 돈의 <b>1/3만</b></span></div><div><span>나눠 사면</span><span>도움이 안 됐어요. 처음부터 적게</span></div><div><span>언제 파나</span><span>${un}가 산 뒤 가장 높았던 가격보다 <b>${share(E.x3Rule(u.b).drop, 0)} 낮게 마감하면</b></span></div><div><span>어디서</span><span>${t.us ? "미국장, 한국 밤 11시 30분부터 <small>여름은 10시 30분</small>" : "런던장, 한국 오후 5시부터 <small>여름은 4시</small>"}</span></div><div><span>가장 나빴던 하루</span><span>${un} ${pct(bad.r, 0)}, 이 상품은 약 <b>${pct(bad.r * E.X3.times, 0)}</b></span></div></div>
         ${leverWhy(u)}<div class="acts"><button type="button" class="primary" ${mine ? `data-tab="mine">내 주식에서 보기` : `data-add="${esc(t.ticker)}" data-price="" data-qty="">가지고 있으면 내 주식에 추가`}</button></div>`)}`));
     shot(sheet.querySelector(".shot"), { line: E.shape(b), color: c.color }, "sheet");
     trendChart(sheet.querySelector("[data-chart]"), t);
@@ -1774,7 +1776,7 @@
             + `<p><b>앱은 지금 ${josa(name, "을를")} 산다면 ${share(ours, 0)} 아래에 둬요.</b> ${x / 100 < ours * 0.6 ? "지금 고른 가격은 많이 가까워요. 평소 흔들림에도 팔려요." : x / 100 > ours * 1.4 ? "지금 고른 가격은 많이 멀어요. 틀렸을 때 크게 잃어요." : "지금 고른 가격과 비슷해요."}</p>`;
         });
       },
-      mine: v => { const px = v.t && v.t.b.c[v.t.b.n - 1]; return v.x ? [`${esc(v.u.name)} ${usd(v.x.stop)}`, `3배 상품은 원래 주식이 가장 높았던 가격보다 10% 아래예요`] : v.s ? ["떨어져도 팔지 않아요", "지수는 월말에 한 번만 봐요"] : v.m.signal ? ["팔 차례예요", "'오늘' 탭의 안내를 보세요"]
+      mine: v => { const px = v.t && v.t.b.c[v.t.b.n - 1]; return v.x ? [`${esc(v.u.name)} ${usd(v.x.stop)}`, `3배 상품은 원래 주식이 가장 높았던 가격보다 ${share(v.x.drop, 0)} 아래예요`] : v.s ? ["떨어져도 팔지 않아요", "지수는 월말에 한 번만 봐요"] : v.m.signal ? ["팔 차례예요", "'오늘' 탭의 안내를 보세요"]
         : [usd(v.m.stop), `${share(1 - v.m.stop / px)} 아래. 하루 평균 움직임의 ${+((px - v.m.stop) / v.t.b.atr[v.t.b.n - 1]).toFixed(1)}배예요${v.h.stop > 0 ? ". 직접 정한 가격이에요" : ""}`]; },
       how: `${BOTH_SETS} 가격을 정해 파는 방법은 그 아래로 끝나면 다음 날 팔고, 안 걸리면 석 달 뒤에 팔았어요. 앱 규칙은 나눠 사기와 첫 목표에서 3분의 1 팔기까지 다 넣은 거예요.`,
     },

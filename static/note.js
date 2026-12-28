@@ -53,7 +53,7 @@
   }
   // 마지막 장이 언제였나. 막 끝난 장이면 "지난밤", 주말이나 휴장을 넘겼으면 날짜
   const night = (d, now = new Date()) => +now - nyTime(d, "16", "00") < 20 * 36e5 ? "지난밤" : stamp(d);
-  // 사고팔 수 있는 시간. 3배 상품은 런던, 나머지는 미국. head는 제목용, text는 문장용
+  // 사고팔 수 있는 시간. TSL3와 ELON은 런던, 나머지는 미국. head는 제목용, text는 문장용
   function londonTime(now = new Date()) {
     const l = E.london(now), k = when(l.nextOpen, now), at = `오후 ${k.time}`;
     return l.open ? { open: true, head: "지금", at: "지금", text: "지금 런던장이 열려 있으니 바로" } : { head: k.date, at: `${k.date} ${at}`, text: `${k.date} ${at} 런던장이 열리면` };
@@ -105,7 +105,7 @@
     const root = v => v.u || v.t, last = v => root(v).b.d[root(v).b.n - 1];   // 3배 상품은 원래 주식으로 말한다
     // 하루짜리 할 일은 늘, 나머지는 처음 나온 날에만 소리를 낸다. 기록을 미뤘다고 매일 울리면 알림을 꺼버리게 된다
     const loud = buy.length > 0 || jobs.some(v => ["sell", "touch", "eve"].includes(v.todo.kind) || v.todo.isNew || [v.m && v.m.targetDate, v.s && v.s.since].includes(last(v)));
-    const said = [...jobs.map(v => JOB[v.todo.kind](v, v.t.type === "lever" ? londonTime(now) : sellTime(now))), ...buy];
+    const said = [...jobs.map(v => JOB[v.todo.kind](v, v.t.type === "lever" && !v.t.us ? londonTime(now) : sellTime(now))), ...buy];
     if (said.length > 1) return send(`오늘 할 일 ${said.length}가지`, said.map(s => "· " + s[2]).join("\n"), said.length, loud);
     if (said.length) return send(said[0][0], said[0][1], 1, loud);
 

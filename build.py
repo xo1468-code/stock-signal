@@ -39,7 +39,8 @@ def read_watchlist(text):
             "name": name.strip() or ticker,
             "type": "index" if "지수" in words[1:] else "stock",
             **({"lever": True} if "레버리지" in words[1:] else {}),   # '하루' 칸의 레버리지 ETF에만 쓴다
-            **({"type": "lever", "of": words[words.index("3배") + 1].upper()} if "3배" in words[1:-1] else {}),   # 런던의 3배 상품. of = 원래 주식
+            **({"type": "lever", "of": words[words.index("3배") + 1].upper()} if "3배" in words[1:-1] else {}),   # 3배 상품. of = 원래 주식
+            **({"us": True} if "3배" in words[1:-1] and "미국" in words[1:] else {}),   # 런던이 아니라 미국에 상장된 3배 상품
             **({"candidate": True} if "후보" in words[1:] else {}),   # 화면 목록에는 없고 추천 후보로만 쓴다
         }
     return list(rows.values())
@@ -312,7 +313,7 @@ def build_search(items, done, now):
         if fails[0] >= 15 and not lever:   # 3배 상품은 실제로 갖고 있는 종목이라 꼭 받아본다
             return
         try:
-            bars, live = split_live(join(fetch(ticker + ".L", tries=3)) if lever else fetch(ticker, tries=1), now)
+            bars, live = split_live(fetch(ticker, tries=3) if "us" in item else join(fetch(ticker + ".L", tries=3)) if lever else fetch(ticker, tries=1), now)
             d, o, h, l, c = (list(x) for x in zip(*bars))
             got[ticker], fails[0] = {**{k: item[k] for k in ("ticker", "name", "type")}, "live": live, "events": None if item["type"] != "stock" else next_earnings(ticker, now), "bars": {"d": d, "o": o, "h": h, "l": l, "c": c}}, 0
         except Exception as e:  # noqa: BLE001
@@ -322,7 +323,7 @@ def build_search(items, done, now):
     def one(item):
         ticker = item["ticker"]
         lever = item["type"] == "lever"
-        row = [ticker, item["name"], item["alias"], item["type"], *([item["of"]] if lever else [])]
+        row = [ticker, item["name"], item["alias"], item["type"], *([item["of"]] if lever else []), *(["us"] if "us" in item else [])]
         if ticker in done:
             return row
         data = got.get(ticker) or previous(ticker)
@@ -352,8 +353,9 @@ def build_search(items, done, now):
         rows = [r for r in pool.map(one, items) if r]
     (OUT / "search.json").write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"종목 찾기 {len(rows)}/{len(items)}개")
+    funds = {i["of"] for i in items if "us" in i}
     try:
-        p = pulse([(r[0], r[1], json.loads((OUT / f"{r[0]}.json").read_text(encoding="utf-8"))["bars"]) for r in rows if r[3] == "stock"])
+        p = pulse([(r[0], r[1], json.loads((OUT / f"{r[0]}.json").read_text(encoding="utf-8"))["bars"]) for r in rows if r[3] == "stock" and r[0] not in funds])   # 반도체 ETF는 회사 하나가 아니다
         (OUT / "pulse.json").write_text(json.dumps(p, ensure_ascii=False), encoding="utf-8")
         print(f"오늘의 시장 {p}")
     except Exception as e:  # noqa: BLE001 - 없어도 나머지 화면은 그대로 나온다

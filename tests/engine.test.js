@@ -506,6 +506,15 @@ test("3배 상품은 원래 주식이 산 뒤 최고 종가에서 10% 내려와 
   assert.equal(late.signal, null); near(late.stop, 180);
   const today = E.x3Hold(b, "2099-01-01"); near(today.stop, 180); assert.equal(today.days, 0); assert.deepEqual(today.path, []);
 });
+test("반도체 3배(SOXL)는 15%에서, 신호 다음 미국장에 판다", () => {
+  const raw15 = flat(30, [[100, 101, 99, 100], [100, 101, 86, 87], [87, 88, 83, 84]]), chip = { ...raw15, ticker: "SOXX" };
+  const x = E.x3Hold(chip, chip.d[25]); near(x.drop, 0.15); near(x.signal.line, 85); assert.equal(x.signal.date, chip.d[chip.n - 1]);   // 87은 버티고 84에서 판다
+  assert.equal(E.x3Hold(raw15, raw15.d[25]).signal.close, 87);   // 다른 3배 상품은 10%
+  const h = { ticker: "SOXL", entry: 10, qty: 5, sold: [], date: chip.d[25] }, t = { type: "lever", us: true, b: chip };
+  assert.equal(E.check(h, t, { b: chip }).todo.kind, "sell");
+  const next = { ...chip, n: chip.n + 1, d: [...chip.d, E.shiftSession(chip.d[chip.n - 1], 1)], c: [...chip.c, 84], h: [...chip.h, 85], l: [...chip.l, 83], o: [...chip.o, 84], atr: [...chip.atr, 1] };
+  assert.equal(E.check(h, { ...t, b: next }, { b: next }).todo.kind, "late");
+});
 test("3배 환산: 제자리면 깎이고, 되돌려 계산하면 같은 값이 나온다", () => {
   const b = randomBars(7);
   assert.ok(E.x3Move(b, 1, 20) < 1 && E.x3Move(b, 1.1, 1) > 1.29 && E.x3Move(b, 1.1, 1) < 1.331);

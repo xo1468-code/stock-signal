@@ -91,7 +91,7 @@
   // extra = {ticker, market: {d, qqq, vix}, events: {past: [실적 발표일], next}} — 없으면 가격만으로 판단한다
   function prepare(bars, { ticker, market, events } = {}) {
     const b = Object.assign({}, bars, {
-      n: bars.c.length,
+      n: bars.c.length, ticker,
       profile: { ...BASIC, ...(Object.hasOwn(PROFILES, ticker || "") ? PROFILES[ticker] : null) },
       atr: atr(bars),
       maEntry: sma(bars.c, RULES.entryMA),
@@ -650,18 +650,22 @@
   // 고점 기준을 8~15%나 ATR 1~3배로 바꿔도, 2019년 이후만 봐도 결론은 같았다. 기한을 한 달로 끊으면 크게 오를 때를 놓쳐서 평균이 나빴다
   // 상장한 지 얼마 안 된 주식(스페이스X)은 신규 상장주 20개의 첫 500거래일로 같은 계산을 했다. 버티면 이익 27%, 반토막 65%, 규칙이면 32%, 3%. 한 달 뒤 오른 비율은 42%
   const X3 = { times: 3, drop: 0.10, cost: 0.12 / 252, hold: { win: 0.38, half: 0.40, best: 1.70 }, rule: { win: 0.37, half: 0.01, best: 0.48 },
+    chip: { drop: 0.15, hold: { win: 0.56, half: 0.20, best: 1.11 }, rule: { win: 0.41, half: 0.02, best: 0.70 } },
     fresh: { up: 0.42, hold: { win: 0.27, half: 0.65, best: 1.88 }, rule: { win: 0.32, half: 0.03, best: 0.28 } } };
+  // 반도체(SOXL)는 15%. 2001~2026년 반도체 ETF(SOXX)로 같은 계산을 하니 10%는 너무 일찍 팔려 평균 +8%, 15%는 +20%였고 세 기간(2001~, 2010~, 2019~) 모두 15%가 나았다. 20%는 반토막이 14%로 늘었다
+  const x3Rule = b => b.ticker === "SOXX" ? X3.chip : b.n < FRESH_DAYS ? { ...X3.fresh, drop: X3.drop } : X3;
   function x3Hold(b, date) {   // b = 원래 주식
     const k = b.d.findIndex(d => d >= date), from = k < 0 ? b.n : k, path = [];
+    const { drop } = x3Rule(b);
     let top = b.c[Math.min(from, b.n - 1)], signal = null;
     const entry = top;
     for (let i = from; i < b.n && !signal; i++) {
-      const line = top * (1 - X3.drop);
+      const line = top * (1 - drop);
       path.push({ stop: line });
       if (i > from && b.c[i] < line) signal = { date: b.d[i], close: b.c[i], line };
       else top = Math.max(top, b.c[i]);
     }
-    return { from, entry, top, stop: signal ? signal.line : top * (1 - X3.drop), path, signal, days: Math.max(0, b.n - 1 - from) };
+    return { from, entry, top, drop, stop: signal ? signal.line : top * (1 - drop), path, signal, days: Math.max(0, b.n - 1 - from) };
   }
   // 매일 3배로 다시 맞추기 때문에, 원래 주식이 오르내리는 만큼 조금씩 깎인다 (days일 동안의 비율)
   function x3Drag(b, days) {
@@ -726,7 +730,7 @@
       const c = k.c[k.n - 1], x = x3Hold(k, h.restart || h.date), s = x.signal;
       Object.assign(v, { u, x, at: p => v.px * x3Move(k, p / c, 1),   // 원래 주식이 하루 만에 p가 되면 이 상품은 약 얼마
         risk: s ? 0 : v.left * v.px * Math.min(1, X3.times * Math.max(0, 1 - (x.stop - RULES.emergencyATR * k.atr[k.n - 1]) / c)), far: s ? null : Math.max(0, 1 - x.stop / c) });
-      return todo(s ? { kind: k.d[k.n - 1] < londonAfter(s.date) ? "sell" : "late", qty: v.left } : null);   // 신호 뒤로 런던장이 한 번도 안 열렸으면 아직 '오늘 팔 것'이다
+      return todo(s ? { kind: k.d[k.n - 1] < (t.us ? shiftSession(s.date, 1) : londonAfter(s.date)) ? "sell" : "late", qty: v.left } : null);   // 신호 뒤로 파는 장(런던, SOXL은 미국)이 한 번도 안 열렸으면 아직 '오늘 팔 것'이다
     }
     if (t.type === "index") {
       v.s = indexState(b);
@@ -839,6 +843,6 @@
 
   return {
     RULES, SPLIT, SPLIT_STOP, SPLIT_LOSS, MONTHLY, WAYS, SIGNALS, PROFILES, lineOf, splitQty, restOf, buyPlan, monthlyPlan, freshOdds, walk, splitFrom, splitOf, closeOn, splitSince, thirdOf, halfOf, check, limitsOf, stakeOf, hush, FORCE, force, worstDay, prepare, shape, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, FRESH_BACK_SPLIT, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, FEE, LEVER, lever, reach, aims, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, X3, x3Hold, x3Move, x3Need, x3Odds, isLondon, london, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, FRESH_BACK_SPLIT, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, FEE, LEVER, lever, reach, aims, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, X3, x3Rule, x3Hold, x3Move, x3Need, x3Odds, isLondon, london, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

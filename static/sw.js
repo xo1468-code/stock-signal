@@ -36,7 +36,7 @@ async function compose(updated, now) {
   const xs = await Promise.all((old ? mine : mine.xs).map(async h => {
     const t = await read(h.ticker).catch(none);
     if (t && t.type === "lever" && !h.of) throw new Error("원래 주식을 모르는 3배 상품");
-    return { ...E.check(h, t, h.of ? await read(h.of) : null, now), name: h.name };
+    return { ...E.check(h, t && { ...t, us: h.us }, h.of ? await read(h.of) : null, now), name: h.name };
   }));
   return N.make(E.hush(xs, mine.lim), { now, market });
 }

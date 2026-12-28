@@ -133,6 +133,8 @@ class Search(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, mock.patch.multiple(build, OUT=Path(d), fetch=lambda t, tries: asked.append(t) or self.ROWS, next_earnings=no), contextlib.redirect_stdout(io.StringIO()):
             build.build_search(items, {}, build.datetime(2026, 12, 23, tzinfo=build.timezone.utc))
             rows, pulse = (json.loads((Path(d) / f"{f}.json").read_text(encoding="utf-8")) for f in ("search", "pulse"))
+        us = build.read_search("SOXL 3배 SOXX 미국  # 반도체 3배 | 속슬\n")[0]
+        self.assertEqual((us["type"], us["of"], us["us"]), ("lever", "SOXX", True)); self.assertNotIn("us", items[1])
         self.assertEqual(rows[1], ["TSL3", "테슬라 3배", "3TSL", "lever", "TSLA"])
         self.assertEqual((sorted(asked), pulse["n"], [c.args[0] for c in no.call_args_list]), (["KO", "TSL3.L"], 1, ["KO"]))
 
@@ -200,8 +202,8 @@ class SearchFile(unittest.TestCase):
         self.assertEqual(len(rows), sum(1 for x in text.splitlines() if x and not x.startswith("#")))
         kinds = {r["ticker"]: (r["name"], r["type"]) for r in rows}
         for w in build.read_watchlist((build.BASE / "watchlist.txt").read_text(encoding="utf-8")):
-            if "lever" in w:   # 레버리지 ETF는 '하루' 칸에만 나온다
-                self.assertNotIn(w["ticker"], kinds)
+            if "lever" in w:   # 레버리지 ETF는 '하루' 칸에만 나온다. SOXL은 갖고 있는 상품이라 찾아서 넣을 수도 있다
+                self.assertEqual(w["ticker"] in kinds, w["ticker"] == "SOXL")
                 continue
             self.assertEqual(kinds.get(w["ticker"]), (w["name"], w["type"]))
 
