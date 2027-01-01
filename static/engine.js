@@ -645,14 +645,19 @@
   }
 
   // ── 3배 상품(TSL3): 살지 팔지는 원래 주식으로 본다 ──────────────
-  // 산 뒤 원래 주식의 최고 종가에서 10% 내려와 마감하면 판다. 테슬라 2010~2026년 일봉으로 만든 3배 상품에 아무 날이나 사서 넣어보니(비용 연 12% 가정)
-  // 1년 들고 있을 때 이익 38%, 반토막 40%, 잘 풀리면(상위 20%) +170%. 이 규칙이면 이익 37%, 반토막 1%, +48%. 이길 확률은 못 올리고 큰 손실만 막는다.
+  // 1) 산 뒤 원래 주식의 최고 종가에서 10% 내려와 마감하면 전부 판다. 2) 산 가격보다 30% 오르면 절반을 판다. 3) 실적 발표 전 마지막 장에서, 아직 2)를 안 했으면 절반을 판다. 4) 한 상품에 계좌의 10%까지만.
+  // 테슬라 2010~2026년 일봉으로 만든 3배 상품(비용 연 12% 가정)에 아무 날이나 사서 1년(사고파는 건 다음 날 시가, 수수료 0.1%):
+  //   버티면 이익 38%, 반토막 40%, 잘 풀리면(상위 20%) +161%. 1)만 하면 37%, 1%, +52%, 평균 +39%. 2)까지 하면 48%, 1%, +48%, 평균 +22%. 3)까지 하면 49%, 1%, +43%, 평균 +21%
+  // 1)은 이길 확률을 못 올리고 큰 손실만 막는다. 20% 넘게 벌다가 손해로 끝나는 일이 1)만 하면 35%, 2)까지 하면 17%라서 2)를 넣었다. 대신 평균 수익이 준다.
+  // 30%에 전부 팔면 이기는 비율은 같고 평균이 +6%로 떨어진다. 50%로 늦추거나 본전으로 파는 가격을 올리는 방법은 나아지지 않았다. 규칙을 정할 때 안 본 유명한 종목 39개(1999~2026년)에서도 방향이 같았다
+  // 3)은 이길 확률보다 흔들림을 줄인다. 65번의 실적 중 33번은 3배 상품이 하룻밤에 20% 넘게 움직였다
   // 고점 기준을 8~15%나 ATR 1~3배로 바꿔도, 2019년 이후만 봐도 결론은 같았다. 기한을 한 달로 끊으면 크게 오를 때를 놓쳐서 평균이 나빴다
-  // 상장한 지 얼마 안 된 주식(스페이스X)은 신규 상장주 20개의 첫 500거래일로 같은 계산을 했다. 버티면 이익 27%, 반토막 65%, 규칙이면 32%, 3%. 한 달 뒤 오른 비율은 42%
-  const X3 = { times: 3, drop: 0.10, cost: 0.12 / 252, hold: { win: 0.38, half: 0.40, best: 1.70 }, rule: { win: 0.37, half: 0.01, best: 0.48 },
-    chip: { drop: 0.15, hold: { win: 0.56, half: 0.20, best: 1.11 }, rule: { win: 0.41, half: 0.02, best: 0.70 } },
-    fresh: { up: 0.42, hold: { win: 0.27, half: 0.65, best: 1.88 }, rule: { win: 0.32, half: 0.03, best: 0.28 } } };
-  // 반도체(SOXL)는 15%. 2001~2026년 반도체 ETF(SOXX)로 같은 계산을 하니 10%는 너무 일찍 팔려 평균 +8%, 15%는 +20%였고 세 기간(2001~, 2010~, 2019~) 모두 15%가 나았다. 20%는 반토막이 14%로 늘었다
+  // 상장한 지 얼마 안 된 주식(스페이스X)은 신규 상장주 20개를 첫 500거래일 안에 사서 같은 계산을 했다. 버티면 이익 28%, 반토막 63%, 2)까지 하면 45%, 2%. 한 달 뒤 오른 비율은 42%
+  const X3 = { times: 3, drop: 0.10, take: 0.30, cap: 0.10, cost: 0.12 / 252, hold: { win: 0.38, half: 0.40, best: 1.61 }, rule: { win: 0.49, half: 0.01, best: 0.43 },
+    chip: { drop: 0.15, hold: { win: 0.56, half: 0.20, best: 1.11 }, rule: { win: 0.61, half: 0.01, best: 0.50 } },
+    fresh: { up: 0.42, hold: { win: 0.28, half: 0.63, best: 0.93 }, rule: { win: 0.45, half: 0.02, best: 0.35 } } };
+  // 반도체(SOXL)는 15%. 2001~2026년 반도체 ETF(SOXX)로 같은 계산을 하니 10%는 너무 일찍 팔려 평균 +8%, 15%는 +18%였고 세 기간(2001~, 2010~, 2019~) 모두 15%가 나았다. 20%는 반토막이 17%로 늘었다.
+  // 30%에서 절반을 팔면 이익으로 끝나는 비율이 40%에서 61%로 는다(평균 +13%)
   const x3Rule = b => b.ticker === "SOXX" ? X3.chip : b.n < FRESH_DAYS ? { ...X3.fresh, drop: X3.drop } : X3;
   function x3Hold(b, date) {   // b = 원래 주식
     const k = b.d.findIndex(d => d >= date), from = k < 0 ? b.n : k, path = [];
@@ -711,8 +716,12 @@
   const thirdOf = q => partOf(q, RULES.targetPart);
   const halfOf = q => Number.isInteger(q) ? Math.floor(q / 2) : partOf(q, 0.5);
 
+  // 목표에서 이익을 챙긴 매도만 고른다. 실적 전에 줄였거나 계획대로 덜어낸 건 빼야 목표에 닿았을 때 다시 알려준다. 화면의 가격은 반올림돼 있어서 0.5%는 봐준다
+  const tookAt = (h, line, from) => h.sold.filter(s => s.date > h.restart && (s.price >= line * 0.995 || from && s.date >= from));
+
   // h = 보유 내역, t = {type, b, live}, u = 3배 상품의 원래 주식. far = 파는 가격까지 남은 비율
   // todo.kind: fix 수량 고치기 / date 매수일 넣기 / sell 전부 팔기 / late 지난 매도 신호 / touch 비상 주문 확인 / eve 실적 전 절반 / add 2차·3차 사기 / third 1/3 익절 / half 지수 절반 / refill 지수 다시 채우기
+  //   gain 3배 상품이 30% 올라서 절반 / trim 실전 계획에서 정한 수량(h.keep)까지 줄이기
   function check(h, t, u, now = new Date()) {
     const v = { h, t, left: +(h.qty - add(h.sold, s => s.qty)).toFixed(4) };
     if (!t || !t.b) return v;
@@ -724,13 +733,15 @@
     v.got = add(h.sold, s => s.qty * s.price);
     v.pl = v.got + v.left * v.px - v.cost;
     if (t.type === "lever") {
-      const k = u && u.b;
+      const k = u && u.b, since = h.restart || h.date;
       if (!k) return v;
-      if (!(h.restart || h.date)) return todo({ kind: "date" });
-      const c = k.c[k.n - 1], x = x3Hold(k, h.restart || h.date), s = x.signal;
-      Object.assign(v, { u, x, at: p => v.px * x3Move(k, p / c, 1),   // 원래 주식이 하루 만에 p가 되면 이 상품은 약 얼마
+      if (!since) return todo({ kind: "date" });
+      const c = k.c[k.n - 1], x = x3Hold(k, since), s = x.signal;
+      const goal = (h.restart ? closeOn(b, h.restart) || b.c[last] : h.entry) * (1 + X3.take), hit = b.d.find((d, i) => d >= since && b.c[i] >= goal);   // 절반을 팔 가격과, 처음 닿은 날
+      Object.assign(v, { u, x, goal, took: tookAt(h, goal, hit).length > 0,
+        at: p => v.px * x3Move(k, p / c, 1),   // 원래 주식이 하루 만에 p가 되면 이 상품은 약 얼마
         risk: s ? 0 : v.left * v.px * Math.min(1, X3.times * Math.max(0, 1 - (x.stop - RULES.emergencyATR * k.atr[k.n - 1]) / c)), far: s ? null : Math.max(0, 1 - x.stop / c) });
-      return todo(s ? { kind: k.d[k.n - 1] < (t.us ? shiftSession(s.date, 1) : londonAfter(s.date)) ? "sell" : "late", qty: v.left } : null);   // 신호 뒤로 파는 장(런던, SOXL은 미국)이 한 번도 안 열렸으면 아직 '오늘 팔 것'이다
+      return todo(leverTodo(v, now) || trimTodo(v));
     }
     if (t.type === "index") {
       v.s = indexState(b);
@@ -742,32 +753,42 @@
     // '오늘부터 새로 관리'를 고른 주식은 그날 종가에 다시 산 것으로 보고 손절선을 잡는다. 손익은 실제 매수가 그대로
     const k = b.d.indexOf(h.restart);
     v.base = k < 0 ? h : { ...h, entry: b.c[k], date: shiftSession(h.restart, 1), first: 0 };
-    v.after = h.sold.filter(s => s.date > h.restart);
-    v.size = v.left + add(v.after, s => s.qty);
     v.m = v.base.date ? manage(b, v.base) : null;
     if (!v.m) return todo({ kind: "date" });
+    const gains = tookAt(h, v.m.target, v.m.targetDate);
+    v.took = gains.length > 0;
+    v.size = v.left + add(gains, s => s.qty);          // 이익을 챙기기 전의 수량
     v.adds = v.m.adds;
     v.end = v.got + v.left * v.m.stop - v.cost;        // 손절선에서 끝났을 때 손익
     v.extra = add(v.adds, x => x.qty * Math.max(0, Math.min(v.px, x.line) - v.m.emergency));   // 빠지는 길에 살 2차, 3차
     v.risk = v.m.signal ? 0 : v.left * Math.max(0, v.px - v.m.emergency) + v.extra;
     v.far = v.m.signal ? null : Math.max(0, 1 - v.m.stop / v.px);
-    return todo(stockTodo(v, now));
+    return todo(stockTodo(v, now) || trimTodo(v));
   }
-  function stockTodo({ h, t, m, left, after, size }, now) {
+  function leverTodo({ h, t, u, x, px, left, goal, took }, now) {
+    const b = t.b, last = b.n - 1, k = u.b, seen = k.d[k.n - 1], s = x.signal, D = k.earnings, e = D > seen && lastChance(D, t.us), cut = halfOf(left);
+    if (s) return { kind: seen < (t.us ? shiftSession(s.date, 1) : londonAfter(s.date)) ? "sell" : "late", qty: left };   // 신호 뒤로 파는 장(런던, SOXL은 미국)이 한 번도 안 열렸으면 아직 '오늘 팔 것'이다
+    if (cut && e && !took && shiftSession(seen, 1) >= e.day && +now < e.close && h.eve !== D && h.date < e.day && h.restart < e.day && !h.sold.some(y => y.date === e.day)) return { kind: "eve", qty: cut, date: e.day };
+    if (cut && px >= goal && !took && !h.kept) return { kind: "gain", qty: cut, price: goal, isNew: b.c[last - 1] < goal && seen <= b.d[last] };
+    return null;
+  }
+  const trimTodo = ({ h, left }) => h.keep > 0 && left - h.keep > 0.005 ? { kind: "trim", qty: +(left - h.keep).toFixed(4) } : null;
+  function stockTodo({ h, t, m, left, took, size }, now) {
     const b = t.b, last = b.n - 1, s = m.signal, D = b.earnings, cut = halfOf(left), part = thirdOf(size);
     if (s) return { kind: s.date < b.d[last] ? "late" : "sell", qty: left };   // 하루 이상 지난 신호는 이미 팔았을 수도 있다
     if (t.live && t.live.price <= m.emergency) return { kind: "touch", qty: left, price: m.emergency };
     // 다음 거래일 마감 뒤에 실적이 나온다. 쿠션이 얇으면 발표 전에 절반을 줄인다
-    if (cut && b.toEarnings[last] === 1 && +now < nyTime(D, EARLY.has(D) ? 13 : 16) && h.eve !== D && h.date < D && h.restart < D && !h.sold.some(x => x.date === D) && thinCushion(b, last, m.entry)) return { kind: "eve", qty: cut, date: D };
-    return addTodo(m.adds) || (m.targetHit && part && !after.length && !h.kept ? { kind: "third", qty: part, price: m.target, date: m.targetDate } : null);
+    if (cut && b.toEarnings[last] === 1 && +now < lastChance(D, true).close && h.eve !== D && h.date < D && h.restart < D && !h.sold.some(x => x.date === D) && thinCushion(b, last, m.entry)) return { kind: "eve", qty: cut, date: D };
+    return addTodo(m.adds) || (m.targetHit && part && !took && !h.kept ? { kind: "third", qty: part, price: m.target, date: m.targetDate } : null);
   }
   // 두 칸을 한꺼번에 내려왔으면 같이 산다. isNew = 오늘 처음 알리는 것
   function addTodo(adds) {
     const due = adds.filter(x => x.due);
     return due.length ? { kind: "add", qty: +add(due, x => x.qty).toFixed(4), steps: due.map(x => x.k), line: due[due.length - 1].line, isNew: due.some(x => x.isNew) } : null;
   }
-  // 계좌에 맞는 한도(달러): one 한 종목이 틀렸을 때 잃는 돈, index 지수 하나에 넣는 돈, all 모든 주식이 한꺼번에 최악일 때 잃는 돈
-  const limitsOf = (account, risk) => ({ one: account * risk * 1.5, index: account * indexWeight(risk, true) * 1.2, all: account * risk * RULES.indexRiskMultiple });
+  // 계좌에 맞는 한도(달러): one 한 종목이 틀렸을 때 잃는 돈, index 지수 하나에 넣는 돈, all 모든 주식이 한꺼번에 최악일 때 잃는 돈.
+  // 3배 상품은 계좌의 10%만 넣어도 최악이면 4%쯤 잃는다. 하나를 세 종목치로 쳐서 갖고 있는 수(levers, 셋까지)만큼 all을 넓힌다
+  const limitsOf = (account, risk, levers = 0) => ({ one: account * risk * 1.5, index: account * indexWeight(risk, true) * 1.2, all: account * risk * (RULES.indexRiskMultiple + X3.times * Math.min(3, levers)) });
   // 한 종목을 (앞으로 살 몫까지 다 산 다음) 손절선에서 팔았을 때 잃는 돈
   const stakeOf = (v, adds = v.adds) => v.m.r * v.size + add(adds, x => x.qty * (x.line - v.m.stop));
   // 더 사면 한도를 넘는 나눠 사기는 쉰다. paused = "one" 그 종목만 너무 많아진다(더 안 살 테니 위험에서도 뺀다), "all" 계좌 전체가 한도를 넘었다
@@ -825,14 +846,18 @@
     "2028-01-03", "2028-04-14", "2028-04-17", "2028-05-01", "2028-05-29", "2028-08-28", "2028-12-25", "2028-12-26"]);
   const isLondon = d => new Date(d + "T00:00:00Z").getUTCDay() % 6 !== 0 && !LONDON_OFF.has(d);
   const londonAfter = d => { do d = new Date(Date.parse(d) + 864e5).toISOString().slice(0, 10); while (!isLondon(d)); return d; };   // d 다음으로 런던장이 열리는 날
+  const londonBy = d => { while (!isLondon(d)) d = new Date(Date.parse(d) - 864e5).toISOString().slice(0, 10); return d; };            // d까지 마지막으로 런던장이 열리는 날
+  const LONDON_HOUR = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", hourCycle: "h23" });
+  const londonAt = (d, hm) => { const t = Date.parse(`${d}T${hm}:00Z`); return +LONDON_HOUR.format(t) === +hm.slice(0, 2) ? t : t - 36e5; };   // 런던 시각을 실제 시점(ms)으로
+  const isHalf = d => /-12-(24|31)$/.test(d);   // 12시 30분에 일찍 닫는 날
+  // D일 미국장이 끝난 뒤 실적이 나올 때, 그 전에 팔 수 있는 마지막 장. us = 미국 상품, 아니면 런던 상품
+  const lastChance = (D, us) => us ? { day: D, open: nyTime(D, 9, 30), close: nyTime(D, EARLY.has(D) ? 13 : 16) } : (d => ({ day: d, open: londonAt(d, "08:00"), close: londonAt(d, isHalf(d) ? "12:30" : "16:30") }))(londonBy(D));
   // 런던장(현지 8시~16시 30분)이 열려 있는지, 아니면 다음에 언제 열리는지
   function london(now) {
     const f = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     const at = t => { const p = Object.fromEntries(f.formatToParts(t).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, min: p.hour * 60 + +p.minute }; };
-    const n = at(now), half = /-12-(24|31)$/.test(n.date);
-    const open = isLondon(n.date) && n.min >= 480 && n.min < (half ? 750 : 990);
-    const t = new Date((isLondon(n.date) && n.min < 480 ? n.date : londonAfter(n.date)) + "T08:00:00Z");
-    return { open, nextOpen: at(t).min === 480 ? t : new Date(+t - 36e5) };
+    const n = at(now), open = isLondon(n.date) && n.min >= 480 && n.min < (isHalf(n.date) ? 750 : 990);
+    return { open, nextOpen: new Date(londonAt(isLondon(n.date) && n.min < 480 ? n.date : londonAfter(n.date), "08:00")) };
   }
 
   function summary(eq) {
@@ -843,6 +868,6 @@
 
   return {
     RULES, SPLIT, SPLIT_STOP, SPLIT_LOSS, MONTHLY, WAYS, SIGNALS, PROFILES, lineOf, splitQty, restOf, buyPlan, monthlyPlan, freshOdds, walk, splitFrom, splitOf, closeOn, splitSince, thirdOf, halfOf, check, limitsOf, stakeOf, hush, FORCE, force, worstDay, prepare, shape, sma, atr, open, step, stageOf, emergencyOf, manage, thinCushion, indexState, entryState, entryAt, together,
-    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, FRESH_BACK_SPLIT, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, FEE, LEVER, lever, reach, aims, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, X3, x3Rule, x3Hold, x3Move, x3Need, x3Odds, isLondon, london, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
+    upOdds, winOdds, positionOdds, backOdds, FRESH_BACK, FRESH_BACK_SPLIT, dropOdds, jumpOdds, recommendable, pick, pickBig, NIGHT, nightScore, pickNight, NIGHT_BIG, pickNightBig, YEARS3_BIG, FEE, LEVER, lever, reach, aims, cloud, adx, chartView, MOOD, ZONES, mood, nightPlan, YEARS3, crisisState, kindOf, X3, x3Rule, x3Hold, x3Move, x3Need, x3Odds, isLondon, london, lastChance, sizeFor, indexWeight, tradeFrom, legacyTradeFrom, replay, account, indexAccount, hold, isSession, shiftSession,
   };
 });

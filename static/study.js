@@ -155,6 +155,51 @@
     return next ? { key: next.key, why: "next", v: null } : null;
   }
 
+  // ── 실전 계획: 갖고 있는 주식마다 '이럴 땐 이렇게'를 미리 정한다 ─────────
+  // 3배 상품의 기록. own = 테슬라(2010~2026년), chip = 반도체 ETF(2001~2026년, 파는 선 15%), fresh = 신규 상장주 20개를 첫 500거래일 안에 샀을 때(스페이스X처럼 기록이 짧은 주식).
+  // 원래 주식 시세로 만든 3배 상품(비용 연 12%)을 아무 날이나 다음 날 시가에 사서 1년까지 들고 간 결과다. 수수료 0.1%도 뺐다
+  //   size = [계좌에서 차지하는 몫, 1년 뒤, 그사이 꼭대기에서 가장 깊이 빠진 폭, 한 번이라도 반토막 난 계좌의 비율]. 앞의 둘은 가운데 값. 앱 규칙으로 팔고, 원래 주식이 50일 평균 위면 다시 샀다
+  //   fall = 파는 신호에서 [버티기, 절반 팔기, 전부 팔기], rise = 30% 올랐을 때 [그냥 두기, 절반 팔기, 전부 팔기](신호가 나오면 전부 판다)
+  //     win 이익으로 끝난 비율, half 반토막 넘게 잃은 비율, back 20% 넘게 벌다가 손해로 끝난 비율, best 가장 잘된 20%의 문턱, mean 평균, mid 가운데 값. after = 신호에서 판 뒤 한 달, 더 내려가 있던 비율
+  const TRIPLE = {
+    own: { size: [[0.1, 0.013, -0.12, 0], [0.25, 0.014, -0.27, 0.04], [0.5, -0.025, -0.47, 0.43], [0.75, -0.104, -0.63, 0.82], [1, -0.233, -0.75, 0.91]], after: 0.53,
+      fall: { win: [0.38, 0.45, 0.37], half: [0.40, 0.13, 0.01], mean: [4.04, 2.22, 0.39], mid: [-0.33, -0.12, -0.13], best: [1.61, 0.98, 0.52] }, rise: { best: [0.52, 0.48, 0.39], win: [0.37, 0.48, 0.49], mean: [0.39, 0.22, 0.05], back: [0.35, 0.17, 0.16] } },
+    chip: { size: [[0.1, 0.029, -0.06, 0], [0.25, 0.068, -0.13, 0], [0.5, 0.129, -0.23, 0.04], [0.75, 0.170, -0.33, 0.22], [1, 0.196, -0.42, 0.35]], after: 0.53,
+      fall: { win: [0.56, 0.51, 0.40], half: [0.20, 0.10, 0.01], mean: [0.43, 0.31, 0.18], mid: [0.14, 0.02, -0.14], best: [1.11, 0.84, 0.67] }, rise: { best: [0.67, 0.50, 0.35], win: [0.40, 0.61, 0.62], mean: [0.18, 0.12, 0.07], back: [0.43, 0.14, 0.12] } },
+    fresh: { size: [[0.1, 0.011, -0.10, 0], [0.25, 0.012, -0.23, 0], [0.5, -0.024, -0.39, 0.26], [0.75, -0.090, -0.54, 0.60], [1, -0.178, -0.65, 0.89]], after: 0.62,
+      fall: { win: [0.28, 0.31, 0.33], half: [0.63, 0.39, 0.02], mean: [0.84, 0.47, 0.09], mid: [-0.78, -0.40, -0.17], best: [0.93, 0.65, 0.26] }, rise: { best: [0.26, 0.35, 0.39], win: [0.33, 0.45, 0.46], mean: [0.09, 0.06, 0.04], back: [0.41, 0.19, 0.17] } },
+  };
+  const EVE = { win: [0.48, 0.49], mean: [0.22, 0.21] };   // 테슬라 3배: 실적을 [다 들고 넘겼을 때, 전날 절반을 팔고 넘겼을 때]. 30% 오르면 절반을 파는 건 둘 다 같다
+  const kind3 = b => { const r = E.x3Rule(b); return r === E.X3 ? "own" : r === E.X3.chip ? "chip" : "fresh"; };   // b = 원래 주식
+  // 하루에 x 넘게 움직인 날의 수: [오른 날, 내린 날]
+  const bigDays = (b, x) => b.c.reduce((n, c, i) => { const r = i ? c / b.c[i - 1] - 1 : 0; if (Math.abs(r) >= x) n[r > 0 ? 0 : 1]++; return n; }, [0, 0]);
+  const reports = b => b.d.flatMap((_, i) => b.toEarnings[i] === 0 && i + 1 < b.n ? [b.c[i + 1] / b.c[i] - 1] : []);   // 실적이 나온 다음 날마다 움직인 폭
+
+  // 표에 없는 몫은 위아래 두 줄 사이를 잇는다
+  function sizeAt(rows, w) {
+    const k = rows.findIndex(r => r[0] >= w), b = rows[k < 0 ? rows.length - 1 : k], a = rows[Math.max(0, rows.indexOf(b) - 1)], p = a === b || w >= b[0] ? 1 : (w - a[0]) / (b[0] - a[0]);
+    return b.map((v, i) => a[i] + (v - a[i]) * p);
+  }
+
+  // 계좌에 견줘 많은가. w = 차지하는 몫, lose = 파는 가격에서 잃을 몫(개별주), fit = 너무 많을 때 맞는 수량(아니면 0).
+  // 3배 상품은 계좌의 10%까지, 개별주는 잃을 몫이 정해둔 비율(risk)이 되는 수량까지. 조금 넘은 것(1.2배, 1.5배)은 그대로 둔다
+  function sizing(v, account, risk) {
+    const w = v.left * v.px / account, floor = q => q >= 1 ? Math.floor(q) : Math.floor(q * 100) / 100;
+    if (!v.m) return { w, fit: v.x && w > E.X3.cap * 1.2 ? floor(account * E.X3.cap / v.px) : 0 };
+    const adds = v.paused === "one" ? [] : v.adds, lose = v.m.stage > 1 ? 0 : E.stakeOf(v, adds) / account;
+    return { w, lose, adds, fit: lose > risk * 1.5 ? floor(Math.min((v.size + sum(adds, x => x.qty)) * risk / lose, account / v.m.entry)) : 0 };
+  }
+  const stuck = v => v.todo && ["date", "late"].includes(v.todo.kind);   // 산 날을 모르거나 파는 신호가 지났다. 오늘부터 새로 관리할지부터 정한다
+  // 무엇을 물을까. 이미 이익을 챙겼거나, 팔아도 본전이거나, 실적 전에 줄이지 않는 주식이면 그 질문은 뺀다
+  function asks(v, b = (v.u || v.t).b) {   // b = 살지 팔지를 정하는 주가. 산 날을 모르는 3배 상품은 아직 v.u가 없어서 따로 받는다
+    if (v.t.type === "index") return ["fall", "check"];
+    const m = v.m || {};
+    return [...(m.stage > 1 ? [] : ["size"]), ...(v.took || m.targetHit ? [] : ["rise"]), "fall", ...(b.profile.cushion > 0 ? ["report"] : [])];
+  }
+  // 계획을 세울 차례. 많이 움직이는 것부터. 팔 차례이거나 시세가 없는 주식은 뺀다. 세웠더라도 산 날이 지워졌거나 파는 날이 지났으면 다시 정한다
+  const swing = v => v.left * v.px * (v.t.type === "lever" ? E.X3.times : 1);
+  const queue = views => views.filter(v => stuck(v) || !v.h.planned && (v.m || v.s || v.x) && !(v.todo && ["sell", "touch"].includes(v.todo.kind))).sort((a, b) => swing(b) - swing(a));
+
   // ── 차트 연습: 지난 하루를 골라 그 뒤를 가린다 ─────────────────
   const PRACTICE = { past: 120, next: 60, enough: 5 };   // 보여줄 지난 날, 가린 날, 습관을 말해 줄 만큼의 판 수
   // 하루를 아무렇게나 고른다. 앞으로 1년(평균선), 뒤로 석 달이 있는 날만. 기록이 짧으면 -1
@@ -217,5 +262,5 @@
       plays: (Array.isArray(o.plays) ? o.plays : []).filter(good).slice(-KEEP).map(({ t, d, me, once, split }) => ({ t, d, me, once, split })) };
   }
 
-  return { LESSONS, STOPS, OURS, TAKES, TRAP, SIZES, ROW3, CHARTS, OTHERS, BOTH, REST, TRIPLES, SAYINGS, QUIZ, PRACTICE, KEEP, santa, touch, flips, longestLoss, signals, sideOf, bounce, samePrice, suggest, deal, upTo, play, say, mine, tally, habit, clean };
+  return { TRIPLE, EVE, kind3, bigDays, reports, sizeAt, sizing, stuck, asks, queue, LESSONS, STOPS, OURS, TAKES, TRAP, SIZES, ROW3, CHARTS, OTHERS, BOTH, REST, TRIPLES, SAYINGS, QUIZ, PRACTICE, KEEP, santa, touch, flips, longestLoss, signals, sideOf, bounce, samePrice, suggest, deal, upTo, play, say, mine, tally, habit, clean };
 });

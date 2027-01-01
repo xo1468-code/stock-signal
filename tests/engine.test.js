@@ -542,4 +542,12 @@ test("런던장 시간: 서머타임, 휴장일, 단축 거래일", () => {
   assert.equal(next("2026-12-23T07:00:00Z"), "2026-12-23T08:00");
   assert.equal(next("2027-07-01T03:00:00Z"), "2027-07-01T07:00");
   assert.equal(next("2027-03-26T12:00:00Z"), "2027-03-30T07:00");
+  const last = (d, us) => { const x = E.lastChance(d, us); return [x.day, ...[x.open, x.close].map(t => new Date(t).toISOString().slice(0, 16))]; };   // 그날 밤 실적이 나오기 전에 팔 수 있는 마지막 장
+  assert.deepEqual(last("2027-01-27"), ["2027-01-27", "2027-01-27T08:00", "2027-01-27T16:30"]); assert.deepEqual(last("2027-04-21"), ["2027-04-21", "2027-04-21T07:00", "2027-04-21T15:30"]);
+  assert.deepEqual(last("2026-12-28"), ["2026-12-24", "2026-12-24T08:00", "2026-12-24T12:30"]); assert.deepEqual(last("2027-01-27", true), ["2027-01-27", "2027-01-27T14:30", "2027-01-27T21:00"]);
+});
+
+test("계좌 위험의 한도는 갖고 있는 3배 상품마다 넓어지고, 셋에서 멈춘다", () => {
+  const all = k => E.limitsOf(10000, 0.01, k).all / 100, one = R.indexRiskMultiple;
+  assert.deepEqual([undefined, 0, 1, 3, 4].map(all).map(Math.round), [one, one, one + 3, one + 9, one + 9]);
 });

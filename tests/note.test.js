@@ -37,6 +37,29 @@ test("3배 상품: 런던장이 쉬어서 아직 못 판 신호는 '지난 신�
   assert.deepEqual(at("2026-12-29"), ["late", "2026-12-24", "테슬라 3배, 파셨나요?"]);
 });
 
+test("3배 상품: 30% 오르면 절반, 실적 전 마지막 런던장에서 절반, 정한 수량까지 줄이기", () => {
+  const end = "2026-12-21", now = morning(end), low = (...tail) => [...Array(20).fill(4), ...tail], tsla = (e = end, next = null, tail = [110, 112]) => stock("테슬라", "stock", e, tail, { events: { past: [], next, other: [] } });
+  const own = (tail, h = {}, u = tsla(), at = now, e = end) => view({ date: back(end, 10), entry: 4, ...h }, stock("테슬라 3배", "lever", e, tail), u, at);
+  let v = own(low(5.1, 5.3)); near(v.goal, 5.2); assert.deepEqual([v.todo, v.took], [{ kind: "gain", qty: 5, price: v.goal, isNew: true }, false]);
+  assert.deepEqual(say(v, now), { title: "테슬라 3배, 오늘 절반만 파세요", body: "오늘 오후 5시 런던장이 열리면 파세요. 산 가격보다 30% 넘게 올랐어요. 나머지는 그대로 두세요.", todo: 1, loud: true });
+  assert.deepEqual([own(low(5.3, 5.3)).todo.kind, say(own(low(5.3, 5.3)), now).loud], ["gain", false]);   // 둘째 날부터는 조용히
+  const sale = (k, price) => ({ sold: [{ date: back(end, k), qty: 5, price }] });
+  for (const h of [{ kept: true }, { qty: 1 }, sale(0, 5), sale(3, 5.25), sale(3, 5.196)]) assert.equal(own(low(5.1, 5.3), h).todo, null, JSON.stringify(h));   // 안 팔기로 했거나, 1주뿐이거나, 이미 챙겼으면 묻지 않는다
+  assert.deepEqual([own(low(5.1, 5.3), sale(3, 4.1)).todo.qty, own(low(5.3, 5.1)).todo], [2, null]);   // 오르기 전에 판 건 챙긴 게 아니다. 다시 내려왔으면 기다린다
+  // '오늘부터 새로 보기'를 골랐으면 비싸게 산 가격이 아니라 그날 가격에서 30%
+  v = own(low(5.1, 5.3), { entry: 8, restart: back(end, 5) }); near(v.goal, 5.2); assert.equal(v.todo.kind, "gain"); assert.match(say(v, now).body, /새로 보기 시작한 날보다 30% 넘게 올랐어요/);
+  // 실전 계획에서 계좌의 10%까지만 갖기로 했으면, 그 수량이 될 때까지 알려준다. 급한 일이 먼저다
+  v = own(low(4.1), { keep: 4 }); assert.deepEqual([v.todo, say(v, now).title, say(v, now).loud], [{ kind: "trim", qty: 6 }, "테슬라 3배, 정한 만큼 줄이세요", false]);
+  assert.deepEqual([own(low(4.1), { keep: 10 }).todo, own(low(5.1, 5.3), { keep: 4 }).todo.kind, own(low(4.1), { keep: 4 }, tsla(end, null, [120, 107])).todo.kind], [null, "gain", "sell"]);
+  // 실적은 12/22 미국장이 끝난 뒤. 런던장은 그보다 네 시간 반 먼저 닫는다
+  const eve = (h, at) => own(low(4.1), h, tsla(end, "2026-12-22"), at); v = eve(); assert.deepEqual([v.todo, say(v, now).loud], [{ kind: "eve", qty: 5, date: "2026-12-22" }, true]);
+  assert.match(say(v, now).body, /^이번 장이 끝난 뒤 테슬라 실적이 나와요\. 3배 상품은/); assert.equal(eve({}, new Date("2026-12-22T16:29:00Z")).todo.kind, "eve"); assert.equal(eve({}, new Date("2026-12-22T16:30:00Z")).todo, null);
+  for (const h of [{ eve: "2026-12-22" }, { qty: 1 }, { sold: [{ date: "2026-12-22", qty: 5, price: 4 }] }, { date: "2026-12-22" }, sale(3, 5.3)]) assert.equal(eve(h).todo, null, JSON.stringify(h));
+  assert.equal(own(low(4.1), {}, tsla(end, "2026-12-23")).todo, null);
+  // 런던이 쉬는 날(12/25, 12/28)에 실적이 나오면 그 앞에 열리는 12/24에 줄인다
+  const off = e => own(low(4.1), {}, tsla(e, "2026-12-28"), morning(e), e).todo; assert.deepEqual([off("2026-12-22"), (off("2026-12-23") || {}).kind, off("2026-12-24")], [null, "eve", null]);
+});
+
 test("개별주: 손절, 비상, 실적 전날, 익절", () => {
   const end = "2026-12-21", now = morning(end), h = { date: back(end, 10) }, one = (tail, more, hh) => view({ ...h, ...hh }, stock("애플", "stock", end, tail, more), null, now);
   let v = one([96.5]); assert.equal(v.todo.kind, "sell"); assert.match(say(v, now).title, /^애플, 오늘 밤 전부 파세요$/); assert.match(say(v, now).body, /^오늘 밤 11시 30분 장이 열리면 파세요\. 파는 가격 \$9\d\.\d\d 아래인 \$96\.50로 마감했어요\.$/);
@@ -49,6 +72,11 @@ test("개별주: 손절, 비상, 실적 전날, 익절", () => {
   v = one([110]); assert.deepEqual([v.todo.kind, v.todo.qty], ["third", 3]); assert.deepEqual([say(v, now).title, say(v, now).loud], ["애플, 1/3만 팔아 수익 챙기세요", true]);
   v = one([110, 110]); assert.deepEqual([v.todo.kind, say(v, now).loud], ["third", false]);   // 둘째 날부터는 조용히
   assert.equal(one([110], {}, { kept: true }).todo, null);
+  // 실적 전에 줄였거나 계획대로 덜어낸 건 이익을 챙긴 게 아니라서, 남은 수량의 1/3을 다시 알려준다. 화면에 보이는 반올림한 가격에 팔았으면 챙긴 것이다
+  const sold = (k, price, qty = 4) => ({ sold: [{ date: back(end, k), qty, price }] }), goal = one([110]).m.target;
+  assert.deepEqual(one([110], {}, sold(2, 100)).todo, { ...one([110]).todo, qty: 2 });
+  for (const x of [sold(0, 104), sold(2, goal - 0.004)]) assert.equal(one([110], {}, x).todo, null);
+  assert.deepEqual([one([], {}, { keep: 4 }), one([], {}, { keep: 10 }), one([], {}, { keep: 4, ...sold(0, 100, 6) }), one([96.5], {}, { keep: 4 })].map(v => v.todo && [v.todo.kind, v.todo.qty]), [["trim", 6], null, null, ["sell", 10]]);
 });
 
 test("지수: 월말 판정이 바뀐 날에만 소리를 낸다", () => {
@@ -117,7 +145,7 @@ test("나눠 사기: 다음 차례가 된 첫날에만 소리를 내고, 위험 
 
 test("잠긴 화면에 뜨는 글이라 금액과 수량은 나오지 않는다", () => {
   const end = "2026-12-21", now = morning(end), M = flat(end), big = { date: back(end, 5), qty: 12345 };
-  for (const v of [view(big, stock("테슬라", "stock", end, [95]), null, now), view(big, stock("테슬라", "stock", end, [110]), null, now), view(big, stock("테슬라 3배", "lever", end, [6, 4]), stock("테슬라", "stock", end, [120, 107]), now), view(big, stock("테슬라", "stock", end), null, now), view({ ...big, first: 100, plan: [12345, 12345] }, stock("스페이스X", "stock", end, [98, 96.3]), null, now), view({ ...big, date: bars(end).d.at(-21), plan: [12345, 12345] }, stock("나스닥100", "index", end, null, { raw: bars(end, [], { up: 15 }) }), null, now)]) {
+  for (const v of [view(big, stock("테슬라", "stock", end, [95]), null, now), view(big, stock("테슬라", "stock", end, [110]), null, now), view(big, stock("테슬라 3배", "lever", end, [6, 4]), stock("테슬라", "stock", end, [120, 107]), now), view({ ...big, entry: 3 }, stock("테슬라 3배", "lever", end, [4]), stock("테슬라", "stock", end), now), view({ ...big, keep: 345 }, stock("테슬라 3배", "lever", end, [4]), stock("테슬라", "stock", end), now), view(big, stock("테슬라 3배", "lever", end, [4]), stock("테슬라", "stock", end, [], { events: { past: [], next: "2026-12-22", other: [] } }), now), view(big, stock("테슬라", "stock", end), null, now), view({ ...big, first: 100, plan: [12345, 12345] }, stock("스페이스X", "stock", end, [98, 96.3]), null, now), view({ ...big, date: bars(end).d.at(-21), plan: [12345, 12345] }, stock("나스닥100", "index", end, null, { raw: bars(end, [], { up: 15 }) }), null, now)]) {
     const n = say(v, now, M), all = n.title + n.body; assert.ok(!/12,?345|\d주|만원|\u2060|undefined|NaN/.test(all), all); assert.ok([...n.title].length <= 24, n.title);
   }
 });

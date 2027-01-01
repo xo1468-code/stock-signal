@@ -193,3 +193,49 @@ test("산타 랠리는 마지막 5거래일과 새해 첫 2거래일이다", () 
   for (const d of ["2026-12-24", "2026-12-31", "2027-01-05"]) assert.deepEqual(S.santa(d), ["2026-12-24", "2027-01-05"], d);
   for (const d of ["2026-12-23", "2027-01-06", "2026-07-01"]) assert.equal(S.santa(d), null, d);
 });
+
+// ── 실전 계획 ──
+test("3배 상품을 계좌에 많이 넣을수록 깊이 빠지고, 표에 없는 몫은 두 줄 사이를 잇는다", () => {
+  for (const { size } of Object.values(S.TRIPLE)) {
+    const same = (w, r) => S.sizeAt(size, w).forEach((v, i) => near(v, r[i]));
+    size.forEach(r => same(r[0], r)); same(0.01, size[0]); same(3, size.at(-1));
+    same(0.6, size[2].map((v, i) => v + (size[3][i] - v) * 0.4));
+    size.forEach((r, i) => assert.ok(!i || r[2] < size[i - 1][2] && r[3] >= size[i - 1][3]));
+  }
+});
+
+test("3배 상품의 기록은 원래 주식에 맞는 것을 쓴다", () => {
+  const raw = ({ d, o, h, l, c }) => ({ d, o, h, l, c }), long = randomBars(3), young = randomBars(3, 140);
+  assert.deepEqual([long, E.prepare(raw(long), { ticker: "SOXX" }), young].map(S.kind3), ["own", "chip", "fresh"]);
+  for (const k of ["own", "chip", "fresh"]) { const { fall, rise } = S.TRIPLE[k], r = k === "own" ? E.X3 : E.X3[k]; assert.deepEqual([r.hold.win, r.hold.half, r.rule.win], [fall.win[0], fall.half[0], k === "own" ? S.EVE.win[1] : rise.win[1]]); }   // 카드와 질문이 같은 숫자를 말한다
+});
+
+test("크게 움직인 날과 실적 다음 날의 폭을 센다", () => {
+  const b = bars([100, 111, 100, 104, 93, 93]);
+  assert.deepEqual([S.bigDays(b, 0.1), S.bigDays(b, 0.03)], [[1, 1], [2, 2]]);
+  const r = S.reports({ ...b, toEarnings: [2, 1, 0, 2, 1, 0] }); assert.equal(r.length, 1); near(r[0], 0.04);   // 오늘 밤 나올 실적은 아직 모른다
+});
+
+test("얼마나 가질까: 3배 상품은 계좌의 10%까지, 개별주는 잃을 돈이 정한 비율까지", () => {
+  const x = left => S.sizing({ x: {}, left, px: 10 }, 10000, 0.01).fit;
+  assert.deepEqual([x(90), x(119), x(121), x(500)], [0, 0, 100, 100]);   // 조금 넘은 건 그대로 둔다
+  assert.equal(S.sizing({ x: {}, left: 1, px: 500 }, 1000, 0.01).fit, 0.2);   // 1주도 많으면 소수로
+  const m = { stage: 1, r: 10, stop: 90, entry: 100 }, own = (size, more = {}) => S.sizing({ m, size, left: size, px: 100, adds: [], ...more }, 10000, 0.01);
+  assert.deepEqual([own(15).fit, own(16).fit, own(50).fit], [0, 10, 10]); near(own(50).lose, 0.05);
+  const adds = [{ qty: 50, line: 95 }]; assert.deepEqual([own(50, { adds }).fit, own(50, { adds, paused: "one" }).fit], [13, 10]);   // 앞으로 더 살 몫까지. 안 사기로 한 몫은 뺀다
+  assert.deepEqual([own(50, { m: { ...m, stage: 2 } }).fit, S.sizing({ s: {}, left: 50, px: 100, adds: [] }, 10000, 0.01).fit], [0, 0]);   // 파는 가격이 본전이면 잃을 돈이 없다. 지수는 월말 규칙만 본다
+});
+
+test("실전 계획: 주식마다 필요한 것만 묻고, 많이 움직이는 것부터 세운다", () => {
+  const b = (cushion = 0) => ({ profile: { cushion } }), t = (type, c) => ({ type, b: b(c) }), m = { stage: 1 };
+  assert.deepEqual(S.asks({ t: t("index") }), ["fall", "check"]);
+  assert.deepEqual(S.asks({ t: t("stock"), m }), ["size", "rise", "fall"]);
+  assert.deepEqual(S.asks({ t: t("stock", 0.08), m }), ["size", "rise", "fall", "report"]);
+  assert.deepEqual(S.asks({ t: t("stock"), m: { stage: 2, targetHit: true }, took: false }), ["fall"]);
+  assert.deepEqual(S.asks({ t: t("lever"), u: { b: b(0.11) }, x: {}, took: true }), ["size", "fall", "report"]);
+  assert.deepEqual(S.asks({ t: t("lever") }, b(0.08)), ["size", "rise", "fall", "report"]);   // 산 날을 모르는 3배 상품
+  const own = (name, more) => ({ name, left: 10, px: 10, h: {}, t: t("stock"), m, ...more }), lever = { t: t("lever"), m: null, x: {} };
+  const xs = [own("작음"), own("3배", lever), own("큼", { left: 40 }), own("세움", { h: { planned: "2026-12-24" } }), own("팔 차례", { todo: { kind: "sell" } }), own("날짜 모름", { m: null, todo: { kind: "date" } }), own("시세 없음", { m: null }), own("세웠는데 지남", { h: { planned: "2026-12-24" }, todo: { kind: "late" } })];
+  assert.deepEqual(S.queue(xs).map(v => v.name), ["큼", "3배", "작음", "날짜 모름", "세웠는데 지남"]);
+  assert.deepEqual(xs.filter(S.stuck).map(v => v.name), ["날짜 모름", "세웠는데 지남"]);
+});
